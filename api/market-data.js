@@ -63,7 +63,7 @@ module.exports = async (req, res) => {
     url.searchParams.set("symbol", symbol);
     url.searchParams.set("interval", interval);
     url.searchParams.set("outputsize", "30");
-
+    url.searchParams.set("timezone", "UTC");
     const response = await fetch(url, {
       headers: {
         Authorization: `apikey ${apiKey}`
