@@ -16,26 +16,13 @@ module.exports = async (req, res) => {
   }
 
   const allowedSymbols = [
-    "XAU/USD",
-    "EUR/USD",
-    "GBP/USD",
-    "USD/JPY",
-    "AUD/USD",
-    "USD/CAD",
-    "USD/CHF",
-    "NZD/USD",
-    "EUR/JPY",
-    "GBP/JPY",
-    "BTC/USD",
-    "ETH/USD"
+    "XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY",
+    "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD",
+    "EUR/JPY", "GBP/JPY", "BTC/USD", "ETH/USD"
   ];
 
   const allowedIntervals = [
-    "1min",
-    "5min",
-    "15min",
-    "1h",
-    "4h"
+    "1min", "5min", "15min", "1h", "4h"
   ];
 
   const symbol = req.query.symbol || "XAU/USD";
@@ -64,6 +51,7 @@ module.exports = async (req, res) => {
     url.searchParams.set("interval", interval);
     url.searchParams.set("outputsize", "30");
     url.searchParams.set("timezone", "UTC");
+
     const response = await fetch(url, {
       headers: {
         Authorization: `apikey ${apiKey}`
@@ -79,12 +67,66 @@ module.exports = async (req, res) => {
       });
     }
 
+    const now = new Date();
+
+    const candles = [...data.values].sort(
+      (a, b) =>
+        new Date(a.datetime + "Z") -
+        new Date(b.datetime + "Z")
+    );
+
+    const intervalMinutes = {
+      "1min": 1,
+      "5min": 5,
+      "15min": 15,
+      "1h": 60,
+      "4h": 240
+    }[interval];
+
+    const latestCandle = candles[candles.length - 1];
+
+    const latestTime = new Date(
+      latestCandle.datetime + "Z"
+    );
+
+    const candleAgeSeconds = Math.floor(
+      (now - latestTime) / 1000
+    );
+
+    const candleCloseTime = new Date(
+      latestTime.getTime() +
+      intervalMinutes * 60 * 1000
+    );
+
+    const isLiveCandle = now < candleCloseTime;
+
     return res.status(200).json({
       success: true,
       source: "Twelve Data",
       symbol: data.meta.symbol,
       interval: data.meta.interval,
-      values: data.values
+
+      serverTime: {
+        utc: now.toISOString(),
+        nigeria: now.toLocaleString("en-GB", {
+          timeZone: "Africa/Lagos"
+        })
+      },
+
+      marketData: {
+        latestCandle: latestCandle.datetime,
+        candleAgeSeconds,
+        candleCloseTime: candleCloseTime.toISOString(),
+        isLiveCandle,
+        isCompletedCandle: !isLiveCandle,
+        freshness:
+          candleAgeSeconds <= intervalMinutes * 60 + 60
+            ? "FRESH"
+            : "CHECK_DELAY"
+      },
+
+      values: candles
+
     });
 
   } catch (error) {
