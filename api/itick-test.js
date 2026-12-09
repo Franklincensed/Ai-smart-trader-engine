@@ -34,7 +34,9 @@ module.exports = async (req, res) => {
 
   try {
     const url = new URL(
-      "https://api.itick.org/forex/kline"
+      const url = new URL(
+  "https://api-free.itick.org/forex/kline"
+
     );
 
     url.searchParams.set("region", "GB");
