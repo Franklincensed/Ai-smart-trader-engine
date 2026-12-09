@@ -264,13 +264,7 @@ module.exports = async (req, res) => {
         candleAgeSeconds,
         dataDelaySeconds,
         candleCloseTime:
-          new Date(candleCloseTime).toISOString(),
-
-        isLiveCandle,
-        isCompletedCandle: !isLiveCandle,
-
-        freshness: isFutureCandle
-          ? "INVALID_FUTURE_TIMESTAMP"
+          new "
           : isStale
             ? "STALE"
             : "FRESH",
