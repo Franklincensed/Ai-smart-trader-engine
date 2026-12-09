@@ -6,9 +6,6 @@ module.exports = async (req, res) => {
     });
   }
 
-  const itickKey = process.env.ITICK_API_KEY;
-  const twelveKey = process.env.TWELVE_DATA_API_KEY;
-
   const allowedSymbols = [
     "XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY",
     "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD",
@@ -44,134 +41,99 @@ module.exports = async (req, res) => {
     "4h": 240
   }[interval];
 
+  const biquoteIntervals = {
+    "1min": "1m",
+    "5min": "5m",
+    "15min": "15m",
+    "1h": "1h",
+    "4h": "4h"
+  };
+
   const now = Date.now();
   const intervalMs = intervalMinutes * 60 * 1000;
 
   try {
-    let candles = [];
-    let source = "";
-
     // =================================
-    // GOLD: USE ITICK
+    // BIQUOTE MARKET DATA
     // =================================
 
-    if (symbol === "XAU/USD" && interval !== "4h") {
+    const biquoteSymbol = symbol.replace("/", "");
 
-      if (!itickKey) {
-        return res.status(500).json({
-          success: false,
-          error: "ITICK_API_KEY is not configured"
-        });
-      }
+    const url = new URL(
+      `https://biquote.io/api/${biquoteSymbol}/ohlc`
+    );
 
-      const itickIntervals = {
-        "1min": "1",
-        "5min": "2",
-        "15min": "3",
-        "1h": "5"
-      };
+    url.searchParams.set(
+      "interval",
+      biquoteIntervals[interval]
+    );
 
-      const url = new URL(
-        "https://api-free.itick.org/forex/kline"
-      );
+    url.searchParams.set("limit", "30");
 
-      url.searchParams.set("region", "GB");
-      url.searchParams.set("code", "XAUUSD");
-      url.searchParams.set(
-        "kType",
-        itickIntervals[interval]
-      );
-      url.searchParams.set("limit", "30");
+    const response = await fetch(url, {
+      headers: {
+        accept: "application/json"
+      },
+      signal: AbortSignal.timeout(15000)
+    });
 
-      const response = await fetch(url, {
-        headers: {
-          accept: "application/json",
-          token: itickKey
-        },
-        signal: AbortSignal.timeout(15000)
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      return res.status(502).json({
+        success: false,
+        source: "Biquote",
+        error: "Invalid response from market data provider"
       });
+    }
 
-      const data = await response.json();
-
-      if (!response.ok || data.code !== 0) {
-        return res.status(502).json({
-          success: false,
-          source: "iTick",
-          error: data.msg || "iTick request failed"
-        });
-      }
-
-      candles = (data.data || []).map(candle => ({
-        datetime: new Date(candle.t).toISOString()
-          .replace("T", " ")
-          .slice(0, 19),
-        open: String(candle.o),
-        high: String(candle.h),
-        low: String(candle.l),
-        close: String(candle.c),
-        volume: String(candle.v)
-      }));
-
-      source = "iTick";
+    if (!response.ok || !Array.isArray(data.bars)) {
+      return res.status(502).json({
+        success: false,
+        source: "Biquote",
+        error: "Biquote market data request failed"
+      });
     }
 
     // =================================
-    // OTHER MARKETS: TWELVE DATA
+    // NORMALIZE BIQUOTE CANDLES
     // =================================
 
-    else {
+    let candles = data.bars.map(candle => {
+      const timestamp = Date.parse(candle.openTime);
 
-      if (!twelveKey) {
-        return res.status(500).json({
-          success: false,
-          error: "TWELVE_DATA_API_KEY is not configured"
-        });
-      }
+      return {
+        datetime: Number.isFinite(timestamp)
+          ? new Date(timestamp)
+              .toISOString()
+              .replace("T", " ")
+              .slice(0, 19)
+          : null,
 
-      const url = new URL(
-        "https://api.twelvedata.com/time_series"
-      );
-
-      url.searchParams.set("symbol", symbol);
-      url.searchParams.set("interval", interval);
-      url.searchParams.set("outputsize", "30");
-      url.searchParams.set("timezone", "UTC");
-
-      const response = await fetch(url, {
-        headers: {
-          Authorization: `apikey ${twelveKey}`
-        },
-        signal: AbortSignal.timeout(15000)
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || data.status !== "ok") {
-        return res.status(502).json({
-          success: false,
-          source: "Twelve Data",
-          error: data.message || "Market data provider error"
-        });
-      }
-
-      candles = data.values || [];
-      source = "Twelve Data";
-    }
-
-    // =================================
-    // VALIDATE AND NORMALIZE CANDLES
-    // =================================
-
-    candles = candles
-      .map(candle => ({
-        datetime: candle.datetime,
         open: Number(candle.open),
         high: Number(candle.high),
         low: Number(candle.low),
         close: Number(candle.close),
-        volume: Number(candle.volume)
-      }))
+
+        volume: Number(candle.volume ?? 0),
+        tickVolume: Number(candle.tickVolume ?? 0),
+
+        isOpen: candle.isOpen === true
+      };
+    });
+
+    // =================================
+    // VALIDATE CANDLES
+    // =================================
+
+    candles = candles
       .filter(candle => {
+        if (!candle.datetime) {
+          return false;
+        }
+
         const values = [
           candle.open,
           candle.high,
@@ -186,14 +148,16 @@ module.exports = async (req, res) => {
         return (
           values.every(Number.isFinite) &&
           values.every(value => value > 0) &&
+          Number.isFinite(timestamp) &&
           candle.high >= candle.low &&
           candle.high >= candle.open &&
           candle.high >= candle.close &&
           candle.low <= candle.open &&
-          candle.low <= candle.close &&
-          Number.isFinite(timestamp)
+          candle.low <= candle.close
         );
       })
+
+      // Oldest candle first
       .sort((a, b) =>
         Date.parse(a.datetime.replace(" ", "T") + "Z") -
         Date.parse(b.datetime.replace(" ", "T") + "Z")
@@ -202,10 +166,45 @@ module.exports = async (req, res) => {
     if (candles.length < 2) {
       return res.status(502).json({
         success: false,
-        source,
+        source: "Biquote",
         error: "Insufficient valid market candles"
       });
     }
+
+    // =================================
+    // DETECT MISSING CANDLES
+    // =================================
+
+    let missingIntervals = 0;
+
+    for (let i = 1; i < candles.length; i++) {
+      const previousTime = Date.parse(
+        candles[i - 1].datetime.replace(" ", "T") + "Z"
+      );
+
+      const currentTime = Date.parse(
+        candles[i].datetime.replace(" ", "T") + "Z"
+      );
+
+      const difference = currentTime - previousTime;
+
+      // Detect small gaps.
+      // Larger gaps may represent normal market closures.
+      if (
+        difference > intervalMs * 1.5 &&
+        difference <= intervalMs * 3.5
+      ) {
+        missingIntervals += Math.round(
+          difference / intervalMs
+        ) - 1;
+      }
+    }
+
+    const hasMissingCandles = missingIntervals > 0;
+
+    // =================================
+    // LATEST CANDLE INFORMATION
+    // =================================
 
     const latest = candles[candles.length - 1];
 
@@ -225,34 +224,38 @@ module.exports = async (req, res) => {
 
     const isFutureCandle = latestTime > now + 5000;
 
-    const isLiveCandle =
-      now >= latestTime &&
-      now < candleCloseTime;
+    // Biquote provides the candle's actual open/closed state.
+    const isLiveCandle = latest.isOpen;
 
-    // Allow a 90-second publication grace period.
     const staleThresholdSeconds = 90;
 
     const isStale =
       dataDelaySeconds > staleThresholdSeconds;
 
+    // =================================
+    // FINAL DATA VALIDATION
+    // =================================
+
     const isValid =
       !isFutureCandle &&
       !isStale &&
+      !hasMissingCandles &&
       candles.length >= 2;
 
     // =================================
-    // RETURN STANDARDIZED RESPONSE
+    // STANDARDIZED RESPONSE
     // =================================
 
     return res.status(200).json({
       success: true,
 
-      source,
+      source: "Biquote",
       symbol,
       interval,
 
       serverTime: {
         utc: new Date(now).toISOString(),
+
         nigeria: new Date(now).toLocaleString(
           "en-GB",
           { timeZone: "Africa/Lagos" }
@@ -261,10 +264,18 @@ module.exports = async (req, res) => {
 
       marketData: {
         latestCandle: latest.datetime,
+
         candleAgeSeconds,
         dataDelaySeconds,
+
         candleCloseTime:
-          new "
+          new Date(candleCloseTime).toISOString(),
+
+        isLiveCandle,
+        isCompletedCandle: !isLiveCandle,
+
+        freshness: isFutureCandle
+          ? "INVALID_FUTURE_TIMESTAMP"
           : isStale
             ? "STALE"
             : "FRESH",
@@ -272,7 +283,15 @@ module.exports = async (req, res) => {
         isValid
       },
 
+      dataQuality: {
+        candlesChecked: candles.length,
+        hasMissingCandles,
+        missingIntervals,
+        allCandlesValid: true
+      },
+
       candlesReturned: candles.length,
+
       values: candles
     });
 
@@ -280,7 +299,10 @@ module.exports = async (req, res) => {
 
     return res.status(500).json({
       success: false,
+      source: "Biquote",
+
       error: "Unable to retrieve market data",
+
       details: error.name === "TimeoutError"
         ? "Market data request timed out"
         : "Market data request failed"
