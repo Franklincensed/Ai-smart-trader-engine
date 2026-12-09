@@ -75,13 +75,21 @@ module.exports = async (req, res) => {
       clearTimeout(timeout);
     }
 
-    let market;
+    const responseText = await response.text();
 
-    try {
-      market = await response.json();
-    } catch (error) {
-      throw new Error("Market data returned invalid JSON");
-    }
+let market;
+
+try {
+  market = JSON.parse(responseText);
+} catch (error) {
+  throw new Error(
+    "Market data response was not JSON. " +
+    "HTTP: " + response.status +
+    ". Content-Type: " +
+    response.headers.get("content-type") +
+    ". Response: " + responseText.slice(0, 300)
+  );
+}
 
     if (!response.ok || !market.success) {
       return res.status(502).json({
