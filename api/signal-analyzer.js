@@ -171,14 +171,16 @@ module.exports = async (req, res) => {
       }
     });
 
-  } catch (error) {
+    } catch (error) {
     return res.status(500).json({
       success: false,
       signal: "NO TRADE",
       error: "Signal analyzer failed",
-      details: error.name === "TimeoutError"
-        ? "Market data request timed out"
-        : "Internal analyzer error"
+      details: error.message,
+      errorName: error.name
+    });
+  }
+};
     });
   }
 };
