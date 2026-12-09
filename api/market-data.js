@@ -132,7 +132,4 @@ module.exports = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      error: "Unable to retrieve market data"
-    });
-  }
-};
+      error: "Unable to retrieve market
