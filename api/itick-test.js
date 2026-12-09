@@ -34,9 +34,7 @@ module.exports = async (req, res) => {
 
   try {
     const url = new URL(
-      const url = new URL(
-  "https://api-free.itick.org/forex/kline"
-
+      "https://api-free.itick.org/forex/kline"
     );
 
     url.searchParams.set("region", "GB");
@@ -75,7 +73,6 @@ module.exports = async (req, res) => {
       .sort((a, b) => a.timestamp - b.timestamp);
 
     const latest = candles[candles.length - 1];
-
     const now = Date.now();
 
     const candleAgeSeconds = latest
