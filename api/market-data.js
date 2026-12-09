@@ -207,7 +207,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    const latest = cand - 1];
+    const latest = candles[candles.length - 1];
 
     const latestTime = Date.parse(
       latest.datetime.replace(" ", "T") + "Z"
