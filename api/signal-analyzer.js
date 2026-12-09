@@ -1,3 +1,9 @@
+const {
+  getBiquoteMarketData,
+  allowedSymbols,
+  allowedIntervals
+} = require("../lib/biquote-market-data");
+
 module.exports = async (req, res) => {
   if (req.method !== "GET") {
     return res.status(405).json({
@@ -7,30 +13,16 @@ module.exports = async (req, res) => {
   }
 
   const symbol = req.query.symbol || "XAU/USD";
-  const interval = req.query.interval || "5min";
-
-  const allowedSymbols = [
-    "XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY",
-    "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD",
-    "EUR/JPY", "GBP/JPY", "BTC/USD", "ETH/USD"
-  ];
-
-  const intervals = {
-    "1min": 60,
-    "5min": 300,
-    "15min": 900,
-    "1h": 3600,
-    "4h": 14400
-  };
+  const interval = req.query.interval || "1min";
 
   if (!allowedSymbols.includes(symbol)) {
     return res.status(400).json({
       success: false,
-      error: "Unsupported symbol"
+      error: "Unsupported market symbol"
     });
   }
 
-  if (!intervals[interval]) {
+  if (!allowedIntervals.includes(interval)) {
     return res.status(400).json({
       success: false,
       error: "Unsupported timeframe"
@@ -38,191 +30,157 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const host = req.headers.host || process.env.VERCEL_URL;
-
-    if (!host) {
-      throw new Error("Server host unavailable");
-    }
-
-    const forwardedProtocol = req.headers["x-forwarded-proto"];
-
-    const protocol = forwardedProtocol
-      ? forwardedProtocol.split(",")[0].trim()
-      : "https";
-
-    const marketURL = new URL(
-      "/api/market-data",
-      `${protocol}://${host}`
+    // Get market data directly from the shared Biquote module.
+    const result = await getBiquoteMarketData(
+      symbol,
+      interval
     );
 
-    marketURL.searchParams.set("symbol", symbol);
-    marketURL.searchParams.set("interval", interval);
+    const market = result.body;
 
-    const controller = new AbortController();
-
-    const timeout = setTimeout(
-      () => controller.abort(),
-      15000
-    );
-
-    let response;
-
-    try {
-      response = await fetch(marketURL, {
-        signal: controller.signal
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    const responseText = await response.text();
-
-let market;
-
-try {
-  market = JSON.parse(responseText);
-} catch (error) {
-  throw new Error(
-    "Market data response was not JSON. " +
-    "HTTP: " + response.status +
-    ". Content-Type: " +
-    response.headers.get("content-type") +
-    ". Response: " + responseText.slice(0, 300)
-  );
-}
-
-    if (!response.ok || !market.success) {
-      return res.status(502).json({
-        success: false,
-        signal: "NO TRADE",
-        reason: "Unable to retrieve market data",
-        marketError: market.error || "Market data unavailable"
-      });
-    }
-
-    const candles = market.values;
-
-    if (!Array.isArray(candles) || candles.length < 2) {
+    if (result.status !== 200 || market.success !== true) {
       return res.status(200).json({
         success: true,
+        signal: "NO TRADE",
         symbol,
         interval,
-        signal: "NO TRADE",
-        reason: "Insufficient market candles"
+        reason: "Market data unavailable or invalid",
+        details: market.error || "Market data request failed",
+        source: "Biquote"
       });
     }
 
-    const intervalMs = intervals[interval] * 1000;
-    const recentCandles = candles.slice(-20);
-    const missingGaps = [];
+    const candles = market.values || [];
+    const marketData = market.marketData || {};
+    const dataQuality = market.dataQuality || {};
 
-    const parseCandleTime = (datetime) => {
-      if (typeof datetime !== "string") return NaN;
+    // Validate candle structure.
+    const validCandles = candles.every(candle => {
+      const values = [
+        candle.open,
+        candle.high,
+        candle.low,
+        candle.close
+      ];
 
-      const normalized =
-        /(?:Z|[+-]\d{2}:\d{2})$/i.test(datetime)
-          ? datetime
-          : datetime.replace(" ", "T") + "Z";
-
-      return Date.parse(normalized);
-    };
-
-    let invalidTimestamp = false;
-
-    for (let i = 1; i < recentCandles.length; i++) {
-      const previous = parseCandleTime(
-        recentCandles[i - 1].datetime
+      return (
+        values.every(Number.isFinite) &&
+        values.every(value => value > 0) &&
+        candle.high >= candle.low &&
+        candle.high >= candle.open &&
+        candle.high >= candle.close &&
+        candle.low <= candle.open &&
+        candle.low <= candle.close
       );
-
-      const current = parseCandleTime(
-        recentCandles[i].datetime
-      );
-
-      if (
-        !Number.isFinite(previous) ||
-        !Number.isFinite(current)
-      ) {
-        invalidTimestamp = true;
-        break;
-      }
-
-      const difference = current - previous;
-
-      if (difference <= 0) {
-        invalidTimestamp = true;
-        break;
-      }
-
-      if (
-        difference > intervalMs * 1.5 &&
-        difference <= intervalMs * 3.5
-      ) {
-        missingGaps.push({
-          after: recentCandles[i - 1].datetime,
-          before: recentCandles[i].datetime,
-          missingCandles:
-            Math.round(difference / intervalMs) - 1
-        });
-      }
-    }
-
-    const dataIsFresh =
-      market.marketData &&
-      market.marketData.isValid === true &&
-      market.marketData.freshness === "FRESH";
+    });
 
     if (
-      !dataIsFresh ||
-      invalidTimestamp ||
-      missingGaps.length > 0
+      candles.length < 2 ||
+      !validCandles ||
+      dataQuality.hasMissingCandles !== false
     ) {
       return res.status(200).json({
         success: true,
-        system: "AI SMART TRADER",
+        signal: "NO TRADE",
         symbol,
         interval,
-        signal: "NO TRADE",
-        reason: invalidTimestamp
-          ? "Invalid or incorrectly ordered candle timestamps"
-          : missingGaps.length > 0
-            ? "Missing candles detected"
-            : "Market data failed reliability checks",
+        reason: "Market data failed integrity checks",
         dataIntegrity: {
           passed: false,
-          candlesAnalyzed: recentCandles.length,
-          missingGaps
+          candlesAnalyzed: candles.length,
+          allCandlesValid: validCandles,
+          missingCandles: dataQuality.hasMissingCandles
         }
       });
     }
 
+    // Never use stale or invalid market data.
+    if (
+      marketData.isValid !== true ||
+      marketData.freshness !== "FRESH"
+    ) {
+      return res.status(200).json({
+        success: true,
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        reason: "Market data is stale or invalid",
+        marketData,
+        dataIntegrity: {
+          passed: false,
+          candlesAnalyzed: candles.length,
+          freshness: marketData.freshness
+        }
+      });
+    }
+
+    // Separate completed candles from the live candle.
+    const completedCandles = candles.filter(
+      candle => candle.isOpen !== true
+    );
+
+    if (
+      marketData.isLiveCandle === true ||
+      completedCandles.length < 2
+    ) {
+      return res.status(200).json({
+        success: true,
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        reason: "Latest candle is still forming",
+        marketData,
+        dataIntegrity: {
+          passed: true,
+          candlesReceived: candles.length,
+          completedCandles: completedCandles.length,
+          liveCandleExcluded: true
+        }
+      });
+    }
+
+    // Strategy modules are not implemented yet.
+    const strategies = {
+      msnr: "PENDING",
+      crt: "PENDING",
+      volumeProfile: "PENDING",
+      ict: "PENDING",
+      marketStructure: "PENDING"
+    };
+
     return res.status(200).json({
       success: true,
       system: "AI SMART TRADER",
+      source: "Biquote",
       symbol,
       interval,
       signal: "NO TRADE",
-      reason: "Strategy detection modules are not implemented yet",
+      reason: "Strategy modules are not implemented yet",
+
+      marketData: {
+        latestCandle: marketData.latestCandle,
+        freshness: marketData.freshness,
+        isValid: marketData.isValid
+      },
+
       dataIntegrity: {
         passed: true,
-        candlesAnalyzed: recentCandles.length,
-        missingGaps: 0
+        candlesReceived: candles.length,
+        completedCandlesAnalyzed: completedCandles.length,
+        missingCandles: false,
+        liveCandleExcluded: true
       },
-      strategies: {
-        msnr: "PENDING",
-        crt: "PENDING",
-        volumeProfile: "PENDING",
-        ict: "PENDING",
-        marketStructure: "PENDING"
-      }
+
+      strategies
     });
 
   } catch (error) {
     return res.status(500).json({
       success: false,
+      system: "AI SMART TRADER",
       signal: "NO TRADE",
       error: "Signal analyzer failed",
-      details: error.message,
-      errorName: error.name
+      details: error.message
     });
   }
 };
