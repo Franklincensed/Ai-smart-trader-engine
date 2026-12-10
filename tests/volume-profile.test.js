@@ -226,4 +226,14 @@ runTest(18, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(19);
+// Test 19: Closing price below candle low is rejected
+runTest(19, () => {
+  const candles = createCandles();
+  candles[0].close = 85;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(20);
