@@ -368,4 +368,33 @@ runTest(24, () => {
   );
 });
 
-console.log(25);
+// Test 25: Price bins are continuous
+runTest(25, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    const base = 100 + i * 0.5;
+
+    candles.push({
+      open: base,
+      high: base + 3,
+      low: base - 2,
+      close: base + 1,
+      volume: 50 + i * 10
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+
+  for (let i = 0; i < bins.length - 1; i++) {
+    assert.ok(
+      Math.abs(bins[i].high - bins[i + 1].low) < 0.0000001
+    );
+  }
+});
+
+console.log(26);
