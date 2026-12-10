@@ -2642,3 +2642,37 @@ runTest(68, () => {
     Math.abs(result.statistics.totalVolume - 1940) < 1e-9
   );
 }
+
+// Test 84: Boolean values are rejected as candle data
+{
+  const fields = [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume"
+  ];
+
+  for (const field of fields) {
+    const candles = Array.from(
+      { length: 20 },
+      () => ({
+        open: 1,
+        high: 2,
+        low: 0,
+        close: 1,
+        volume: 2
+      })
+    );
+
+    candles[0][field] = true;
+
+    const result = analyzeVolumeProfile(candles);
+
+    assert.strictEqual(
+      result.success,
+      false,
+      `Boolean ${field} should be rejected`
+    );
+  }
+}
