@@ -2597,3 +2597,48 @@ runTest(68, () => {
     ) < 1e-9
   );
 }
+
+// Test 83: Unequal bin overlaps receive proportional volume
+{
+  const candles = Array.from(
+    { length: 19 },
+    () => ({
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 100
+    })
+  );
+
+  candles.push({
+    open: 10.9,
+    high: 11.3,
+    low: 10.9,
+    close: 11.3,
+    volume: 40
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+  const backgroundVolume = 19 * 100 / 24;
+
+  assert.ok(
+    Math.abs(
+      bins[10].volume - (backgroundVolume + 10)
+    ) < 1e-9
+  );
+
+  assert.ok(
+    Math.abs(
+      bins[11].volume - (backgroundVolume + 30)
+    ) < 1e-9
+  );
+
+  assert.ok(
+    Math.abs(result.statistics.totalVolume - 1940) < 1e-9
+  );
+}
