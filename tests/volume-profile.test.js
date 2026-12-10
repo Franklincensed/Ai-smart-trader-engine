@@ -903,4 +903,21 @@ runTest(42, () => {
   assert.ok(result.error);
 });
 
-console.log(43);
+// Test 43: Valid numeric strings are accepted
+runTest(43, () => {
+  const candles = createCandles();
+
+  const stringCandles = candles.map(candle => ({
+    open: String(candle.open),
+    high: String(candle.high),
+    low: String(candle.low),
+    close: String(candle.close),
+    volume: String(candle.volume)
+  }));
+
+  const result = analyzeVolumeProfile(stringCandles);
+
+  assert.strictEqual(result.success, true);
+});
+
+console.log(44);
