@@ -120,4 +120,14 @@ runTest(8, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(9);
+// Test 9: Negative volume is rejected
+runTest(9, () => {
+  const candles = createCandles();
+  candles[0].volume = -100;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(10);
