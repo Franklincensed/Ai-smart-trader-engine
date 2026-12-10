@@ -2483,3 +2483,22 @@ runTest(68, () => {
     bins[11].midpoint
   );
 }
+
+// Test 80: Malformed top-level inputs are rejected safely
+{
+  const invalidInputs = [
+    null,
+    "not an array",
+    {},
+    123,
+    []
+  ];
+
+  for (const input of invalidInputs) {
+    assert.doesNotThrow(() => {
+      const result = analyzeVolumeProfile(input);
+
+      assert.strictEqual(result.success, false);
+    });
+  }
+}
