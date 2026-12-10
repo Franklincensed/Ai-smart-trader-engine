@@ -1852,4 +1852,65 @@ runTest(68, () => {
   );
 }
 
-console.log("69");
+// Test 70: Value Area expands toward the higher-volume neighbour first
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 0.000024
+    },
+
+    {
+      open: 12.5,
+      high: 12.5,
+      low: 12.5,
+      close: 12.5,
+      volume: 100
+    },
+
+    {
+      open: 11.5,
+      high: 11.5,
+      low: 11.5,
+      close: 11.5,
+      volume: 20
+    },
+
+    {
+      open: 13.5,
+      high: 13.5,
+      low: 13.5,
+      close: 13.5,
+      volume: 40
+    },
+
+    ...Array.from({ length: 16 }, () => ({
+      open: 0.5,
+      high: 0.5,
+      low: 0.5,
+      close: 0.5,
+      volume: 0.000001
+    }))
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(result.statistics.pocIndex, 12);
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.vah,
+    result.volumeProfile.bins[13].high
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.val,
+    result.volumeProfile.bins[12].low
+  );
+}
+
+console.log("70");
