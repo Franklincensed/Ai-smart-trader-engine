@@ -268,4 +268,39 @@ runTest(21, () => {
   assert.strictEqual(result.volumeProfile.bins.length, 24);
 });
 
-console.log(22);
+// Test 22: Volume is conserved with varied candles
+runTest(22, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    const base = 100 + i * 0.5;
+
+    candles.push({
+      open: base,
+      high: base + 3,
+      low: base - 2,
+      close: base + 1,
+      volume: 50 + i * 10
+    });
+  }
+
+  const originalVolume = candles.reduce(
+    (sum, candle) => sum + candle.volume,
+    0
+  );
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const allocatedVolume = result.volumeProfile.bins.reduce(
+    (sum, bin) => sum + bin.volume,
+    0
+  );
+
+  assert.ok(
+    Math.abs(originalVolume - allocatedVolume) < 0.000001
+  );
+});
+
+console.log(23);
