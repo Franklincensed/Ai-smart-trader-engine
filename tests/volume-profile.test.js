@@ -216,4 +216,14 @@ runTest(17, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(18);
+// Test 18: NaN price is rejected
+runTest(18, () => {
+  const candles = createCandles();
+  candles[0].close = NaN;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(19);
