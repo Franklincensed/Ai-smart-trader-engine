@@ -879,4 +879,16 @@ runTest(40, () => {
   assert.ok(result.error);
 });
 
-console.log(41);
+// Test 41: String candle entries are rejected safely
+runTest(41, () => {
+  const candles = createCandles();
+
+  candles[0] = "invalid candle";
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.ok(result.error);
+});
+
+console.log(42);
