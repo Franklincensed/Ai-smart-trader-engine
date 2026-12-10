@@ -176,4 +176,14 @@ runTest(13, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(14);
+// Test 14: Missing high price is rejected
+runTest(14, () => {
+  const candles = createCandles();
+  delete candles[0].high;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(15);
