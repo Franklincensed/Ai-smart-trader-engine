@@ -827,4 +827,44 @@ runTest(38, () => {
   );
 });
 
-console.log(39);
+// Test 39: Prices exactly at Value Area boundaries are inside
+runTest(39, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 105,
+      high: 110,
+      low: 90,
+      close: 100,
+      volume: 100
+    });
+  }
+
+  const initialResult = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(initialResult.success, true);
+
+  const vah = initialResult.volumeProfile.valueArea.vah;
+  const val = initialResult.volumeProfile.valueArea.val;
+
+  candles[19].close = vah;
+
+  const upperResult = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    upperResult.volumeProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+
+  candles[19].close = val;
+
+  const lowerResult = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    lowerResult.volumeProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+});
+
+console.log(40);
