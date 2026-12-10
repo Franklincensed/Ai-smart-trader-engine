@@ -525,4 +525,31 @@ runTest(29, () => {
   );
 });
 
-console.log(30);
+// Test 30: Validate output metadata and profile size
+runTest(30, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    const base = 100 + i * 0.5;
+
+    candles.push({
+      open: base,
+      high: base + 3,
+      low: base - 2,
+      close: base + 1,
+      volume: 50 + i * 10
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.candlesAnalyzed, 20);
+  assert.strictEqual(result.statistics.profileBins, 24);
+  assert.strictEqual(result.volumeProfile.bins.length, 24);
+  assert.strictEqual(result.methodology.exactVolumeAtPrice, false);
+  assert.strictEqual(result.methodology.tickVolumeUsed, false);
+});
+
+console.log(31);
