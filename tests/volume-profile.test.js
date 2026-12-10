@@ -1438,3 +1438,48 @@ runTest(59, () => {
     [110.5, 114.5]
   );
 });
+
+// Test 60: The taller of two neighbouring HVN bins is detected
+runTest(60, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 110.5,
+    high: 110.5,
+    low: 110.5,
+    close: 110.5,
+    volume: 1000
+  });
+
+  candles.push({
+    open: 111.5,
+    high: 111.5,
+    low: 111.5,
+    close: 111.5,
+    volume: 2000
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes.length,
+    1
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes[0].price,
+    111.5
+  );
+});
