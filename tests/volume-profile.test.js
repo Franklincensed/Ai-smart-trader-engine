@@ -1724,3 +1724,37 @@ runTest(66, () => {
     result.volumeProfile.valueArea.val
   );
 });
+
+// Test 67: Market is correctly identified inside the Value Area
+runTest(67, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+
+  assert.ok(
+    result.volumeProfile.latestClose >=
+    result.volumeProfile.valueArea.val
+  );
+
+  assert.ok(
+    result.volumeProfile.latestClose <=
+    result.volumeProfile.valueArea.vah
+  );
+});
