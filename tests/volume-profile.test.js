@@ -1020,4 +1020,34 @@ runTest(49, () => {
   );
 });
 
-console.log(50);
+// Test 50: An isolated high-volume bin is detected as an HVN
+runTest(50, () => {
+  const candles = [];
+
+  for (let i = 0; i < 19; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 112,
+    high: 112,
+    low: 112,
+    close: 112,
+    volume: 1000
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes.length,
+    1
+  );
+});
