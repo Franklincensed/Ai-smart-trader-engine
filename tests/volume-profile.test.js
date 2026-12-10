@@ -1612,12 +1612,20 @@ runTest(64, () => {
     });
   }
 
+    candles.push({
+    open: 110.5,
+    high: 110.5,
+    low: 110.5,
+    close: 110.5,
+    volume: 20
+  });
+
   candles.push({
     open: 110.5,
     high: 110.5,
     low: 110.5,
     close: 110.5,
-    volume: 40
+    volume: 20
   });
 
   const result = analyzeVolumeProfile(candles);
