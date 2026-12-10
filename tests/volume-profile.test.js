@@ -2701,4 +2701,38 @@ runTest(68, () => {
   assert.strictEqual(result.success, false);
 }
 
-console.log("85");
+// Test 86: Null OHLCV values are rejected
+{
+  const fields = [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume"
+  ];
+
+  for (const field of fields) {
+    const candles = Array.from(
+      { length: 20 },
+      () => ({
+        open: 100,
+        high: 110,
+        low: 90,
+        close: 105,
+        volume: 100
+      })
+    );
+
+    candles[0][field] = null;
+
+    const result = analyzeVolumeProfile(candles);
+
+    assert.strictEqual(
+      result.success,
+      false,
+      `Null ${field} should be rejected`
+    );
+  }
+}
+
+console.log("86");
