@@ -1758,3 +1758,32 @@ runTest(67, () => {
     result.volumeProfile.valueArea.vah
   );
 });
+
+// Test 68: A market price exactly at VAH remains inside the Value Area
+runTest(68, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 117,
+      volume: 100
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.latestClose,
+    result.volumeProfile.valueArea.vah
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+});
