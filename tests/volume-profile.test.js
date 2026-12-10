@@ -867,4 +867,16 @@ runTest(39, () => {
   );
 });
 
-console.log(40);
+// Test 40: Null candle data is rejected safely
+runTest(40, () => {
+  const candles = createCandles();
+
+  candles[0] = null;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.ok(result.error);
+});
+
+console.log(41);
