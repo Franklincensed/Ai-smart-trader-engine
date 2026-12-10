@@ -146,4 +146,14 @@ runTest(10, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(11);
+// Test 11: Missing volume is rejected
+runTest(11, () => {
+  const candles = createCandles();
+  delete candles[0].volume;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(12);
