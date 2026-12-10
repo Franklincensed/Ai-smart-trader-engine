@@ -932,4 +932,16 @@ runTest(44, () => {
   assert.ok(result.error);
 });
 
-console.log(45);
+// Test 45: Infinite price values are rejected
+runTest(45, () => {
+  const candles = createCandles();
+
+  candles[0].high = Infinity;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.ok(result.error);
+});
+
+console.log(46);
