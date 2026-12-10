@@ -2778,4 +2778,32 @@ runTest(68, () => {
   }
 }
 
-console.log("87");
+// Test 88: Empty and whitespace-only price values are rejected
+{
+  const invalidValues = ["", " ", "   ", "\t"];
+
+  for (const invalidValue of invalidValues) {
+    const candles = Array.from(
+      { length: 20 },
+      () => ({
+        open: 1,
+        high: 2,
+        low: -1,
+        close: 1,
+        volume: 100
+      })
+    );
+
+    candles[0].low = invalidValue;
+
+    const result = analyzeVolumeProfile(candles);
+
+    assert.strictEqual(
+      result.success,
+      false,
+      `Empty or whitespace low should be rejected`
+    );
+  }
+}
+
+console.log("88");
