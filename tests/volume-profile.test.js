@@ -1671,3 +1671,56 @@ runTest(65, () => {
     result.volumeProfile.valueArea.vah
   );
 });
+
+// Test 66: Market is correctly identified below the Value Area
+runTest(66, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 100.5,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 120.5,
+    high: 120.5,
+    low: 120.5,
+    close: 120.5,
+    volume: 1000
+  });
+
+  candles.push({
+    open: 120.5,
+    high: 120.5,
+    low: 120.5,
+    close: 120.5,
+    volume: 1000
+  });
+
+  candles.push({
+    open: 100.5,
+    high: 124,
+    low: 100,
+    close: 100.5,
+    volume: 100
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.marketLocation,
+    "BELOW_VALUE_AREA"
+  );
+
+  assert.ok(
+    result.volumeProfile.latestClose <
+    result.volumeProfile.valueArea.val
+  );
+});
