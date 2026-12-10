@@ -1085,7 +1085,10 @@ runTest(51, () => {
   const result = analyzeVolumeProfile(candles);
 
   assert.strictEqual(result.success, true);
-
+console.log(
+  "TEST 51 LVN NODES:",
+  result.volumeProfile.lowVolumeNodes
+);
   assert.strictEqual(
     result.volumeProfile.lowVolumeNodes.length,
     1
