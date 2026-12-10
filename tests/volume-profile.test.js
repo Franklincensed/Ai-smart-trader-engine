@@ -1523,3 +1523,43 @@ runTest(61, () => {
     0
   );
 });
+
+// Test 62: A local low-volume bin above the LVN threshold is not detected
+runTest(62, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 110.5,
+    high: 110.5,
+    low: 110.5,
+    close: 110.5,
+    volume: 25
+  });
+
+  candles.push({
+    open: 112.5,
+    high: 112.5,
+    low: 112.5,
+    close: 112.5,
+    volume: 25
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes.length,
+    0
+  );
+});
