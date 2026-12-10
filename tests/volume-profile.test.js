@@ -1051,3 +1051,43 @@ runTest(50, () => {
     1
   );
 });
+
+// Test 51: An isolated low-volume bin is detected as an LVN
+runTest(51, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 111.5,
+    high: 111.5,
+    low: 111.5,
+    close: 111.5,
+    volume: 1000
+  });
+
+  candles.push({
+    open: 113.5,
+    high: 113.5,
+    low: 113.5,
+    close: 113.5,
+    volume: 1000
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes.length,
+    1
+  );
+});
