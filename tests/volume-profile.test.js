@@ -581,4 +581,38 @@ runTest(31, () => {
   );
 });
 
-console.log(32);
+// Test 32: POC consistently selects the first bin when volumes tie
+runTest(32, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+
+  assert.ok(
+    bins.every(bin =>
+      Math.abs(bin.volume - bins[0].volume) < 0.000001
+    )
+  );
+
+  assert.strictEqual(result.statistics.pocIndex, 0);
+
+  assert.strictEqual(
+    result.volumeProfile.poc.price,
+    bins[0].midpoint
+  );
+});
+
+console.log(33);
