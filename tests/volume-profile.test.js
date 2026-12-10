@@ -920,4 +920,16 @@ runTest(43, () => {
   assert.strictEqual(result.success, true);
 });
 
-console.log(44);
+// Test 44: Invalid numeric strings are rejected
+runTest(44, () => {
+  const candles = createCandles();
+
+  candles[0].close = "not-a-number";
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.ok(result.error);
+});
+
+console.log(45);
