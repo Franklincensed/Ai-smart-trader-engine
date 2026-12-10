@@ -2355,4 +2355,65 @@ runTest(68, () => {
   );
 }
 
-console.log("77");
+// Test 78: Multiple independent LVNs are detected
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 24
+    },
+
+    ...Array.from({ length: 19 }, (_, index) => {
+      const targetBins = [5, 7, 16, 18];
+      const binIndex = targetBins[index % 4];
+      const price = binIndex + 0.5;
+
+      return {
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 10
+      };
+    })
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.candlesAnalyzed,
+    20
+  );
+
+  const bins = result.volumeProfile.bins;
+
+  const firstTarget = bins[6];
+  const secondTarget = bins[17];
+
+  assert.strictEqual(firstTarget.volume, 1);
+  assert.strictEqual(secondTarget.volume, 1);
+
+  assert.ok(
+    result.volumeProfile.lowVolumeNodes.some(
+      node => node.price === firstTarget.midpoint
+    )
+  );
+
+  assert.ok(
+    result.volumeProfile.lowVolumeNodes.some(
+      node => node.price === secondTarget.midpoint
+    )
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes.length,
+    2
+  );
+}
+
+console.log("78");
