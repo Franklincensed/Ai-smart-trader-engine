@@ -2502,3 +2502,50 @@ runTest(68, () => {
     });
   }
 }
+
+// Test 81: Narrow candles allocate volume proportionally across partial bin overlaps
+{
+  const candles = Array.from(
+    { length: 19 },
+    () => ({
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 100
+    })
+  );
+
+  candles.push({
+    open: 10.25,
+    high: 10.75,
+    low: 10.25,
+    close: 10.75,
+    volume: 40
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+
+  assert.strictEqual(bins.length, 24);
+
+  const expectedVolume =
+    (19 * 100 / 24) + 40;
+
+  assert.ok(
+    Math.abs(bins[10].volume - expectedVolume) < 1e-9
+  );
+
+  assert.ok(
+    Math.abs(bins[9].volume - (19 * 100 / 24)) < 1e-9
+  );
+
+  assert.ok(
+    Math.abs(
+      result.statistics.totalVolume - 1940
+    ) < 1e-9
+  );
+}
