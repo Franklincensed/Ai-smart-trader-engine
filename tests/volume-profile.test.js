@@ -430,4 +430,38 @@ runTest(26, () => {
   );
 });
 
-console.log(27);
+// Test 27: POC price matches a highest-volume bin
+runTest(27, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    const base = 100 + i * 0.5;
+
+    candles.push({
+      open: base,
+      high: base + 3,
+      low: base - 2,
+      close: base + 1,
+      volume: 50 + i * 10
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+
+  const maximumVolume = Math.max(
+    ...bins.map(bin => bin.volume)
+  );
+
+  const pocMatchesMaximumBin = bins.some(bin =>
+    Math.abs(bin.volume - maximumVolume) < 0.000001 &&
+    Math.abs(bin.midpoint - result.volumeProfile.poc.price) < 0.000001
+  );
+
+  assert.strictEqual(pocMatchesMaximumBin, true);
+});
+
+console.log(28);
