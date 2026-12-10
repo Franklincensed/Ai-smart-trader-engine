@@ -2676,3 +2676,29 @@ runTest(68, () => {
     );
   }
 }
+
+// Test 85: Symbol values are rejected safely
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({
+      open: 100,
+      high: 110,
+      low: 90,
+      close: 105,
+      volume: 100
+    })
+  );
+
+  candles[0].open = Symbol("invalid");
+
+  let result;
+
+  assert.doesNotThrow(() => {
+    result = analyzeVolumeProfile(candles);
+  });
+
+  assert.strictEqual(result.success, false);
+}
+
+console.log("85");
