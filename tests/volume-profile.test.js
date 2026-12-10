@@ -236,4 +236,14 @@ runTest(19, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(20);
+// Test 20: Opening price above candle high is rejected
+runTest(20, () => {
+  const candles = createCandles();
+  candles[0].open = 115;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(21);
