@@ -2806,4 +2806,26 @@ runTest(68, () => {
   }
 }
 
-console.log("88");
+// Test 89: Aggregate volume overflow is rejected
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({
+      open: 1,
+      high: 2,
+      low: 0,
+      close: 1,
+      volume: Number.MAX_VALUE
+    })
+  );
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "Aggregate volume overflow should be rejected"
+  );
+}
+
+console.log("89");
