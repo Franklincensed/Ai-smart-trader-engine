@@ -644,4 +644,43 @@ runTest(33, () => {
   );
 });
 
-console.log(34);
+// Test 34: Zero-range candle volume is allocated correctly
+runTest(34, () => {
+  const candles = [];
+
+  for (let i = 0; i < 19; i++) {
+    candles.push({
+      open: 105,
+      high: 110,
+      low: 100,
+      close: 105,
+      volume: 10
+    });
+  }
+
+  candles.push({
+    open: 105,
+    high: 105,
+    low: 105,
+    close: 105,
+    volume: 500
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+
+  const expectedTotalVolume = 690;
+
+  assert.ok(
+    Math.abs(
+      result.statistics.totalVolume - expectedTotalVolume
+    ) < 0.000001
+  );
+
+  assert.ok(bins[12].volume >= 500);
+});
+
+console.log(35);
