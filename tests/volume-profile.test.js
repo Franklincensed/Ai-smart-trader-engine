@@ -2416,4 +2416,70 @@ runTest(68, () => {
   );
 }
 
-console.log("78");
+// Test 79: Only the lower of two adjacent unequal low-volume bins is detected as an LVN
+{
+  const candles = [
+    ...Array.from({ length: 16 }, () => ({
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 1
+    })),
+
+    {
+      open: 10.5,
+      high: 10.5,
+      low: 10.5,
+      close: 10.5,
+      volume: 1000
+    },
+
+    {
+      open: 13.5,
+      high: 13.5,
+      low: 13.5,
+      close: 13.5,
+      volume: 1000
+    },
+
+    {
+      open: 11.5,
+      high: 11.5,
+      low: 11.5,
+      close: 11.5,
+      volume: 0.1
+    },
+
+    {
+      open: 12.5,
+      high: 12.5,
+      low: 12.5,
+      close: 12.5,
+      volume: 0.2
+    }
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.candlesAnalyzed,
+    20
+  );
+
+  const bins = result.volumeProfile.bins;
+
+  assert.ok(bins[11].volume < bins[12].volume);
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes.length,
+    1
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes[0].price,
+    bins[11].midpoint
+  );
+}
