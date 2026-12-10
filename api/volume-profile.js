@@ -1,3 +1,51 @@
+const {
+  getBiquoteMarketData
+} = require("../lib/biquote-market-data");
+
+const {
+  analyzeVolumeProfile
+} = require("../lib/volume-profile");
+
+const BINANCE_INTERVALS = {
+  "1m": "1m",
+  "1min": "1m",
+  "5m": "5m",
+  "5min": "5m",
+  "15m": "15m",
+  "15min": "15m",
+  "1h": "1h",
+  "1hr": "1h",
+  "1hour": "1h",
+  "4h": "4h",
+  "4hr": "4h",
+  "4hour": "4h"
+};
+
+function getBinanceSymbol(symbol) {
+  const normalized = String(symbol)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+
+  const quotes = [
+    "USDT",
+    "USDC",
+    "BTC",
+    "ETH",
+    "BNB"
+  ];
+
+  for (const quote of quotes) {
+    if (
+      normalized.endsWith(quote) &&
+      normalized.length > quote.length
+    ) {
+      return normalized;
+    }
+  }
+
+  return null;
+}
+
 async function getBinanceCandles(symbol, interval) {
   const binanceSymbol = getBinanceSymbol(symbol);
 
@@ -65,7 +113,7 @@ async function getBinanceCandles(symbol, interval) {
     takerBuyQuoteVolume: Number(candle[10])
   }));
 
-  // CHECK 1: VALIDATE CANDLE STRUCTURE
+  // CHECK 1: STRUCTURE AND OHLC
 
   for (let i = 0; i < candles.length; i++) {
     const candle = candles[i];
@@ -93,12 +141,11 @@ async function getBinanceCandles(symbol, interval) {
       candle.open > candle.high ||
       candle.open < candle.low ||
       candle.close > candle.high ||
-      candle.close < candle.low ||
-      candle.volume <= 0
+      candle.close < candle.low
     ) {
       return {
         success: false,
-        error: "Invalid OHLC or genuine volume data"
+        error: "Invalid Binance OHLC data"
       };
     }
 
@@ -112,7 +159,7 @@ async function getBinanceCandles(symbol, interval) {
       };
     }
 
-    // CHECK 2: REJECT UNEXPECTED FUTURE TIMESTAMPS
+    // CHECK 2: FUTURE TIMESTAMPS
 
     if (candle.openTime > now + 60000) {
       return {
@@ -121,7 +168,7 @@ async function getBinanceCandles(symbol, interval) {
       };
     }
 
-    // CHECK 3: CHECK ORDER, DUPLICATES AND GAPS
+    // CHECK 3: ORDER, DUPLICATES AND GAPS
 
     if (i > 0) {
       const previous = candles[i - 1];
@@ -145,7 +192,7 @@ async function getBinanceCandles(symbol, interval) {
     }
   }
 
-  // CHECK 4: IDENTIFY THE OPEN CANDLE
+  // CHECK 4: EXCLUDE OPEN CANDLE
 
   const completedCandles = candles.filter(
     candle => candle.closeTime < now
@@ -159,7 +206,21 @@ async function getBinanceCandles(symbol, interval) {
     };
   }
 
-  // CHECK 5: REJECT STALE MARKET DATA
+  // CHECK 5: GENUINE POSITIVE VOLUME
+
+  for (const candle of completedCandles) {
+    if (
+      !Number.isFinite(candle.volume) ||
+      candle.volume <= 0
+    ) {
+      return {
+        success: false,
+        error: "Genuine Binance volume unavailable"
+      };
+    }
+  }
+
+  // CHECK 6: FRESHNESS
 
   const latestCompleted =
     completedCandles[completedCandles.length - 1];
@@ -181,6 +242,7 @@ async function getBinanceCandles(symbol, interval) {
     success: true,
     symbol: binanceSymbol,
     interval: binanceInterval,
+
     candles: completedCandles.map(candle => ({
       ...candle,
       openTime: new Date(
@@ -191,8 +253,10 @@ async function getBinanceCandles(symbol, interval) {
       ).toISOString(),
       isOpen: false
     })),
+
     source: "Binance Spot",
     volumeType: "Genuine traded base-asset volume",
+
     dataQuality: {
       passed: true,
       missingCandles: false,
@@ -206,3 +270,200 @@ async function getBinanceCandles(symbol, interval) {
     }
   };
 }
+
+// MAIN API HANDLER
+
+module.exports = async (req, res) => {
+
+  if (req.method !== "GET") {
+    return res.status(405).json({
+      success: false,
+      error: "Method not allowed"
+    });
+  }
+
+  const symbol = req.query.symbol || "XAU/USD";
+  const interval = req.query.interval || "5min";
+
+  try {
+
+    // TEMPORARY BINANCE DIAGNOSTIC
+
+    if (req.query.diagnostic === "binance") {
+      const test = await getBinanceCandles(
+        "BTCUSDT",
+        "5m"
+      );
+
+      return res.status(
+        test.success ? 200 : 502
+      ).json({
+        success: test.success,
+        system: "AI SMART TRADER",
+        diagnostic: "BINANCE VOLUME TEST",
+        ...test,
+        signal: "NO TRADE"
+      });
+    }
+
+    // CRYPTOCURRENCY: BINANCE
+
+    const binanceSymbol = getBinanceSymbol(symbol);
+
+    if (binanceSymbol) {
+
+      const market = await getBinanceCandles(
+        binanceSymbol,
+        interval
+      );
+
+      if (!market.success) {
+        return res.status(200).json({
+          success: false,
+          status: "CRYPTO_DATA_UNAVAILABLE",
+          signal: "NO TRADE",
+          symbol,
+          interval,
+          error: market.error
+        });
+      }
+
+      const analysis = analyzeVolumeProfile(
+        market.candles
+      );
+
+      if (!analysis.success) {
+        return res.status(200).json({
+          success: false,
+          status: "VOLUME_DATA_UNAVAILABLE",
+          signal: "NO TRADE",
+          error: analysis.error
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        system: "AI SMART TRADER",
+        module: "VOLUME PROFILE ENGINE",
+        source: market.source,
+        volumeType: market.volumeType,
+        symbol: market.symbol,
+        interval: market.interval,
+        signal: "NO TRADE",
+        analysis,
+        dataIntegrity: {
+          ...market.dataQuality,
+          candlesReceived: market.candles.length,
+          completedCandlesAnalyzed:
+            market.candles.length,
+          genuineVolumeUsed: true,
+          tickVolumeUsed: false
+        }
+      });
+    }
+
+    // GOLD AND FOREX: ORIGINAL BIQUOTE PATH
+
+    const result = await getBiquoteMarketData(
+      symbol,
+      interval
+    );
+
+    const market = result.body;
+
+    if (
+      result.status !== 200 ||
+      market.success !== true
+    ) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNAVAILABLE",
+        signal: "NO TRADE",
+        error: market.error || "Market data unavailable"
+      });
+    }
+
+    const marketData = market.marketData || {};
+    const dataQuality = market.dataQuality || {};
+
+    if (
+      marketData.isValid !== true ||
+      marketData.freshness !== "FRESH" ||
+      dataQuality.hasMissingCandles !== false
+    ) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNRELIABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        reason: "Market data is stale or unreliable",
+        marketData,
+        dataQuality
+      });
+    }
+
+    const completedCandles = (
+      market.values || []
+    ).filter(
+      candle => candle.isOpen !== true
+    );
+
+    if (completedCandles.length < 20) {
+      return res.status(200).json({
+        success: false,
+        status: "INSUFFICIENT_DATA",
+        signal: "NO TRADE",
+        completedCandles: completedCandles.length
+      });
+    }
+
+    const analysis = analyzeVolumeProfile(
+      completedCandles
+    );
+
+    if (!analysis.success) {
+      return res.status(200).json({
+        success: false,
+        status: "VOLUME_DATA_UNAVAILABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        error: analysis.error,
+        volumeField: "volume",
+        tickVolumeUsed: false
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      system: "AI SMART TRADER",
+      module: "VOLUME PROFILE ENGINE",
+      source: "Biquote",
+      symbol,
+      interval,
+      signal: "NO TRADE",
+      analysis,
+      dataIntegrity: {
+        passed: true,
+        candlesReceived: market.values.length,
+        completedCandlesAnalyzed:
+          completedCandles.length,
+        liveCandleExcluded: true,
+        missingCandles: false,
+        tickVolumeUsed: false
+      }
+    });
+
+  } catch (error) {
+
+    return res.status(500).json({
+      success: false,
+      system: "AI SMART TRADER",
+      module: "VOLUME PROFILE ENGINE",
+      error: "Volume Profile analysis failed",
+      details: error.message
+    });
+
+  }
+};
