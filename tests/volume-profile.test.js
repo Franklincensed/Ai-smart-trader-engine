@@ -2828,4 +2828,26 @@ runTest(68, () => {
   );
 }
 
-console.log("89");
+// Test 90: Extreme price range overflow is rejected
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({
+      open: 0,
+      high: Number.MAX_VALUE,
+      low: -Number.MAX_VALUE,
+      close: 0,
+      volume: 100
+    })
+  );
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "Extreme price range overflow should be rejected"
+  );
+}
+
+console.log("90");
