@@ -464,4 +464,33 @@ runTest(27, () => {
   assert.strictEqual(pocMatchesMaximumBin, true);
 });
 
-console.log(28);
+// Test 28: Value Area boundaries contain the POC
+runTest(28, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    const base = 100 + i * 0.5;
+
+    candles.push({
+      open: base,
+      high: base + 3,
+      low: base - 2,
+      close: base + 1,
+      volume: 50 + i * 10
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const poc = result.volumeProfile.poc.price;
+  const vah = result.volumeProfile.valueArea.vah;
+  const val = result.volumeProfile.valueArea.val;
+
+  assert.ok(vah >= poc);
+  assert.ok(val <= poc);
+  assert.ok(vah >= val);
+});
+
+console.log(29);
