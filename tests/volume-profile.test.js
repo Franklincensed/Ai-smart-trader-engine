@@ -2735,4 +2735,47 @@ runTest(68, () => {
   }
 }
 
-console.log("86");
+// Test 87: Arrays and objects are rejected as candle values
+{
+  const invalidValues = [
+    [],
+    [100],
+    {},
+    { value: 100 }
+  ];
+
+  const fields = [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume"
+  ];
+
+  for (const field of fields) {
+    for (const invalidValue of invalidValues) {
+      const candles = Array.from(
+        { length: 20 },
+        () => ({
+          open: 100,
+          high: 110,
+          low: 90,
+          close: 105,
+          volume: 100
+        })
+      );
+
+      candles[0][field] = invalidValue;
+
+      const result = analyzeVolumeProfile(candles);
+
+      assert.strictEqual(
+        result.success,
+        false,
+        `Invalid array/object ${field} should be rejected`
+      );
+    }
+  }
+}
+
+console.log("87");
