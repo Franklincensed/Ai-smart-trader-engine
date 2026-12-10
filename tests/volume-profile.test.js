@@ -166,4 +166,14 @@ runTest(12, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(13);
+// Test 13: Missing opening price is rejected
+runTest(13, () => {
+  const candles = createCandles();
+  delete candles[0].open;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(14);
