@@ -156,4 +156,14 @@ runTest(11, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(12);
+// Test 12: Missing closing price is rejected
+runTest(12, () => {
+  const candles = createCandles();
+  delete candles[0].close;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(13);
