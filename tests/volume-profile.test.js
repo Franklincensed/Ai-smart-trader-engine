@@ -727,4 +727,33 @@ runTest(35, () => {
   );
 });
 
-console.log(36);
+// Test 36: Market location is detected above Value Area
+runTest(36, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 109,
+      high: 110,
+      low: 90,
+      close: 109.9,
+      volume: 100
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.marketLocation,
+    "ABOVE_VALUE_AREA"
+  );
+
+  assert.ok(
+    result.volumeProfile.latestClose >
+    result.volumeProfile.valueArea.vah
+  );
+});
+
+console.log(37);
