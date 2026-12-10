@@ -334,4 +334,38 @@ runTest(23, () => {
   );
 });
 
-console.log(24);
+// Test 24: Price bins have valid boundaries
+runTest(24, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    const base = 100 + i * 0.5;
+
+    candles.push({
+      open: base,
+      high: base + 3,
+      low: base - 2,
+      close: base + 1,
+      volume: 50 + i * 10
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+
+  assert.ok(
+    bins.every(bin =>
+      Number.isFinite(bin.low) &&
+      Number.isFinite(bin.high) &&
+      Number.isFinite(bin.midpoint) &&
+      bin.high > bin.low &&
+      bin.midpoint >= bin.low &&
+      bin.midpoint <= bin.high
+    )
+  );
+});
+
+console.log(25);
