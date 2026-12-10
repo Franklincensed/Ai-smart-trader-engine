@@ -802,7 +802,7 @@ runTest(38, () => {
       open: 105,
       high: 110,
       low: 90,
-      close: 105,
+      close: 100,
       volume: 100
     });
   }
