@@ -956,4 +956,16 @@ runTest(46, () => {
   assert.ok(result.error);
 });
 
-console.log(47);
+// Test 47: NaN volume is rejected
+runTest(47, () => {
+  const candles = createCandles();
+
+  candles[0].volume = NaN;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.ok(result.error);
+});
+
+console.log(48);
