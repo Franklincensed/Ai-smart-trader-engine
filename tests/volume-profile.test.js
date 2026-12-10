@@ -1130,3 +1130,40 @@ runTest(52, () => {
     0
   );
 });
+
+// Test 53: An LVN at the lower profile boundary is detected
+runTest(53, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 101.5,
+    high: 101.5,
+    low: 101.5,
+    close: 101.5,
+    volume: 1000
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes.length,
+    1
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes[0].price,
+    100.5
+  );
+});
