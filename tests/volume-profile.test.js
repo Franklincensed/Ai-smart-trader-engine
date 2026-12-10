@@ -206,4 +206,14 @@ runTest(16, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(17);
+// Test 17: Infinite price is rejected
+runTest(17, () => {
+  const candles = createCandles();
+  candles[0].open = Infinity;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(18);
