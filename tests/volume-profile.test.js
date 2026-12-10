@@ -2173,4 +2173,67 @@ runTest(68, () => {
   );
 }
 
-console.log("74");
+// Test 75: LVN exactly at the threshold is accepted
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 24
+    },
+
+    ...Array.from({ length: 10 }, () => ({
+      open: 11.5,
+      high: 11.5,
+      low: 11.5,
+      close: 11.5,
+      volume: 1.2
+    })),
+
+    ...Array.from({ length: 9 }, () => ({
+      open: 13.5,
+      high: 13.5,
+      low: 13.5,
+      close: 13.5,
+      volume: 4 / 3
+    }))
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.candlesAnalyzed,
+    20
+  );
+
+  assert.ok(
+    Math.abs(
+      result.statistics.averageVolumePerBin - 2
+    ) < 1e-9
+  );
+
+  const targetBin = result.volumeProfile.bins[12];
+
+  assert.ok(
+    Math.abs(targetBin.volume - 1) < 1e-9
+  );
+
+  assert.ok(
+    Math.abs(
+      targetBin.volume -
+      result.statistics.averageVolumePerBin * 0.5
+    ) < 1e-9
+  );
+
+  assert.ok(
+    result.volumeProfile.lowVolumeNodes.some(
+      node => Math.abs(node.price - targetBin.midpoint) < 1e-9
+    )
+  );
+}
+
+console.log("75");
