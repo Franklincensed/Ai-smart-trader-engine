@@ -1973,4 +1973,64 @@ runTest(68, () => {
   );
 }
 
-console.log("71");
+// Test 72: Value Area expands correctly from the upper profile boundary
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 0.000024
+    },
+
+    {
+      open: 23.5,
+      high: 23.5,
+      low: 23.5,
+      close: 23.5,
+      volume: 40
+    },
+
+    {
+      open: 22.5,
+      high: 22.5,
+      low: 22.5,
+      close: 22.5,
+      volume: 40
+    },
+
+    ...Array.from({ length: 17 }, () => ({
+      open: 21.5,
+      high: 21.5,
+      low: 21.5,
+      close: 21.5,
+      volume: 0.000001
+    }))
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.pocIndex,
+    23
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.vah,
+    result.volumeProfile.bins[23].high
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.val,
+    result.volumeProfile.bins[22].low
+  );
+
+  assert.ok(
+    result.volumeProfile.valueArea.volumePercentage >= 70
+  );
+}
+
+console.log("72");
