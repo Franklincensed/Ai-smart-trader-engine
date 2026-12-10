@@ -246,4 +246,26 @@ runTest(20, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(21);
+// Test 21: Varied market candles are accepted
+runTest(21, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    const base = 100 + i * 0.5;
+
+    candles.push({
+      open: base,
+      high: base + 3,
+      low: base - 2,
+      close: base + 1,
+      volume: 50 + i * 10
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.volumeProfile.bins.length, 24);
+});
+
+console.log(22);
