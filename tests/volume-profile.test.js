@@ -793,4 +793,38 @@ runTest(37, () => {
   );
 });
 
-console.log(38);
+// Test 38: Market location is detected inside Value Area
+runTest(38, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 105,
+      high: 110,
+      low: 90,
+      close: 105,
+      volume: 100
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+
+  assert.ok(
+    result.volumeProfile.latestClose >=
+    result.volumeProfile.valueArea.val
+  );
+
+  assert.ok(
+    result.volumeProfile.latestClose <=
+    result.volumeProfile.valueArea.vah
+  );
+});
+
+console.log(39);
