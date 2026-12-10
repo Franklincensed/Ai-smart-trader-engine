@@ -34,11 +34,13 @@ function runTest(number, test) {
   }
 }
 
+// Test 1: Valid candles are accepted
 runTest(1, () => {
   const result = analyzeVolumeProfile(createCandles());
   assert.strictEqual(result.success, true);
 });
 
+// Test 2: Allocated volume is conserved
 runTest(2, () => {
   const candles = createCandles();
 
@@ -49,6 +51,8 @@ runTest(2, () => {
 
   const result = analyzeVolumeProfile(candles);
 
+  assert.strictEqual(result.success, true);
+
   const allocated = result.volumeProfile.bins.reduce(
     (sum, bin) => sum + bin.volume,
     0
@@ -57,6 +61,7 @@ runTest(2, () => {
   assert.ok(Math.abs(original - allocated) < 0.000001);
 });
 
+// Test 3: POC is valid
 runTest(3, () => {
   const result = analyzeVolumeProfile(createCandles());
 
@@ -64,6 +69,7 @@ runTest(3, () => {
   assert.ok(result.volumeProfile.poc.volume > 0);
 });
 
+// Test 4: Value Area is valid
 runTest(4, () => {
   const result = analyzeVolumeProfile(createCandles());
 
@@ -77,6 +83,7 @@ runTest(4, () => {
   );
 });
 
+// Test 5: HVN and LVN arrays exist
 runTest(5, () => {
   const result = analyzeVolumeProfile(createCandles());
 
@@ -84,24 +91,32 @@ runTest(5, () => {
   assert.ok(Array.isArray(result.volumeProfile.lowVolumeNodes));
 });
 
+// Test 6: Insufficient candles are rejected
 runTest(6, () => {
-  const result = analyzeVolumeProfile(createCandles().slice(0, 10));
+  const result = analyzeVolumeProfile(
+    createCandles().slice(0, 10)
+  );
+
   assert.strictEqual(result.success, false);
 });
 
+// Test 7: Zero volume is rejected
 runTest(7, () => {
   const candles = createCandles();
   candles[0].volume = 0;
 
   const result = analyzeVolumeProfile(candles);
+
   assert.strictEqual(result.success, false);
 });
 
+// Test 8: Invalid OHLC is rejected
 runTest(8, () => {
   const candles = createCandles();
   candles[0].high = 80;
 
   const result = analyzeVolumeProfile(candles);
+
   assert.strictEqual(result.success, false);
 });
 
