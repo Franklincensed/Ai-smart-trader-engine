@@ -130,4 +130,20 @@ runTest(9, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(10);
+// Test 10: Zero price range is rejected
+runTest(10, () => {
+  const candles = createCandles();
+
+  for (const candle of candles) {
+    candle.open = 100;
+    candle.high = 100;
+    candle.low = 100;
+    candle.close = 100;
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(11);
