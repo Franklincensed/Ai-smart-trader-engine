@@ -683,4 +683,48 @@ runTest(34, () => {
   assert.ok(bins[12].volume >= 500);
 });
 
-console.log(35);
+// Test 35: Zero-range candles at profile boundaries
+runTest(35, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 105,
+      high: 110,
+      low: 100,
+      close: 105,
+      volume: 10
+    });
+  }
+
+  candles.push({
+    open: 100,
+    high: 100,
+    low: 100,
+    close: 100,
+    volume: 300
+  });
+
+  candles.push({
+    open: 110,
+    high: 110,
+    low: 110,
+    close: 110,
+    volume: 400
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  const bins = result.volumeProfile.bins;
+
+  assert.ok(bins[0].volume >= 300);
+  assert.ok(bins[23].volume >= 400);
+
+  assert.ok(
+    Math.abs(result.statistics.totalVolume - 880) < 0.000001
+  );
+});
+
+console.log(36);
