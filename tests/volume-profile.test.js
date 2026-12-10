@@ -1563,3 +1563,37 @@ runTest(62, () => {
     0
   );
 });
+
+// Test 63: Three equal neighbouring HVN bins are not separate nodes
+runTest(63, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  for (const price of [110.5, 111.5, 112.5]) {
+    candles.push({
+      open: price,
+      high: price,
+      low: price,
+      close: price,
+      volume: 1000
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes.length,
+    0
+  );
+});
