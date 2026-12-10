@@ -891,4 +891,16 @@ runTest(41, () => {
   assert.ok(result.error);
 });
 
-console.log(42);
+// Test 42: Array candle entries are rejected safely
+runTest(42, () => {
+  const candles = createCandles();
+
+  candles[0] = [100, 110, 90, 105, 100];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.ok(result.error);
+});
+
+console.log(43);
