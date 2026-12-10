@@ -196,4 +196,14 @@ runTest(15, () => {
   assert.strictEqual(result.success, false);
 });
 
-console.log(16);
+// Test 16: Non-numeric volume is rejected
+runTest(16, () => {
+  const candles = createCandles();
+  candles[0].volume = "invalid";
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+});
+
+console.log(17);
