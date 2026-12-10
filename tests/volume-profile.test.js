@@ -1989,7 +1989,7 @@ runTest(68, () => {
       high: 23.5,
       low: 23.5,
       close: 23.5,
-      volume: 40
+      volume: 50
     },
 
     {
