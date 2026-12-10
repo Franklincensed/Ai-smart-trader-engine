@@ -1152,7 +1152,13 @@ runTest(53, () => {
     close: 101.5,
     volume: 1000
   });
-
+  candles.push({
+    open: 101.5,
+    high: 101.5,
+    low: 101.5,
+    close: 101.5,
+    volume: 1000
+  });
   const result = analyzeVolumeProfile(candles);
 
   assert.strictEqual(result.success, true);
