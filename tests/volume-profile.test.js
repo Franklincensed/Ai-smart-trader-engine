@@ -980,4 +980,44 @@ runTest(48, () => {
   assert.ok(result.error);
 });
 
-console.log(49);
+// Test 49: Equal-volume neighbouring peaks are not separate HVNs
+runTest(49, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 111.5,
+    high: 111.5,
+    low: 111.5,
+    close: 111.5,
+    volume: 1000
+  });
+
+  candles.push({
+    open: 112.5,
+    high: 112.5,
+    low: 112.5,
+    close: 112.5,
+    volume: 1000
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes.length,
+    0
+  );
+});
+
+console.log(50);
