@@ -2104,4 +2104,73 @@ runTest(68, () => {
   );
 }
 
-console.log("73");
+// Test 74: Value Area exceeds 70% only when necessary
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 24
+    },
+
+    {
+      open: 12.5,
+      high: 12.5,
+      low: 12.5,
+      close: 12.5,
+      volume: 50
+    },
+
+    {
+      open: 11.5,
+      high: 11.5,
+      low: 11.5,
+      close: 11.5,
+      volume: 25
+    },
+
+    ...Array.from({ length: 17 }, () => ({
+      open: 0.5,
+      high: 0.5,
+      low: 0.5,
+      close: 0.5,
+      volume: 0.01
+    }))
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.candlesAnalyzed,
+    20
+  );
+
+  assert.strictEqual(
+    result.statistics.pocIndex,
+    12
+  );
+
+  assert.ok(
+    result.volumeProfile.valueArea.volumePercentage > 70
+  );
+
+  assert.ok(
+    result.volumeProfile.valueArea.volumePercentage < 80
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.val,
+    result.volumeProfile.bins[11].low
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.vah,
+    result.volumeProfile.bins[12].high
+  );
+}
+
+console.log("74");
