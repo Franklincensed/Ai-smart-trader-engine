@@ -1218,3 +1218,48 @@ runTest(54, () => {
     123.5
   );
 });
+
+// Test 55: An HVN at the lower profile boundary is detected
+runTest(55, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 100.5,
+    high: 100.5,
+    low: 100.5,
+    close: 100.5,
+    volume: 1000
+  });
+
+  candles.push({
+    open: 100.5,
+    high: 100.5,
+    low: 100.5,
+    close: 100.5,
+    volume: 1000
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes.length,
+    1
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes[0].price,
+    100.5
+  );
+});
