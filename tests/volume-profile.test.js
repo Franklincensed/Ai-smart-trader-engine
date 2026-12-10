@@ -1393,3 +1393,48 @@ runTest(58, () => {
     110.5
   );
 });
+
+// Test 59: Two isolated HVNs are detected independently
+runTest(59, () => {
+  const candles = [];
+
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  candles.push({
+    open: 110.5,
+    high: 110.5,
+    low: 110.5,
+    close: 110.5,
+    volume: 1000
+  });
+
+  candles.push({
+    open: 114.5,
+    high: 114.5,
+    low: 114.5,
+    close: 114.5,
+    volume: 1000
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes.length,
+    2
+  );
+
+  assert.deepStrictEqual(
+    result.volumeProfile.highVolumeNodes.map(node => node.price),
+    [110.5, 114.5]
+  );
+});
