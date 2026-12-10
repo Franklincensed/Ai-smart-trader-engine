@@ -2295,4 +2295,64 @@ runTest(68, () => {
   );
 }
 
-console.log("76");
+// Test 77: LVN slightly below the threshold is accepted
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 24
+    },
+
+    ...Array.from({ length: 9 }, () => ({
+      open: 11.5,
+      high: 11.5,
+      low: 11.5,
+      close: 11.5,
+      volume: 2
+    })),
+
+    ...Array.from({ length: 9 }, () => ({
+      open: 13.5,
+      high: 13.5,
+      low: 13.5,
+      close: 13.5,
+      volume: 2
+    })),
+
+    {
+      open: 12.5,
+      high: 12.5,
+      low: 12.5,
+      close: 12.5,
+      volume: 0.24
+    }
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.candlesAnalyzed,
+    20
+  );
+
+  const targetBin = result.volumeProfile.bins[12];
+
+  const threshold =
+    result.statistics.averageVolumePerBin * 0.5;
+
+  assert.ok(targetBin.volume < threshold);
+
+  assert.ok(
+    result.volumeProfile.lowVolumeNodes.some(
+      node =>
+        Math.abs(node.price - targetBin.midpoint) < 1e-9
+    )
+  );
+}
+
+console.log("77");
