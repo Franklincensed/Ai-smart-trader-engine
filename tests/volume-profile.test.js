@@ -944,4 +944,16 @@ runTest(45, () => {
   assert.ok(result.error);
 });
 
-console.log(46);
+// Test 46: Infinite volume is rejected
+runTest(46, () => {
+  const candles = createCandles();
+
+  candles[0].volume = Infinity;
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.ok(result.error);
+});
+
+console.log(47);
