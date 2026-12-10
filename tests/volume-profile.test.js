@@ -615,4 +615,33 @@ runTest(32, () => {
   );
 });
 
-console.log(33);
+// Test 33: Uniform volume produces no HVN or LVN nodes
+runTest(33, () => {
+  const candles = [];
+
+  for (let i = 0; i < 20; i++) {
+    candles.push({
+      open: 112,
+      high: 124,
+      low: 100,
+      close: 115,
+      volume: 100
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.volumeProfile.highVolumeNodes.length,
+    0
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.lowVolumeNodes.length,
+    0
+  );
+});
+
+console.log(34);
