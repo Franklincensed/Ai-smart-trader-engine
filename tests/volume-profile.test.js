@@ -2850,4 +2850,26 @@ runTest(68, () => {
   );
 }
 
-console.log("90");
+// Test 91: Volume allocation arithmetic overflow is rejected
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({
+      open: 0,
+      high: 1e308,
+      low: 0,
+      close: 0,
+      volume: 1e306
+    })
+  );
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "Volume allocation overflow should be rejected"
+  );
+}
+
+console.log("91");
