@@ -2896,4 +2896,72 @@ runTest(68, () => {
   );
 }
 
-console.log("91");
+// Test 92: Volume conservation after many fractional allocations
+{
+  const candles = [];
+
+  for (let i = 0; i < 1000; i++) {
+    const low = (i * 7 % 120) / 10;
+    const range = 0.25 + (i * 13 % 100) / 20;
+    const high = low + range;
+    const midpoint = (low + high) / 2;
+
+    candles.push({
+      open: midpoint,
+      high,
+      low,
+      close: midpoint,
+      volume: 0.1 + ((i * 17) % 997) / 37
+    });
+  }
+
+  // Ensure the complete profile covers prices 0 to 24.
+  candles.push({
+    open: 23.75,
+    high: 24,
+    low: 23.5,
+    close: 23.75,
+    volume: 0.01
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  if (!result.success) {
+    throw new Error(
+      "Test 92 failed: " + result.error
+    );
+  }
+
+  const inputVolume = candles.reduce(
+    (sum, candle) => sum + candle.volume,
+    0
+  );
+
+  const profileVolume = result.volumeProfile.bins.reduce(
+    (sum, bin) => sum + bin.volume,
+    0
+  );
+
+  const relativeError =
+    Math.abs(inputVolume - profileVolume) / inputVolume;
+
+  if (relativeError >= 1e-10) {
+    throw new Error(
+      "Test 92 failed: Volume conservation drift detected"
+    );
+  }
+
+  if (
+    result.volumeProfile.bins.some(
+      bin =>
+        !Number.isFinite(bin.volume) ||
+        bin.volume < 0
+    )
+  ) {
+    throw new Error(
+      "Test 92 failed: Invalid bin volume detected"
+    );
+  }
+
+  console.log("Test 92 passed");
+}
