@@ -3246,3 +3246,61 @@ runTest(68, () => {
 
   console.log("Test 96 passed");
 }
+// Test 97: Floating-point precision must not cause unnecessary Value Area expansion
+{
+  const residualVolume = 2.2700000000000005;
+  const smallVolume = residualVolume / 18;
+
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 0.24
+    },
+    {
+      open: 12.5,
+      high: 12.5,
+      low: 12.5,
+      close: 12.5,
+      volume: 5.79
+    },
+    ...Array.from({ length: 18 }, () => ({
+      open: 0.5,
+      high: 0.5,
+      low: 0.5,
+      close: 0.5,
+      volume: smallVolume
+    }))
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.candlesAnalyzed, 20);
+  assert.strictEqual(result.statistics.pocIndex, 12);
+
+  assert.strictEqual(
+    result.statistics.totalVolume,
+    8.3
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.val,
+    result.volumeProfile.bins[11].low
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.vah,
+    result.volumeProfile.bins[12].high
+  );
+
+  assert.ok(
+    Math.abs(
+      result.volumeProfile.valueArea.volumePercentage - 70
+    ) < 1e-10
+  );
+}
+
+console.log("Test 97 passed");
