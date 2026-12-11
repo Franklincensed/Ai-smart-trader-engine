@@ -2850,7 +2850,7 @@ runTest(68, () => {
   );
 }
 
-// Test 91: Volume allocation arithmetic overflow is rejected
+// Test 91: Large volume allocation remains finite and conserved
 {
   const candles = Array.from(
     { length: 20 },
@@ -2867,8 +2867,32 @@ runTest(68, () => {
 
   assert.strictEqual(
     result.success,
-    false,
-    "Volume allocation overflow should be rejected"
+    true,
+    "Valid large-volume candles should be accepted"
+  );
+
+  const bins = result.volumeProfile.bins;
+
+  assert.ok(
+    bins.every(bin => Number.isFinite(bin.volume)),
+    "Every allocated bin volume must remain finite"
+  );
+
+  const allocatedVolume = bins.reduce(
+    (sum, bin) => sum + bin.volume,
+    0
+  );
+
+  const expectedVolume = candles.reduce(
+    (sum, candle) => sum + candle.volume,
+    0
+  );
+
+  assert.ok(
+    Math.abs(
+      (allocatedVolume - expectedVolume) / expectedVolume
+    ) < 1e-10,
+    "Allocated volume must be conserved"
   );
 }
 
