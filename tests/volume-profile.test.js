@@ -3016,4 +3016,76 @@ runTest(68, () => {
 
   console.log("Test 93 passed");
 }
+// Test 94: Exact internal boundaries do not cause volume leakage
+{
+  const candles = [];
 
+  // Establish the complete profile range: 0 to 24.
+  candles.push({
+    open: 0,
+    high: 0,
+    low: 0,
+    close: 0,
+    volume: 1
+  });
+
+  candles.push({
+    open: 24,
+    high: 24,
+    low: 24,
+    close: 24,
+    volume: 1
+  });
+
+  // Candle spans exactly from boundary 5 to boundary 17.
+  candles.push({
+    open: 11,
+    high: 17,
+    low: 5,
+    close: 11,
+    volume: 120
+  });
+
+  // Add volume at the starting boundary.
+  for (let i = 0; i < 18; i++) {
+    candles.push({
+      open: 5,
+      high: 5,
+      low: 5,
+      close: 5,
+      volume: 1
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  if (!result.success) {
+    throw new Error(
+      "Test 94 failed: " + result.error
+    );
+  }
+
+  const bins = result.volumeProfile.bins;
+
+  for (let i = 0; i < bins.length; i++) {
+    let expectedVolume = 0;
+
+    if (i === 0 || i === 23) {
+      expectedVolume = 1;
+    } else if (i === 5) {
+      expectedVolume = 28;
+    } else if (i >= 6 && i <= 16) {
+      expectedVolume = 10;
+    }
+
+    if (
+      Math.abs(bins[i].volume - expectedVolume) > 1e-9
+    ) {
+      throw new Error(
+        `Test 94 failed: Bin ${i} expected ${expectedVolume}, received ${bins[i].volume}`
+      );
+    }
+  }
+
+  console.log("Test 94 passed");
+}
