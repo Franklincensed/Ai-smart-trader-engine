@@ -2962,7 +2962,8 @@ runTest(68, () => {
       "Test 92 failed: Invalid bin volume detected"
     );
   }
-
+  console.log("Test 92 passed");
+}
   // Test 93: Full-range candle distributes volume across all 24 bins
 {
   const candles = [];
