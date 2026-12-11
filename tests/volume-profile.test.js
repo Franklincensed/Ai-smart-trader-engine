@@ -3307,7 +3307,7 @@ console.log("Test 97 passed");
 // Test 98: Genuine small volume shortfall must not be ignored
 {
   const backgroundVolume = 2.4e-9;
-  const pocVolume = 69.9999999999;
+  const pocVolume = 69.9999999998;
 
   const residualVolume =
     100 - backgroundVolume - pocVolume;
