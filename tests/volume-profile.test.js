@@ -2963,5 +2963,56 @@ runTest(68, () => {
     );
   }
 
-  console.log("Test 92 passed");
+  // Test 93: Full-range candle distributes volume across all 24 bins
+{
+  const candles = [];
+
+  // One candle spans the entire profile.
+  candles.push({
+    open: 12,
+    high: 24,
+    low: 0,
+    close: 12,
+    volume: 2400
+  });
+
+  // Add 19 zero-range candles at price 12.
+  for (let i = 0; i < 19; i++) {
+    candles.push({
+      open: 12,
+      high: 12,
+      low: 12,
+      close: 12,
+      volume: 1
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  if (!result.success) {
+    throw new Error(
+      "Test 93 failed: " + result.error
+    );
+  }
+
+  const bins = result.volumeProfile.bins;
+
+  if (bins.length !== 24) {
+    throw new Error(
+      "Test 93 failed: Expected exactly 24 bins"
+    );
+  }
+
+  for (let i = 0; i < bins.length; i++) {
+    const expectedVolume = i === 12 ? 119 : 100;
+
+    if (Math.abs(bins[i].volume - expectedVolume) > 1e-9) {
+      throw new Error(
+        `Test 93 failed: Bin ${i} expected ${expectedVolume}, received ${bins[i].volume}`
+      );
+    }
+  }
+
+  console.log("Test 93 passed");
 }
+
