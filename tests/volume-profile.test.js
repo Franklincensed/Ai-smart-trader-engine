@@ -3248,7 +3248,7 @@ runTest(68, () => {
 }
 // Test 97: Floating-point precision must not cause unnecessary Value Area expansion
 {
-  const residualVolume = 2.2700000000000005;
+  const residualVolume = 2.2700000000000006;
   const smallVolume = residualVolume / 18;
 
   const candles = [
