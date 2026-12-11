@@ -3281,10 +3281,10 @@ runTest(68, () => {
   assert.strictEqual(result.statistics.candlesAnalyzed, 20);
   assert.strictEqual(result.statistics.pocIndex, 12);
 
-  assert.strictEqual(
-    result.statistics.totalVolume,
-    8.3
-  );
+  assert.ok(
+  Math.abs(result.statistics.totalVolume - 8.3) < 1e-10,
+  "Total profile volume should be approximately 8.3"
+);
 
   assert.strictEqual(
     result.volumeProfile.valueArea.val,
