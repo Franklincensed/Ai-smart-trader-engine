@@ -3089,3 +3089,88 @@ runTest(68, () => {
 
   console.log("Test 94 passed");
 }
+// Test 95: Zero-range candles at fractional internal boundaries
+{
+  const candles = [];
+
+  const lowestPrice = 0.1;
+  const highestPrice = 10.3;
+  const binSize = (highestPrice - lowestPrice) / 24;
+
+  const boundaryPrice = lowestPrice + 7 * binSize;
+
+  // One candle spans the complete profile.
+  candles.push({
+    open: 5.2,
+    high: highestPrice,
+    low: lowestPrice,
+    close: 5.2,
+    volume: 2400
+  });
+
+  // Establish the profile boundaries.
+  candles.push({
+    open: lowestPrice,
+    high: lowestPrice,
+    low: lowestPrice,
+    close: lowestPrice,
+    volume: 1
+  });
+
+  candles.push({
+    open: highestPrice,
+    high: highestPrice,
+    low: highestPrice,
+    close: highestPrice,
+    volume: 1
+  });
+
+  // Add 17 zero-range candles at fractional boundary 7.
+  for (let i = 0; i < 17; i++) {
+    candles.push({
+      open: boundaryPrice,
+      high: boundaryPrice,
+      low: boundaryPrice,
+      close: boundaryPrice,
+      volume: 1
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  if (!result.success) {
+    throw new Error(
+      "Test 95 failed: " + result.error
+    );
+  }
+
+  const bins = result.volumeProfile.bins;
+
+  if (bins.length !== 24) {
+    throw new Error(
+      "Test 95 failed: Expected 24 bins"
+    );
+  }
+
+  for (let i = 0; i < bins.length; i++) {
+    let expectedVolume = 100;
+
+    if (i === 0 || i === 23) {
+      expectedVolume = 101;
+    }
+
+    if (i === 7) {
+      expectedVolume = 117;
+    }
+
+    if (
+      Math.abs(bins[i].volume - expectedVolume) > 1e-9
+    ) {
+      throw new Error(
+        `Test 95 failed: Bin ${i} expected ${expectedVolume}, received ${bins[i].volume}`
+      );
+    }
+  }
+
+  console.log("Test 95 passed");
+}
