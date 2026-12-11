@@ -3174,3 +3174,75 @@ runTest(68, () => {
 
   console.log("Test 95 passed");
 }
+// Test 96: Value Area expands through consecutive zero-volume bins
+{
+  const candles = [];
+
+  // Five candles at the lowest profile price.
+  for (let i = 0; i < 5; i++) {
+    candles.push({
+      open: 0,
+      high: 0,
+      low: 0,
+      close: 0,
+      volume: 1
+    });
+  }
+
+  // Ten candles concentrated in the POC bin.
+  for (let i = 0; i < 10; i++) {
+    candles.push({
+      open: 12,
+      high: 12,
+      low: 12,
+      close: 12,
+      volume: 1
+    });
+  }
+
+  // Five candles at the highest profile price.
+  for (let i = 0; i < 5; i++) {
+    candles.push({
+      open: 24,
+      high: 24,
+      low: 24,
+      close: 24,
+      volume: 1
+    });
+  }
+
+  const result = analyzeVolumeProfile(candles);
+
+  if (!result.success) {
+    throw new Error(
+      "Test 96 failed: " + result.error
+    );
+  }
+
+  const profile = result.volumeProfile;
+
+  if (result.statistics.pocIndex !== 12) {
+    throw new Error(
+      "Test 96 failed: Incorrect POC index"
+    );
+  }
+
+  if (
+    Math.abs(profile.valueArea.val - 0) > 1e-9 ||
+    Math.abs(profile.valueArea.vah - 13) > 1e-9
+  ) {
+    throw new Error(
+      "Test 96 failed: Incorrect Value Area boundaries"
+    );
+  }
+
+  if (
+    Math.abs(profile.valueArea.volumePercentage - 75) > 1e-9
+  ) {
+    throw new Error(
+      "Test 96 failed: Expected 75% Value Area volume"
+    );
+  }
+
+  console.log("Test 96 passed");
+}
