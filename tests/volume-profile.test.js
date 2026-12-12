@@ -3366,3 +3366,62 @@ console.log("Test 97 passed");
 }
 
 console.log("Test 98 passed");
+// Test 99: Value Area continues expanding when one side is exhausted
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 24
+    },
+    {
+      open: 12.5,
+      high: 12.5,
+      low: 12.5,
+      close: 12.5,
+      volume: 9
+    },
+    ...Array.from({ length: 18 }, () => ({
+      open: 23.5,
+      high: 23.5,
+      low: 23.5,
+      close: 23.5,
+      volume: 0.01
+    }))
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.candlesAnalyzed,
+    20
+  );
+
+  assert.strictEqual(
+    result.statistics.pocIndex,
+    12
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.val,
+    result.volumeProfile.bins[0].low,
+    "Value Area should reach the lower profile boundary"
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.valueArea.vah,
+    result.volumeProfile.bins[14].high,
+    "Value Area should continue expanding upwards after the lower side is exhausted"
+  );
+
+  assert.ok(
+    result.volumeProfile.valueArea.volumePercentage >= 70,
+    "Value Area must contain at least 70% of total volume"
+  );
+}
+
+console.log("Test 99 passed");
