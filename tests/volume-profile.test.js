@@ -3425,3 +3425,65 @@ console.log("Test 98 passed");
 }
 
 console.log("Test 99 passed");
+// Test 100: POC tie-breaking between separated equal-volume peaks
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 24
+    },
+    {
+      open: 2.5,
+      high: 2.5,
+      low: 2.5,
+      close: 2.5,
+      volume: 9
+    },
+    {
+      open: 20.5,
+      high: 20.5,
+      low: 20.5,
+      close: 20.5,
+      volume: 9
+    },
+    ...Array.from({ length: 17 }, () => ({
+      open: 23.5,
+      high: 23.5,
+      low: 23.5,
+      close: 23.5,
+      volume: 0.01
+    }))
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.candlesAnalyzed,
+    20
+  );
+
+  assert.strictEqual(
+    result.statistics.pocIndex,
+    2,
+    "POC should select the first bin when separated peaks share the highest volume"
+  );
+
+  assert.strictEqual(
+    result.volumeProfile.bins[2].volume,
+    result.volumeProfile.bins[20].volume,
+    "The two separated peak bins should have equal volume"
+  );
+
+  assert.ok(
+    result.volumeProfile.bins[2].volume >
+    result.volumeProfile.bins[3].volume,
+    "The separated peaks should be higher than the bins between them"
+  );
+}
+
+console.log("Test 100 passed");
