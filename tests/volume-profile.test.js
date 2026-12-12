@@ -3543,3 +3543,75 @@ console.log("Test 100 passed");
 }
 
 console.log("Test 101 passed");
+// Test 102: POC remains consistent when candle order changes
+{
+  const candles = [
+    {
+      open: 0,
+      high: 24,
+      low: 0,
+      close: 24,
+      volume: 24
+    },
+    {
+      open: 3.5,
+      high: 3.5,
+      low: 3.5,
+      close: 3.5,
+      volume: 5
+    },
+    {
+      open: 12.5,
+      high: 12.5,
+      low: 12.5,
+      close: 12.5,
+      volume: 9
+    },
+    {
+      open: 20.5,
+      high: 20.5,
+      low: 20.5,
+      close: 20.5,
+      volume: 7
+    },
+    ...Array.from({ length: 16 }, () => ({
+      open: 23.5,
+      high: 23.5,
+      low: 23.5,
+      close: 23.5,
+      volume: 0.01
+    }))
+  ];
+
+  const originalResult = analyzeVolumeProfile(candles);
+
+  const reversedResult = analyzeVolumeProfile(
+    [...candles].reverse()
+  );
+
+  assert.strictEqual(originalResult.success, true);
+  assert.strictEqual(reversedResult.success, true);
+
+  assert.strictEqual(
+    originalResult.statistics.candlesAnalyzed,
+    20
+  );
+
+  assert.strictEqual(
+    reversedResult.statistics.candlesAnalyzed,
+    20
+  );
+
+  assert.strictEqual(
+    originalResult.statistics.pocIndex,
+    12
+  );
+
+  assert.strictEqual(
+    reversedResult.statistics.pocIndex,
+    12,
+    "Reversing candle order must not change the POC"
+  );
+}
+
+console.log("Test 102 passed");
