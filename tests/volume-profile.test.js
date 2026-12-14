@@ -3643,3 +3643,26 @@ console.log("Test 102 passed");
 
   console.log("Test 103 passed");
 }
+// Test 104: Unrepresentable tiny volume allocations must be rejected
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({
+      open: 12,
+      high: 24,
+      low: 0,
+      close: 12,
+      volume: Number.MIN_VALUE
+    })
+  );
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "Volume that cannot be reliably distributed across profile bins must be rejected"
+  );
+
+  console.log("Test 104 passed");
+}
