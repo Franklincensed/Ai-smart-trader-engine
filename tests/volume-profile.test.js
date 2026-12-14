@@ -3615,3 +3615,31 @@ console.log("Test 101 passed");
 }
 
 console.log("Test 102 passed");
+// Test 103: Value Area remains valid with very small positive volumes
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({
+      open: 12,
+      high: 24,
+      low: 0,
+      close: 12,
+      volume: 1e-20
+    })
+  );
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    true,
+    "Very small positive volumes should be accepted"
+  );
+
+  assert.ok(
+    result.volumeProfile.valueArea.volumePercentage >= 70,
+    "Value Area must still capture at least 70% of total volume"
+  );
+
+  console.log("Test 103 passed");
+}
