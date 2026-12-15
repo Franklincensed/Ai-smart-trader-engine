@@ -3666,3 +3666,35 @@ console.log("Test 102 passed");
 
   console.log("Test 104 passed");
 }
+// Test 105: Tiny volume must not disappear during bin accumulation
+{
+  const candles = [
+    {
+      open: 12,
+      high: 24,
+      low: 0,
+      close: 12,
+      volume: 1e16
+    },
+    ...Array.from(
+      { length: 19 },
+      () => ({
+        open: 12,
+        high: 12,
+        low: 12,
+        close: 12,
+        volume: 0.01
+      })
+    )
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "Volume that disappears during bin accumulation must be rejected"
+  );
+
+  console.log("Test 105 passed");
+}
