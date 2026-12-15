@@ -3736,7 +3736,7 @@ console.log("Test 102 passed");
 
   console.log("Test 106 passed");
 }
-// Test 107: Large volume must not erase previously accumulated small volume
+// Test 107: Previously accumulated minimum volume must not disappear
 {
   const candles = [
     ...Array.from(
@@ -3746,7 +3746,7 @@ console.log("Test 102 passed");
         high: 12,
         low: 12,
         close: 12,
-        volume: 0.01
+        volume: Number.MIN_VALUE
       })
     ),
     {
@@ -3763,7 +3763,7 @@ console.log("Test 102 passed");
   assert.strictEqual(
     result.success,
     false,
-    "Previously accumulated small volume must not disappear when large volume is added"
+    "Previously accumulated minimum volume must not disappear when large volume is added"
   );
 
   console.log("Test 107 passed");
