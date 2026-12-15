@@ -3698,3 +3698,41 @@ console.log("Test 102 passed");
 
   console.log("Test 105 passed");
 }
+// Test 106: Tiny distributed volume must not disappear during bin accumulation
+{
+  const candles = [
+    {
+      open: 12,
+      high: 24,
+      low: 0,
+      close: 12,
+      volume: 1e16
+    },
+    ...Array.from(
+      { length: 19 },
+      () => ({
+        open: 12,
+        high: 13,
+        low: 11,
+        close: 12,
+        volume: 0.01
+      })
+    )
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "Distributed volume that disappears during bin accumulation must be rejected"
+  );
+
+  assert.strictEqual(
+    result.error,
+    "Volume allocation lost to floating-point precision",
+    "The engine must identify floating-point volume loss"
+  );
+
+  console.log("Test 106 passed");
+}
