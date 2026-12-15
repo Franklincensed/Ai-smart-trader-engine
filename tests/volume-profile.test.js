@@ -3736,3 +3736,35 @@ console.log("Test 102 passed");
 
   console.log("Test 106 passed");
 }
+// Test 107: Large volume must not erase previously accumulated small volume
+{
+  const candles = [
+    ...Array.from(
+      { length: 19 },
+      () => ({
+        open: 12,
+        high: 12,
+        low: 12,
+        close: 12,
+        volume: 0.01
+      })
+    ),
+    {
+      open: 12,
+      high: 24,
+      low: 0,
+      close: 12,
+      volume: 1e16
+    }
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "Previously accumulated small volume must not disappear when large volume is added"
+  );
+
+  console.log("Test 107 passed");
+}
