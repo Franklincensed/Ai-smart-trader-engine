@@ -3768,3 +3768,66 @@ console.log("Test 102 passed");
 
   console.log("Test 107 passed");
 }
+// Test 108: Tiny positive-volume LVN must be detected
+{
+  const candles = [
+    ...Array.from(
+      { length: 9 },
+      () => ({
+        open: 11,
+        high: 11,
+        low: 11,
+        close: 11,
+        volume: 1e-18
+      })
+    ),
+    ...Array.from(
+      { length: 9 },
+      () => ({
+        open: 13,
+        high: 13,
+        low: 13,
+        close: 13,
+        volume: 1e-18
+      })
+    ),
+    {
+      open: 12,
+      high: 12,
+      low: 12,
+      close: 12,
+      volume: 1e-20
+    },
+    {
+      open: 0,
+      high: 0,
+      low: 0,
+      close: 0,
+      volume: 1e-30
+    },
+    {
+      open: 24,
+      high: 24,
+      low: 24,
+      close: 24,
+      volume: 1e-30
+    }
+  ];
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    true,
+    "Valid tiny positive volumes should be analyzed"
+  );
+
+  assert.ok(
+    result.volumeProfile.lowVolumeNodes.some(
+      node => node.price === 12.5
+    ),
+    "The tiny-volume valley must be detected as an LVN"
+  );
+
+  console.log("Test 108 passed");
+}
