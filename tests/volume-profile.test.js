@@ -3890,3 +3890,60 @@ console.log("Test 102 passed");
 
   console.log("Test 110 passed");
 }
+// Test 111: Previously allocated volume must not disappear
+// from the allocation accumulator due to floating-point precision.
+{
+  const candles = Array.from({ length: 18 }, () => ({
+    open: 12,
+    high: 12,
+    low: 12,
+    close: 12,
+    volume: 1
+  }));
+
+  // Establish the full profile price range without
+  // adding significant volume to the first two bins.
+  candles.push({
+    open: 0,
+    high: 0,
+    low: 0,
+    close: 0,
+    volume: 1e-300
+  });
+
+  candles.push({
+    open: 24,
+    high: 24,
+    low: 24,
+    close: 24,
+    volume: 1e-300
+  });
+
+  const candleLow = 1 - Number.EPSILON / 2;
+
+  // The first allocation is tiny, while the next
+  // allocation is sufficiently large to swallow it
+  // when added to the allocation accumulator.
+  candles.push({
+    open: candleLow,
+    high: 24,
+    low: candleLow,
+    close: 24,
+    volume: 1e16
+  });
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "The engine must reject previously allocated volume lost from the accumulator"
+  );
+
+  assert.strictEqual(
+    result.error,
+    "Previously allocated volume lost to floating-point precision"
+  );
+
+  console.log("Test 111 passed");
+}
