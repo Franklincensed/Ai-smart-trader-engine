@@ -3890,45 +3890,46 @@ console.log("Test 102 passed");
 
   console.log("Test 110 passed");
 }
+
 // Test 111: Previously allocated volume must not disappear
 // from the allocation accumulator due to floating-point precision.
 {
   const candles = Array.from({ length: 18 }, () => ({
-    open: 12,
-    high: 12,
-    low: 12,
-    close: 12,
+    open: 5.25,
+    high: 5.25,
+    low: 5.25,
+    close: 5.25,
     volume: 1
   }));
 
-  // Establish the full profile price range without
-  // adding significant volume to the first two bins.
+  // Establish the profile range without adding volume
+  // to the two bins used by the precision test.
   candles.push({
-    open: 0,
-    high: 0,
-    low: 0,
-    close: 0,
+    open: -0.75,
+    high: -0.75,
+    low: -0.75,
+    close: -0.75,
     volume: 1e-300
   });
 
   candles.push({
-    open: 24,
-    high: 24,
-    low: 24,
-    close: 24,
+    open: 11.25,
+    high: 11.25,
+    low: 11.25,
+    close: 11.25,
     volume: 1e-300
   });
 
-  const candleLow = 1 - Number.EPSILON / 2;
+  // Start just below an internal bin boundary.
+  // The first allocation is small enough to disappear
+  // when the next, much larger allocation is added.
+  const candleLow = 0.25 - Number.EPSILON / 8;
 
-  // The first allocation is tiny, while the next
-  // allocation is sufficiently large to swallow it
-  // when added to the allocation accumulator.
   candles.push({
     open: candleLow,
-    high: 24,
+    high: 11.25,
     low: candleLow,
-    close: 24,
+    close: 11.25,
     volume: 1e16
   });
 
