@@ -3863,3 +3863,30 @@ console.log("Test 102 passed");
 
   console.log("Test 109 passed");
 }
+// Test 110: Reject price bins whose midpoint loses floating-point precision
+{
+  const base = 1e16;
+
+  const candles = Array.from({ length: 20 }, () => ({
+    open: base + 24,
+    high: base + 48,
+    low: base,
+    close: base + 24,
+    volume: 100
+  }));
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "A profile with bin midpoints rounded to bin boundaries must be rejected"
+  );
+
+  assert.strictEqual(
+    result.error,
+    "Invalid price bin boundaries"
+  );
+
+  console.log("Test 110 passed");
+}
