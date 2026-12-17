@@ -3831,3 +3831,35 @@ console.log("Test 102 passed");
 
   console.log("Test 108 passed");
 }
+// Test 109: Zero-width price bins must be rejected
+{
+  const basePrice = 1e16;
+
+  const candles = Array.from(
+    { length: 20 },
+    (_, index) => {
+      const price =
+        index === 19
+          ? basePrice + 2
+          : basePrice;
+
+      return {
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 1
+      };
+    }
+  );
+
+  const result = analyzeVolumeProfile(candles);
+
+  assert.strictEqual(
+    result.success,
+    false,
+    "A profile containing zero-width price bins must be rejected"
+  );
+
+  console.log("Test 109 passed");
+}
