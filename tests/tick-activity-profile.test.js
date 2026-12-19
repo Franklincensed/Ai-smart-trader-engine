@@ -105,3 +105,479 @@ function createCandles(count = 20) {
 }
 
 console.log("First 5 Tick Activity Profile tests completed.");
+// TEST 6: NEGATIVE TICK VOLUME
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = -10;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 6 passed");
+}
+
+// TEST 7: INVALID OHLC RANGE
+
+{
+  const candles = createCandles();
+  candles[5].high = 80;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 7 passed");
+}
+
+// TEST 8: ZERO PRICE
+
+{
+  const candles = createCandles();
+  candles[5].open = 0;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 8 passed");
+}
+
+// TEST 9: NON-NUMERIC TICK VOLUME
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "invalid";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 9 passed");
+}
+
+// TEST 10: BLANK TICK VOLUME
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = " ";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 10 passed");
+}
+
+// TEST 11: NUMERIC STRING TICK VOLUME
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "25";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  console.log("Test 11 passed");
+}
+
+// TEST 12: GENUINE VOLUME MUST NOT BE USED
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.volume = 999999999;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  const expected = candles.reduce(
+    (sum, candle) => sum + candle.tickVolume,
+    0
+  );
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    expected
+  );
+
+  console.log("Test 12 passed");
+}
+
+// TEST 13: EXACTLY 24 PROFILE BINS
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.tickActivityProfile.bins.length,
+    24
+  );
+
+  console.log("Test 13 passed");
+}
+
+// TEST 14: PROFILE BINS MUST CONTAIN VALID VALUES
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.strictEqual(result.success, true);
+
+  for (const bin of result.tickActivityProfile.bins) {
+    assert.ok(Number.isFinite(bin.low));
+    assert.ok(Number.isFinite(bin.high));
+    assert.ok(Number.isFinite(bin.tickActivity));
+    assert.ok(bin.tickActivity >= 0);
+  }
+
+  console.log("Test 14 passed");
+}
+
+// TEST 15: TOTAL TICK ACTIVITY CONSERVATION
+
+{
+  const candles = createCandles();
+
+  const result = analyzeTickActivityProfile(candles);
+
+  const expected = candles.reduce(
+    (sum, candle) => sum + candle.tickVolume,
+    0
+  );
+
+  assert.strictEqual(result.success, true);
+
+  assert.ok(
+    Math.abs(
+      result.statistics.totalTickActivity - expected
+    ) < 1e-8
+  );
+
+  console.log("Test 15 passed");
+}
+
+// TEST 16: UNFINISHED CANDLE MUST NOT AFFECT PROFILE
+
+{
+  const candles = createCandles();
+
+  candles.push({
+    open: 100,
+    high: 1000,
+    low: 50,
+    close: 900,
+    tickVolume: 1000000,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    101
+  );
+
+  console.log("Test 16 passed");
+}
+
+// TEST 17: 20 COMPLETED + 1 OPEN CANDLE
+
+{
+  const candles = createCandles(20);
+
+  candles.push({
+    open: 100,
+    high: 110,
+    low: 90,
+    close: 105,
+    tickVolume: 500,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 17 passed");
+}
+
+// TEST 18: 19 COMPLETED + 1 OPEN CANDLE
+
+{
+  const candles = createCandles(19);
+
+  candles.push({
+    open: 100,
+    high: 110,
+    low: 90,
+    close: 105,
+    tickVolume: 500,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 18 passed");
+}
+
+// TEST 19: ZERO-WIDTH PROFILE RANGE
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.open = 100;
+    candle.high = 100;
+    candle.low = 100;
+    candle.close = 100;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 19 passed");
+}
+
+// TEST 20: NULL CANDLE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+
+  candles.push(null);
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 20 passed");
+}
+
+// TEST 21: ARRAY CANDLE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+
+  candles.push([]);
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 21 passed");
+}
+
+// TEST 22: INPUT DATA MUST NOT BE MODIFIED
+
+{
+  const candles = createCandles();
+
+  const original = JSON.parse(
+    JSON.stringify(candles)
+  );
+
+  analyzeTickActivityProfile(candles);
+
+  assert.deepStrictEqual(candles, original);
+
+  console.log("Test 22 passed");
+}
+
+// TEST 23: CORRECT DATA SOURCE LABEL
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.methodology.source,
+    "Biquote tickVolume"
+  );
+
+  console.log("Test 23 passed");
+}
+
+// TEST 24: TICK ACTIVITY LABEL
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.strictEqual(
+    result.methodology.dataType,
+    "Tick activity"
+  );
+
+  console.log("Test 24 passed");
+}
+
+// TEST 25: GENUINE TRADED VOLUME MUST BE FALSE
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.strictEqual(
+    result.methodology.genuineTradedVolume,
+    false
+  );
+
+  console.log("Test 25 passed");
+}
+
+// TEST 26: TICK VOLUME USAGE MUST BE TRUE
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.strictEqual(
+    result.statistics.tickVolumeUsed,
+    true
+  );
+
+  console.log("Test 26 passed");
+}
+
+// TEST 27: GENUINE VOLUME USAGE MUST BE FALSE
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.strictEqual(
+    result.statistics.genuineTradedVolumeUsed,
+    false
+  );
+
+  console.log("Test 27 passed");
+}
+
+// TEST 28: POC STRUCTURE
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const poc = result.tickActivityProfile.poc;
+
+  assert.strictEqual(result.success, true);
+  assert.ok(poc.index >= 0 && poc.index < 24);
+  assert.ok(Number.isFinite(poc.price));
+  assert.ok(Number.isFinite(poc.tickActivity));
+
+  console.log("Test 28 passed");
+}
+
+// TEST 29: VALUE AREA STRUCTURE
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const valueArea = result.tickActivityProfile.valueArea;
+
+  assert.ok(Number.isFinite(valueArea.low));
+  assert.ok(Number.isFinite(valueArea.high));
+  assert.ok(valueArea.high >= valueArea.low);
+  assert.ok(valueArea.tickActivity > 0);
+
+  console.log("Test 29 passed");
+}
+
+// TEST 30: MARKET LOCATION
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const allowedLocations = [
+    "INSIDE_VALUE_AREA",
+    "ABOVE_VALUE_AREA",
+    "BELOW_VALUE_AREA"
+  ];
+
+  assert.ok(
+    allowedLocations.includes(
+      result.tickActivityProfile.marketLocation
+    )
+  );
+
+  console.log("Test 30 passed");
+}
+
+// TEST 31: NODE COLLECTIONS
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  assert.ok(
+    Array.isArray(
+      result.tickActivityProfile.highActivityNodes
+    )
+  );
+
+  assert.ok(
+    Array.isArray(
+      result.tickActivityProfile.lowActivityNodes
+    )
+  );
+
+  console.log("Test 31 passed");
+}
+
+// TEST 32: AGGREGATE TICK ACTIVITY OVERFLOW
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.tickVolume = Number.MAX_VALUE;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 32 passed");
+}
+
+console.log("Tick Activity Profile tests 1-32 completed.");
