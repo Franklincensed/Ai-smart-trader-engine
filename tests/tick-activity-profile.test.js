@@ -580,4 +580,361 @@ console.log("First 5 Tick Activity Profile tests completed.");
   console.log("Test 32 passed");
 }
 
-console.log("Tick Activity Profile tests 1-32 completed.");
+// TEST 33: NON-ARRAY INPUT MUST BE REJECTED
+
+{
+  const result = analyzeTickActivityProfile(null);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 33 passed");
+}
+
+// TEST 34: EMPTY ARRAY MUST BE REJECTED
+
+{
+  const result = analyzeTickActivityProfile([]);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 34 passed");
+}
+
+// TEST 35: INVALID UNFINISHED CANDLE MUST BE EXCLUDED
+
+{
+  const candles = createCandles();
+
+  candles.push({
+    open: "invalid",
+    high: null,
+    low: 0,
+    close: NaN,
+    tickVolume: -10,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 35 passed");
+}
+
+// TEST 36: UNFINISHED CANDLE WITH ZERO TICK VOLUME
+
+{
+  const candles = createCandles();
+
+  candles.push({
+    open: 100,
+    high: 110,
+    low: 90,
+    close: 105,
+    tickVolume: 0,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+
+  console.log("Test 36 passed");
+}
+
+// TEST 37: NUMERIC STRING OHLC VALUES
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.open = "100";
+    candle.high = "110";
+    candle.low = "90";
+    candle.close = "101";
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    typeof result.tickActivityProfile.latestClose,
+    "number"
+  );
+
+  console.log("Test 37 passed");
+}
+
+// TEST 38: LATEST CLOSE MUST USE LAST COMPLETED CANDLE
+
+{
+  const candles = createCandles();
+
+  candles[19].close = 105;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    105
+  );
+
+  console.log("Test 38 passed");
+}
+
+// TEST 39: PROFILE BIN TOTAL MUST MATCH STATISTICS
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const binTotal = result.tickActivityProfile.bins.reduce(
+    (total, bin) => total + bin.tickActivity,
+    0
+  );
+
+  assert.strictEqual(result.success, true);
+
+  assert.ok(
+    Math.abs(
+      binTotal - result.statistics.totalTickActivity
+    ) < 1e-8
+  );
+
+  console.log("Test 39 passed");
+}
+
+// TEST 40: POC MUST IDENTIFY THE HIGHEST ACTIVITY BIN
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const bins = result.tickActivityProfile.bins;
+  const poc = result.tickActivityProfile.poc;
+
+  const maximum = Math.max(
+    ...bins.map(bin => bin.tickActivity)
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(poc.tickActivity, maximum);
+
+  console.log("Test 40 passed");
+}
+
+// TEST 41: VALUE AREA MUST CONTAIN THE POC
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const poc = result.tickActivityProfile.poc;
+  const valueArea = result.tickActivityProfile.valueArea;
+
+  assert.strictEqual(result.success, true);
+
+  assert.ok(poc.index >= valueArea.lowerIndex);
+  assert.ok(poc.index <= valueArea.upperIndex);
+
+  console.log("Test 41 passed");
+}
+
+// TEST 42: VALUE AREA MUST REACH ITS TARGET
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const valueArea = result.tickActivityProfile.valueArea;
+
+  assert.strictEqual(result.success, true);
+
+  assert.ok(
+    valueArea.tickActivity +
+      FLOAT_TOLERANCE * Math.max(
+        1,
+        result.statistics.totalTickActivity
+      ) >= valueArea.targetTickActivity
+  );
+
+  console.log("Test 42 passed");
+}
+
+// TEST 43: VALUE AREA INDEXES MUST BE VALID
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const valueArea = result.tickActivityProfile.valueArea;
+
+  assert.strictEqual(result.success, true);
+  assert.ok(valueArea.lowerIndex >= 0);
+  assert.ok(valueArea.upperIndex < PROFILE_BINS);
+  assert.ok(valueArea.lowerIndex <= valueArea.upperIndex);
+
+  console.log("Test 43 passed");
+}
+
+// TEST 44: PROFILE BINS MUST BE CONTIGUOUS
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const bins = result.tickActivityProfile.bins;
+
+  assert.strictEqual(result.success, true);
+
+  for (let i = 1; i < bins.length; i++) {
+    assert.ok(
+      Math.abs(bins[i - 1].high - bins[i].low) < 1e-8
+    );
+  }
+
+  console.log("Test 44 passed");
+}
+
+// TEST 45: PROFILE MUST COVER THE COMPLETE PRICE RANGE
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const bins = result.tickActivityProfile.bins;
+
+  const lowest = Math.min(
+    ...createCandles().map(candle => candle.low)
+  );
+
+  const highest = Math.max(
+    ...createCandles().map(candle => candle.high)
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(bins[0].low, lowest);
+  assert.strictEqual(bins[bins.length - 1].high, highest);
+
+  console.log("Test 45 passed");
+}
+
+// TEST 46: AVERAGE TICK ACTIVITY MUST BE CORRECT
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const expected =
+    result.statistics.totalTickActivity / PROFILE_BINS;
+
+  assert.strictEqual(result.success, true);
+
+  assert.strictEqual(
+    result.statistics.averageTickActivity,
+    expected
+  );
+
+  console.log("Test 46 passed");
+}
+
+// TEST 47: MAXIMUM AND MINIMUM BIN ACTIVITY
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const bins = result.tickActivityProfile.bins;
+
+  const maximum = Math.max(
+    ...bins.map(bin => bin.tickActivity)
+  );
+
+  const minimum = Math.min(
+    ...bins.map(bin => bin.tickActivity)
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.maximumTickActivity,
+    maximum
+  );
+  assert.strictEqual(
+    result.statistics.minimumTickActivity,
+    minimum
+  );
+
+  console.log("Test 47 passed");
+}
+
+// TEST 48: POC PRICE MUST BE INSIDE ITS BIN
+
+{
+  const result = analyzeTickActivityProfile(
+    createCandles()
+  );
+
+  const bins = result.tickActivityProfile.bins;
+  const poc = result.tickActivityProfile.poc;
+  const bin = bins[poc.index];
+
+  assert.strictEqual(result.success, true);
+  assert.ok(poc.price >= bin.low);
+  assert.ok(poc.price <= bin.high);
+
+  console.log("Test 48 passed");
+}
+
+// TEST 49: VERY SMALL POSITIVE TICK ACTIVITY
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.tickVolume = Number.MIN_VALUE;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.statistics.totalTickActivity > 0
+  );
+
+  console.log("Test 49 passed");
+}
+
+// TEST 50: SUBNORMAL PRICE RANGE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.low = Number.MIN_VALUE;
+    candle.high = Number.MIN_VALUE * 2;
+    candle.open = Number.MIN_VALUE;
+    candle.close = Number.MIN_VALUE;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+
+  console.log("Test 50 passed");
+}
+
+console.log("Tick Activity Profile tests 1-50 completed.");
