@@ -761,7 +761,7 @@ console.log("First 5 Tick Activity Profile tests completed.");
 
   assert.ok(
     valueArea.tickActivity +
-      FLOAT_TOLERANCE * Math.max(
+      1e-10 * Math.max(
         1,
         result.statistics.totalTickActivity
       ) >= valueArea.targetTickActivity
