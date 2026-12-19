@@ -26,6 +26,17 @@ function getBinanceSymbol(symbol) {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
 
+  // Explicit project symbol mappings.
+  // Binance USDT pairs are used as proxies for USD symbols.
+  const symbolAliases = {
+    BTCUSD: "BTCUSDT",
+    ETHUSD: "ETHUSDT"
+  };
+
+  if (symbolAliases[normalized]) {
+    return symbolAliases[normalized];
+  }
+
   const quotes = [
     "USDT",
     "USDC",
