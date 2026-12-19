@@ -781,7 +781,7 @@ console.log("First 5 Tick Activity Profile tests completed.");
 
   assert.strictEqual(result.success, true);
   assert.ok(valueArea.lowerIndex >= 0);
-  assert.ok(valueArea.upperIndex < PROFILE_BINS);
+  assert.ok(valueArea.upperIndex < 24);
   assert.ok(valueArea.lowerIndex <= valueArea.upperIndex);
 
   console.log("Test 43 passed");
