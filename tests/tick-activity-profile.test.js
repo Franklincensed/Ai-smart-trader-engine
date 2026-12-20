@@ -839,7 +839,7 @@ console.log("First 5 Tick Activity Profile tests completed.");
   );
 
   const expected =
-    result.statistics.totalTickActivity / PROFILE_BINS;
+    result.statistics.totalTickActivity / 24;
 
   assert.strictEqual(result.success, true);
 
