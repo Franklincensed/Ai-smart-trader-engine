@@ -275,7 +275,7 @@ runTests().catch(error => {
   console.error("TEST FAILED:", error);
   process.exitCode = 1;
 });
-  await runTest(
+    await runTest(
     "Original Volume Profile rejects zero genuine volume",
     async () => {
       const res = createResponse();
@@ -292,11 +292,7 @@ runTests().catch(error => {
         res
       );
 
-      assert.strictEqual(
-        res.body.success,
-        false
-      );
-
+      assert.strictEqual(res.body.success, false);
       assert.strictEqual(
         res.body.status,
         "VOLUME_DATA_UNAVAILABLE"
