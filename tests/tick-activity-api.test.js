@@ -271,12 +271,36 @@ async function runTests() {
   console.log("\nAll Tick Activity API tests passed.");
 }
 
-     // Test 7 goes here, inside runTests()
+ await runTest(
+“Original Volume Profile rejects zero genuine volume”,
+async () => {
+const res = createResponse();
 
-  console.log("\nAll Tick Activity API tests passed.");
+  await handler(
+    {
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: "volume"
+      }
+    },
+    res
+  );
+  assert.strictEqual(res.body.success, false);
+  assert.strictEqual(
+    res.body.status,
+    "VOLUME_DATA_UNAVAILABLE"
+  );
+  assert.strictEqual(
+    res.body.tickVolumeUsed,
+    false
+  );
+  assert.strictEqual(
+    res.body.volumeField,
+    "volume"
+  );
 }
 
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
-});
+);    
+
