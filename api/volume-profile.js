@@ -6,6 +6,10 @@ const {
   analyzeVolumeProfile
 } = require("../lib/volume-profile");
 
+const {
+  analyzeTickActivityProfile
+} = require("../lib/tick-activity-profile");
+
 const BINANCE_INTERVALS = {
   "1m": "1m",
   "1min": "1m",
@@ -26,8 +30,6 @@ function getBinanceSymbol(symbol) {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
 
-  // Explicit project symbol mappings.
-  // Binance USDT pairs are used as proxies for USD symbols.
   const symbolAliases = {
     BTCUSD: "BTCUSDT",
     ETHUSD: "ETHUSDT"
@@ -124,8 +126,6 @@ async function getBinanceCandles(symbol, interval) {
     takerBuyQuoteVolume: Number(candle[10])
   }));
 
-  // CHECK 1: STRUCTURE AND OHLC
-
   for (let i = 0; i < candles.length; i++) {
     const candle = candles[i];
 
@@ -170,16 +170,12 @@ async function getBinanceCandles(symbol, interval) {
       };
     }
 
-    // CHECK 2: FUTURE TIMESTAMPS
-
     if (candle.openTime > now + 60000) {
       return {
         success: false,
         error: "Future candle timestamp detected"
       };
     }
-
-    // CHECK 3: ORDER, DUPLICATES AND GAPS
 
     if (i > 0) {
       const previous = candles[i - 1];
@@ -203,8 +199,6 @@ async function getBinanceCandles(symbol, interval) {
     }
   }
 
-  // CHECK 4: EXCLUDE OPEN CANDLE
-
   const completedCandles = candles.filter(
     candle => candle.closeTime < now
   );
@@ -217,8 +211,6 @@ async function getBinanceCandles(symbol, interval) {
     };
   }
 
-  // CHECK 5: GENUINE POSITIVE VOLUME
-
   for (const candle of completedCandles) {
     if (
       !Number.isFinite(candle.volume) ||
@@ -230,8 +222,6 @@ async function getBinanceCandles(symbol, interval) {
       };
     }
   }
-
-  // CHECK 6: FRESHNESS
 
   const latestCompleted =
     completedCandles[completedCandles.length - 1];
@@ -296,6 +286,24 @@ module.exports = async (req, res) => {
   const symbol = req.query.symbol || "XAU/USD";
   const interval = req.query.interval || "5min";
 
+  const profileType = String(
+    req.query.profileType || "volume"
+  ).toLowerCase();
+
+  if (
+    profileType !== "volume" &&
+    profileType !== "tick-activity"
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Unsupported profile type",
+      supportedProfiles: [
+        "volume",
+        "tick-activity"
+      ]
+    });
+  }
+
   try {
 
     // TEMPORARY BINANCE DIAGNOSTIC
@@ -322,6 +330,16 @@ module.exports = async (req, res) => {
     const binanceSymbol = getBinanceSymbol(symbol);
 
     if (binanceSymbol) {
+
+      if (profileType === "tick-activity") {
+        return res.status(400).json({
+          success: false,
+          status: "UNSUPPORTED_PROFILE",
+          signal: "NO TRADE",
+          error:
+            "Tick Activity Profile is reserved for Biquote Gold and Forex data. Crypto uses genuine Binance volume."
+        });
+      }
 
       const market = await getBinanceCandles(
         binanceSymbol,
@@ -356,6 +374,7 @@ module.exports = async (req, res) => {
         success: true,
         system: "AI SMART TRADER",
         module: "VOLUME PROFILE ENGINE",
+        profileType: "volume",
         source: market.source,
         volumeType: market.volumeType,
         symbol: market.symbol,
@@ -373,7 +392,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // GOLD AND FOREX: ORIGINAL BIQUOTE PATH
+    // GOLD AND FOREX: BIQUOTE
 
     const result = await getBiquoteMarketData(
       symbol,
@@ -384,13 +403,15 @@ module.exports = async (req, res) => {
 
     if (
       result.status !== 200 ||
+      !market ||
       market.success !== true
     ) {
       return res.status(200).json({
         success: false,
         status: "DATA_UNAVAILABLE",
         signal: "NO TRADE",
-        error: market.error || "Market data unavailable"
+        error:
+          market?.error || "Market data unavailable"
       });
     }
 
@@ -429,6 +450,58 @@ module.exports = async (req, res) => {
       });
     }
 
+    // TICK ACTIVITY PROFILE
+
+    if (profileType === "tick-activity") {
+
+      const analysis =
+        analyzeTickActivityProfile(
+          completedCandles
+        );
+
+      if (!analysis.success) {
+        return res.status(200).json({
+          success: false,
+          status: "TICK_ACTIVITY_DATA_UNAVAILABLE",
+          signal: "NO TRADE",
+          symbol,
+          interval,
+          error: analysis.error,
+          volumeType: "Tick activity",
+          tickVolumeUsed: false,
+          genuineVolumeUsed: false
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        system: "AI SMART TRADER",
+        module: "TICK ACTIVITY PROFILE ENGINE",
+        profileType: "tick-activity",
+        source: "Biquote",
+        volumeType:
+          "Tick activity (tickVolume proxy; not genuine traded volume)",
+        symbol,
+        interval,
+        signal: "NO TRADE",
+        analysis,
+
+        dataIntegrity: {
+          passed: true,
+          candlesReceived: market.values.length,
+          completedCandlesAnalyzed:
+            completedCandles.length,
+          liveCandleExcluded: true,
+          missingCandles: false,
+          tickVolumeUsed: true,
+          genuineVolumeUsed: false,
+          genuineTradedVolumeAvailable: false
+        }
+      });
+    }
+
+    // ORIGINAL GENUINE VOLUME PROFILE
+
     const analysis = analyzeVolumeProfile(
       completedCandles
     );
@@ -450,6 +523,7 @@ module.exports = async (req, res) => {
       success: true,
       system: "AI SMART TRADER",
       module: "VOLUME PROFILE ENGINE",
+      profileType: "volume",
       source: "Biquote",
       symbol,
       interval,
@@ -462,7 +536,8 @@ module.exports = async (req, res) => {
           completedCandles.length,
         liveCandleExcluded: true,
         missingCandles: false,
-        tickVolumeUsed: false
+        tickVolumeUsed: false,
+        genuineVolumeUsed: true
       }
     });
 
@@ -471,8 +546,10 @@ module.exports = async (req, res) => {
     return res.status(500).json({
       success: false,
       system: "AI SMART TRADER",
-      module: "VOLUME PROFILE ENGINE",
-      error: "Volume Profile analysis failed",
+      module: profileType === "tick-activity"
+        ? "TICK ACTIVITY PROFILE ENGINE"
+        : "VOLUME PROFILE ENGINE",
+      error: "Profile analysis failed",
       details: error.message
     });
 
