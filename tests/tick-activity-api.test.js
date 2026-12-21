@@ -501,4 +501,10 @@ async function runTests() {
       }
     }
   );
-  
+    console.log("\nAll Tick Activity API tests passed.");
+}
+
+runTests().catch(error => {
+  console.error("TEST FAILED:", error);
+  process.exitCode = 1;
+});
