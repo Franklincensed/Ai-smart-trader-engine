@@ -717,6 +717,213 @@ async function runTests() {
       }
     }
   );
+    // TEST 17
+  await runTest(
+    "BTC rejects future candle timestamps",
+    async () => {
+      const mockCandles = createBinanceKlines();
+      const futureOffset = 2 * 60 * 1000;
+
+      for (const candle of mockCandles) {
+        candle[0] += futureOffset;
+        candle[6] += futureOffset;
+      }
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Future candle timestamp detected"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 18
+  await runTest(
+    "BTC rejects incorrect candle duration",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      mockCandles[10][6] += 1000;
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Invalid candle duration"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 19
+  await runTest(
+    "BTC rejects non-numeric volume",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      mockCandles[10][5] = "invalid";
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Invalid Binance candle values"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 20
+  await runTest(
+    "BTC rejects insufficient candle history",
+    async () => {
+      const mockCandles = createBinanceKlines().slice(0, 20);
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Insufficient Binance candle history"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 21
+  await runTest(
+    "BTC handles Binance HTTP failure",
+    async () => {
+      global.fetch = async () => ({
+        ok: false,
+        status: 503,
+        json: async () => ({})
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Binance market data unavailable"
+        );
+
+        assert.strictEqual(
+          res.body.status,
+          "CRYPTO_DATA_UNAVAILABLE"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
   console.log("\nAll Tick Activity API tests passed.");
 }
 
