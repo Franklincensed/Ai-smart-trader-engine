@@ -3,7 +3,46 @@ const Module = require("module");
 const path = require("path");
 
 const originalLoad = Module._load;
+const originalFetch = global.fetch;
 
+function createBinanceKlines() {
+  const intervalMs = 5 * 60 * 1000;
+  const now = Date.now();
+
+  const currentInterval =
+    Math.floor(now / intervalMs) * intervalMs;
+
+  const startTime =
+    currentInterval - (30 * intervalMs);
+
+  const klines = [];
+
+  for (let i = 0; i < 30; i++) {
+    const openTime = startTime + (i * intervalMs);
+
+    const open = 100 + (i * 0.1);
+    const high = open + 1;
+    const low = open - 1;
+    const close = open + 0.5;
+
+    klines.push([
+      openTime,
+      String(open),
+      String(high),
+      String(low),
+      String(close),
+      String(10 + i),
+      openTime + intervalMs - 1,
+      String(1000 + i),
+      100 + i,
+      String(5 + i),
+      String(500 + i),
+      "0"
+    ]);
+  }
+
+  return klines;
+}
 const apiPath = path.resolve(
   __dirname,
   "../api/volume-profile.js"
@@ -303,11 +342,163 @@ async function runTests() {
     }
   );
 
-  console.log("\nAll Tick Activity API tests passed.");
-}
+    // TEST 8
+  await runTest(
+    "BTC/USD rejects Tick Activity Profile",
+    async () => {
+      const res = createResponse();
 
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
-});
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "BTC/USD",
+            interval: "5min",
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+
+      assert.strictEqual(
+        res.body.status,
+        "UNSUPPORTED_PROFILE"
+      );
+    }
+  );
+
+  // TEST 9
+  await runTest(
+    "ETH/USD rejects Tick Activity Profile",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "ETH/USD",
+            interval: "5min",
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+
+      assert.strictEqual(
+        res.body.status,
+        "UNSUPPORTED_PROFILE"
+      );
+    }
+  );
+
+  // TEST 10
+  await runTest(
+    "BTC/USD accepts genuine Binance volume",
+    async () => {
+      global.fetch = async url => {
+        assert.ok(
+          url.includes("symbol=BTCUSDT")
+        );
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => createBinanceKlines()
+        };
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, true);
+
+        assert.strictEqual(
+          res.body.source,
+          "Binance Spot"
+        );
+
+        assert.strictEqual(
+          res.body.dataIntegrity.genuineVolumeUsed,
+          true
+        );
+
+        assert.strictEqual(
+          res.body.dataIntegrity.tickVolumeUsed,
+          false
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 11
+  await runTest(
+    "ETH/USD accepts genuine Binance volume",
+    async () => {
+      global.fetch = async url => {
+        assert.ok(
+          url.includes("symbol=ETHUSDT")
+        );
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => createBinanceKlines()
+        };
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "ETH/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, true);
+
+        assert.strictEqual(
+          res.body.source,
+          "Binance Spot"
+        );
+
+        assert.strictEqual(
+          res.body.dataIntegrity.genuineVolumeUsed,
+          true
+        );
+
+        assert.strictEqual(
+          res.body.dataIntegrity.tickVolumeUsed,
+          false
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
   
