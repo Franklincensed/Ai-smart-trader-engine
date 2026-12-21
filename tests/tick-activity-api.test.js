@@ -722,7 +722,10 @@ async function runTests() {
     "BTC rejects future candle timestamps",
     async () => {
       const mockCandles = createBinanceKlines();
-      const futureOffset = 2 * 60 * 1000;
+      const futureOffset =
+  Date.now() +
+  (2 * 60 * 1000) -
+  mockCandles[mockCandles.length - 1][0];
 
       for (const candle of mockCandles) {
         candle[0] += futureOffset;
