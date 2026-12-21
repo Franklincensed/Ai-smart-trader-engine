@@ -501,7 +501,223 @@ async function runTests() {
       }
     }
   );
-    console.log("\nAll Tick Activity API tests passed.");
+      // TEST 12
+  await runTest(
+    "BTC rejects zero genuine volume",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      mockCandles[10][5] = "0";
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.status,
+          "CRYPTO_DATA_UNAVAILABLE"
+        );
+
+        assert.strictEqual(
+          res.body.error,
+          "Genuine Binance volume unavailable"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 13
+  await runTest(
+    "BTC rejects missing candles",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      mockCandles.splice(10, 1);
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Missing Binance candles detected"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 14
+  await runTest(
+    "BTC rejects duplicate candle timestamps",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      mockCandles[10] = [
+        ...mockCandles[9]
+      ];
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Duplicate or incorrectly ordered candles"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 15
+  await runTest(
+    "BTC rejects invalid OHLC data",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      mockCandles[10][2] = "90";
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Invalid Binance OHLC data"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 16
+  await runTest(
+    "BTC rejects stale Binance data",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      const intervalMs = 5 * 60 * 1000;
+
+      for (const candle of mockCandles) {
+        candle[0] -= intervalMs * 3;
+        candle[6] -= intervalMs * 3;
+      }
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Binance market data is stale"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+  console.log("\nAll Tick Activity API tests passed.");
 }
 
 runTests().catch(error => {
