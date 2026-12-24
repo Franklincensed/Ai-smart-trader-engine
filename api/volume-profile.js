@@ -53,15 +53,7 @@ function getBinanceSymbol(symbol) {
   ];
 
   for (const quote of quotes) {
-    if (
-      normalized.endsWith(quote) &&
-      normalized.length > quote.length
-    ) {
-      return normalized;
-    }
-  }
-
-  return null;
+    
 }
 
 async function getBinanceCandles(symbol, interval) {
