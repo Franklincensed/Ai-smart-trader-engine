@@ -30,10 +30,15 @@ function getBinanceSymbol(symbol) {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
 
-  const symbolAliases = {
+  const supportedSymbols = {
     BTCUSD: "BTCUSDT",
-    ETHUSD: "ETHUSDT"
+    BTCUSDT: "BTCUSDT",
+    ETHUSD: "ETHUSDT",
+    ETHUSDT: "ETHUSDT"
   };
+
+  return supportedSymbols[normalized] || null;
+}
 
   if (symbolAliases[normalized]) {
     return symbolAliases[normalized];
