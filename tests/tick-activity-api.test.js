@@ -927,10 +927,215 @@ async function runTests() {
       }
     }
   );
-  console.log("\nAll Tick Activity API tests passed.");
-}
+    // TEST 22
+  await runTest(
+    "BTC rejects negative genuine Binance volume",
+    async () => {
+      const mockCandles = createBinanceKlines();
 
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
-});
+      mockCandles[10][5] = "-5";
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Genuine Binance volume unavailable"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 23
+  await runTest(
+    "BTC rejects malformed Binance candle structure",
+    async () => {
+      const mockCandles = createBinanceKlines();
+
+      mockCandles[10] = [
+        mockCandles[10][0],
+        mockCandles[10][1]
+      ];
+
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => mockCandles
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Invalid Binance candle values"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 24
+  await runTest(
+    "BTC rejects non-array Binance response",
+    async () => {
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: -1000,
+          msg: "Invalid response"
+        })
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Insufficient Binance candle history"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 25
+  await runTest(
+    "BTC handles Binance JSON parsing failure",
+    async () => {
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new Error("Mock JSON parsing failure");
+        }
+      });
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.statusCode, 500);
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Profile analysis failed"
+        );
+
+        assert.strictEqual(
+          res.body.details,
+          "Mock JSON parsing failure"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 26
+  await runTest(
+    "BTC handles Binance network failure",
+    async () => {
+      global.fetch = async () => {
+        throw new Error("Mock Binance network failure");
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTC/USD",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.statusCode, 500);
+
+        assert.strictEqual(res.body.success, false);
+
+        assert.strictEqual(
+          res.body.error,
+          "Profile analysis failed"
+        );
+
+        assert.strictEqual(
+          res.body.details,
+          "Mock Binance network failure"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
