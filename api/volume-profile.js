@@ -39,23 +39,6 @@ function getBinanceSymbol(symbol) {
 
   return supportedSymbols[normalized] || null;
 }
-
-  if (symbolAliases[normalized]) {
-    return symbolAliases[normalized];
-  }
-
-  const quotes = [
-    "USDT",
-    "USDC",
-    "BTC",
-    "ETH",
-    "BNB"
-  ];
-
-  for (const quote of quotes) {
-    
-}
-
 async function getBinanceCandles(symbol, interval) {
   const binanceSymbol = getBinanceSymbol(symbol);
 
