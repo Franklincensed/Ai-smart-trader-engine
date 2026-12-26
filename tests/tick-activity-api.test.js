@@ -1378,3 +1378,10 @@ async function runTests() {
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.success, false);
   });
+  console.log("\nAll Tick Activity API tests passed.");
+}
+
+runTests().catch(error => {
+  console.error("TEST FAILED:", error);
+  process.exitCode = 1;
+});
