@@ -1945,6 +1945,114 @@ await runTest(
     );
   }
 );
+await runTest(
+  "Binance diagnostic rejects unsupported symbols",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "SCAMUSDT",
+        interval: "5min",
+        diagnostic: "binance"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Unsupported market symbol"
+    );
+  }
+);
+  await runTest(
+  "Binance diagnostic rejects unsupported timeframes",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "BTC/USD",
+        interval: "2h",
+        diagnostic: "binance"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Unsupported timeframe"
+    );
+  }
+);
+  await runTest(
+  "Binance diagnostic rejects empty symbols",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "",
+        interval: "5min",
+        diagnostic: "binance"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid market symbol"
+    );
+  }
+);
+  await runTest(
+  "Binance diagnostic rejects array timeframes",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "BTC/USD",
+        interval: ["5min"],
+        diagnostic: "binance"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid timeframe"
+    );
+  }
+);
+  await runTest(
+  "Binance diagnostic rejects POST requests",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "POST",
+      query: {
+        symbol: "BTC/USD",
+        interval: "5min",
+        diagnostic: "binance"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 405);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Method not allowed"
+    );
+  }
+);
     console.log("\nAll Tick Activity API tests passed.");
 }
 
