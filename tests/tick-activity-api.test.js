@@ -1481,7 +1481,75 @@ async function runTests() {
       );
     }
   );
-  console.log("\nAll Tick Activity API tests passed.");
+  
+  // TEST 39: Missing symbol defaults to XAU/USD
+  await runTest(
+    "Missing symbol defaults to XAU/USD",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            interval: "5min",
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "XAU/USD");
+    }
+  );
+  // TEST 40: Missing timeframe defaults to 5min
+  await runTest(
+    "Missing timeframe defaults to 5min",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "XAU/USD",
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "5min");
+    }
+  );
+    // TEST 41: Lowercase symbol is normalized
+  await runTest(
+    "Lowercase symbol is normalized",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "xau/usd",
+            interval: "5min",
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "XAU/USD");
+    }
+  );
+    console.log("\nAll Tick Activity API tests passed.");
   }
 
 runTests().catch(error => {
