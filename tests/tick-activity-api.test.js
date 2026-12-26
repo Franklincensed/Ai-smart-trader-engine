@@ -1629,8 +1629,112 @@ async function runTests() {
       );
     }
   );
-    console.log("\nAll Tick Activity API tests passed.");
+    await runTest(
+  "Uppercase profile type is normalized",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: "TICK-ACTIVITY"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(
+      res.body.profileType,
+      "tick-activity"
+    );
   }
+);
+  await runTest(
+  "Whitespace around profile type is normalized",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: " tick-activity "
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(
+      res.body.profileType,
+      "tick-activity"
+    );
+  }
+);
+  await runTest(
+  "Whitespace-only profile type is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: "   "
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Unsupported profile type"
+    );
+  }
+);
+await runTest(
+  "Whitespace around market symbol is normalized",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: " XAU/USD ",
+        interval: "5min",
+        profileType: "tick-activity"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+  }
+);
+  await runTest(
+  "Whitespace around timeframe is normalized",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: " 5min ",
+        profileType: "tick-activity"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.interval, "5min");
+  }
+);
+    console.log("\nAll Tick Activity API tests passed.");
+}
 
 runTests().catch(error => {
   console.error("TEST FAILED:", error);
