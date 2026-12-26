@@ -2053,7 +2053,132 @@ await runTest(
     );
   }
 );
-    console.log("\nAll Tick Activity API tests passed.");
+      // TEST 65: Correct Tick Activity data source
+  await runTest(
+    "Test 65: Tick Activity identifies Biquote tickVolume as its source",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.methodology.source,
+        "Biquote tickVolume"
+      );
+    }
+  );
+
+  // TEST 66: Correct data type
+  await runTest(
+    "Test 66: Tick Activity identifies its data type correctly",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.methodology.dataType,
+        "Tick activity"
+      );
+    }
+  );
+
+  // TEST 67: Must not claim genuine traded volume
+  await runTest(
+    "Test 67: Tick Activity does not claim genuine traded volume",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.methodology.genuineTradedVolume,
+        false
+      );
+    }
+  );
+
+  // TEST 68: Tick volume must be identified as used
+  await runTest(
+    "Test 68: Tick Activity confirms tick volume was used",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.statistics.tickVolumeUsed,
+        true
+      );
+    }
+  );
+
+  // TEST 69: Genuine traded volume must be identified as unused
+  await runTest(
+    "Test 69: Tick Activity confirms genuine traded volume was not used",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.statistics.genuineTradedVolumeUsed,
+        false
+      );
+    }
+  );
+
+  console.log("\nAll Tick Activity API tests passed.");
 }
 
 runTests().catch(error => {
