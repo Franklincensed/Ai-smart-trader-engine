@@ -332,28 +332,36 @@ module.exports = async (req, res) => {
   }
 
   if (
-  query.profileType !== undefined &&
-  typeof query.profileType !== "string"
-) {
-  return res.status(400).json({
-    success: false,
-    error: "Invalid profile type"
-  });
-}
+    query.profileType !== undefined &&
+    typeof query.profileType !== "string"
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Invalid profile type"
+    });
+  }
 
-const profileType =
-  query.profileType === undefined
-    ? "volume"
-    : query.profileType.trim().toLowerCase();
+  const profileType =
+    query.profileType === undefined
+      ? "volume"
+      : query.profileType.trim().toLowerCase();
 
-if (!profileType) {
-  return res.status(400).json({
-    success: false,
-    error: "Unsupported profile type"
-  });
-}
+  if (!profileType) {
+    return res.status(400).json({
+      success: false,
+      error: "Unsupported profile type"
+    });
+  }
 
-  
+  // RESTORED SYMBOL AND INTERVAL DECLARATIONS
+
+  const symbol = symbolProvided
+    ? query.symbol.trim().toUpperCase()
+    : "XAU/USD";
+
+  const interval = intervalProvided
+    ? query.interval.trim().toLowerCase()
+    : "5min";
 
   // PROFILE VALIDATION
 
