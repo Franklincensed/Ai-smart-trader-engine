@@ -1136,10 +1136,10 @@ async function runTests() {
         );
       } finally {
         global.fetch = originalFetch;
-      }
+            }
     }
-  
-});
+  );
+
   // TEST 27
   await runTest(
     "BTCUSDT is accepted by Binance",
