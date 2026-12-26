@@ -1733,6 +1733,112 @@ await runTest(
     assert.strictEqual(res.body.interval, "5min");
   }
 );
+    await runTest(
+  "Uppercase timeframe is normalized",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5MIN",
+        profileType: "tick-activity"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.interval, "5min");
+  }
+);
+  await runTest(
+  "Uppercase VOLUME profile type is accepted",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: "VOLUME"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.status,
+      "VOLUME_DATA_UNAVAILABLE"
+    );
+  }
+);
+  await runTest(
+  "Missing profile type defaults to genuine Volume Profile",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.status,
+      "VOLUME_DATA_UNAVAILABLE"
+    );
+  }
+);
+  await runTest(
+  "Null profile type is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: null
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid profile type"
+    );
+  }
+);
+  await runTest(
+  "Boolean profile type is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: true
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid profile type"
+    );
+  }
+);
     console.log("\nAll Tick Activity API tests passed.");
 }
 
