@@ -10,6 +10,33 @@ const {
   analyzeTickActivityProfile
 } = require("../lib/tick-activity-profile");
 
+// SUPPORTED MARKETS
+
+const SUPPORTED_BIQUOTE_SYMBOLS = [
+  "XAU/USD",
+  "EUR/USD",
+  "GBP/USD",
+  "USD/JPY",
+  "AUD/USD",
+  "USD/CAD",
+  "USD/CHF",
+  "NZD/USD",
+  "EUR/JPY",
+  "GBP/JPY",
+  "BTC/USD",
+  "ETH/USD"
+];
+
+// Common timeframes supported by both providers
+
+const SUPPORTED_INTERVALS = [
+  "1min",
+  "5min",
+  "15min",
+  "1h",
+  "4h"
+];
+
 const BINANCE_INTERVALS = {
   "1m": "1m",
   "1min": "1m",
@@ -25,6 +52,8 @@ const BINANCE_INTERVALS = {
   "4hour": "4h"
 };
 
+// BINANCE SYMBOL VALIDATION
+
 function getBinanceSymbol(symbol) {
   const normalized = String(symbol)
     .toUpperCase()
@@ -39,6 +68,9 @@ function getBinanceSymbol(symbol) {
 
   return supportedSymbols[normalized] || null;
 }
+
+// BINANCE MARKET DATA
+
 async function getBinanceCandles(symbol, interval) {
   const binanceSymbol = getBinanceSymbol(symbol);
 
@@ -263,12 +295,65 @@ module.exports = async (req, res) => {
     });
   }
 
-  const symbol = req.query.symbol || "XAU/USD";
-  const interval = req.query.interval || "5min";
+  const query = req.query || {};
+
+  // INPUT VALIDATION
+
+  const symbolProvided =
+    Object.prototype.hasOwnProperty.call(query, "symbol");
+
+  const intervalProvided =
+    Object.prototype.hasOwnProperty.call(query, "interval");
+
+  if (
+    symbolProvided &&
+    (
+      typeof query.symbol !== "string" ||
+      query.symbol.trim() === ""
+    )
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Invalid market symbol"
+    });
+  }
+
+  if (
+    intervalProvided &&
+    (
+      typeof query.interval !== "string" ||
+      query.interval.trim() === ""
+    )
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Invalid timeframe"
+    });
+  }
+
+  if (
+    query.profileType !== undefined &&
+    typeof query.profileType !== "string"
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Invalid profile type"
+    });
+  }
+
+  const symbol = symbolProvided
+    ? query.symbol.trim().toUpperCase()
+    : "XAU/USD";
+
+  const interval = intervalProvided
+    ? query.interval.trim().toLowerCase()
+    : "5min";
 
   const profileType = String(
-    req.query.profileType || "volume"
+    query.profileType || "volume"
   ).toLowerCase();
+
+  // PROFILE VALIDATION
 
   if (
     profileType !== "volume" &&
@@ -284,14 +369,39 @@ module.exports = async (req, res) => {
     });
   }
 
+  // TIMEFRAME VALIDATION
+
+  if (!SUPPORTED_INTERVALS.includes(interval)) {
+    return res.status(400).json({
+      success: false,
+      error: "Unsupported timeframe",
+      supportedIntervals: SUPPORTED_INTERVALS
+    });
+  }
+
+  // SYMBOL VALIDATION
+
+  const binanceSymbol = getBinanceSymbol(symbol);
+
+  if (
+    !binanceSymbol &&
+    !SUPPORTED_BIQUOTE_SYMBOLS.includes(symbol)
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Unsupported market symbol",
+      supportedSymbols: SUPPORTED_BIQUOTE_SYMBOLS
+    });
+  }
+
   try {
 
     // TEMPORARY BINANCE DIAGNOSTIC
 
-    if (req.query.diagnostic === "binance") {
+    if (query.diagnostic === "binance") {
       const test = await getBinanceCandles(
         "BTCUSDT",
-        "5m"
+        "5min"
       );
 
       return res.status(
@@ -306,8 +416,6 @@ module.exports = async (req, res) => {
     }
 
     // CRYPTOCURRENCY: BINANCE
-
-    const binanceSymbol = getBinanceSymbol(symbol);
 
     if (binanceSymbol) {
 
