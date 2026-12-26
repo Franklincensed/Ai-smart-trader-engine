@@ -1401,10 +1401,83 @@ async function runTests() {
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.success, false);
   });
-  console.log("\nAll Tick Activity API tests passed.");
-}
+    // TEST 36: Array timeframe is rejected
+  await runTest(
+    "Array timeframe is rejected",
+    async () => {
+      const res = createResponse();
 
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
-});
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "XAU/USD",
+            interval: ["5min"],
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(
+        res.body.error,
+        "Invalid timeframe"
+      );
+    }
+  );
+
+  // TEST 37: Object timeframe is rejected
+  await runTest(
+    "Object timeframe is rejected",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "XAU/USD",
+            interval: { value: "5min" },
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(
+        res.body.error,
+        "Invalid timeframe"
+      );
+    }
+  );
+
+  // TEST 38: Unsupported timeframe is rejected
+  await runTest(
+    "Unsupported timeframe is rejected",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "XAU/USD",
+            interval: "2min",
+            profileType: "tick-activity"
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(
+        res.body.error,
+        "Unsupported timeframe"
+      );
+    }
+  );
