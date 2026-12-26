@@ -1146,3 +1146,174 @@ runTests().catch(error => {
   console.error("TEST FAILED:", error);
   process.exitCode = 1;
 });
+  // TEST 27
+  await runTest(
+    "BTCUSDT is accepted by Binance",
+    async () => {
+      global.fetch = async url => {
+        assert.ok(url.includes("symbol=BTCUSDT"));
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => createBinanceKlines()
+        };
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "BTCUSDT",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, true);
+        assert.strictEqual(res.body.symbol, "BTCUSDT");
+        assert.strictEqual(res.body.source, "Binance Spot");
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 28
+  await runTest(
+    "ETHUSDT is accepted by Binance",
+    async () => {
+      global.fetch = async url => {
+        assert.ok(url.includes("symbol=ETHUSDT"));
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => createBinanceKlines()
+        };
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "ETHUSDT",
+              interval: "5min",
+              profileType: "volume"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, true);
+        assert.strictEqual(res.body.symbol, "ETHUSDT");
+        assert.strictEqual(res.body.source, "Binance Spot");
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 29
+  await runTest(
+    "SCAMUSDT does not enter Binance route",
+    async () => {
+      global.fetch = async () => {
+        throw new Error("Binance should not be called");
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "SCAMUSDT",
+              interval: "5min",
+              profileType: "tick-activity"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, true);
+        assert.strictEqual(res.body.source, "Biquote");
+        assert.strictEqual(res.body.symbol, "SCAMUSDT");
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 30
+  await runTest(
+    "ABCUSDC does not enter Binance route",
+    async () => {
+      global.fetch = async () => {
+        throw new Error("Binance should not be called");
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "ABCUSDC",
+              interval: "5min",
+              profileType: "tick-activity"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, true);
+        assert.strictEqual(res.body.source, "Biquote");
+        assert.strictEqual(res.body.symbol, "ABCUSDC");
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
+  // TEST 31
+  await runTest(
+    "XYZBNB does not enter Binance route",
+    async () => {
+      global.fetch = async () => {
+        throw new Error("Binance should not be called");
+      };
+
+      try {
+        const res = createResponse();
+
+        await handler(
+          {
+            method: "GET",
+            query: {
+              symbol: "XYZBNB",
+              interval: "5min",
+              profileType: "tick-activity"
+            }
+          },
+          res
+        );
+
+        assert.strictEqual(res.body.success, true);
+        assert.strictEqual(res.body.source, "Biquote");
+        assert.strictEqual(res.body.symbol, "XYZBNB");
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
