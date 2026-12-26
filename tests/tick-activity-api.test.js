@@ -1549,6 +1549,86 @@ async function runTests() {
       assert.strictEqual(res.body.symbol, "XAU/USD");
     }
   );
+      // TEST 42: Empty profile type is rejected
+  await runTest(
+    "Empty profile type is rejected",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "XAU/USD",
+            interval: "5min",
+            profileType: ""
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(
+        res.body.error,
+        "Unsupported profile type"
+      );
+    }
+  );
+    // TEST 43: Array profile type is rejected
+  await runTest(
+    "Array profile type is rejected",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "XAU/USD",
+            interval: "5min",
+            profileType: ["tick-activity"]
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(
+        res.body.error,
+        "Invalid profile type"
+      );
+    }
+  );
+    // TEST 44: Object profile type is rejected
+  await runTest(
+    "Object profile type is rejected",
+    async () => {
+      const res = createResponse();
+
+      await handler(
+        {
+          method: "GET",
+          query: {
+            symbol: "XAU/USD",
+            interval: "5min",
+            profileType: {
+              value: "tick-activity"
+            }
+          }
+        },
+        res
+      );
+
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(
+        res.body.error,
+        "Invalid profile type"
+      );
+    }
+  );
     console.log("\nAll Tick Activity API tests passed.");
   }
 
