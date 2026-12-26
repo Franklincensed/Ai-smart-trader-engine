@@ -1839,6 +1839,112 @@ await runTest(
     );
   }
 );
+    await runTest(
+  "Null market symbol is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: null,
+        interval: "5min"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid market symbol"
+    );
+  }
+);
+  await runTest(
+  "Boolean market symbol is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: true,
+        interval: "5min"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid market symbol"
+    );
+  }
+);
+  await runTest(
+  "Null timeframe is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: null
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid timeframe"
+    );
+  }
+);
+  await runTest(
+  "Boolean timeframe is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: true
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid timeframe"
+    );
+  }
+);
+  await runTest(
+  "Numeric profile type is rejected",
+  async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "5min",
+        profileType: 123
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(
+      res.body.error,
+      "Invalid profile type"
+    );
+  }
+);
     console.log("\nAll Tick Activity API tests passed.");
 }
 
