@@ -2053,7 +2053,7 @@ await runTest(
     );
   }
 );
-      // TEST 65: Correct Tick Activity data source
+     // TEST 65: Correct Tick Activity data source
   await runTest(
     "Test 65: Tick Activity identifies Biquote tickVolume as its source",
     async () => {
@@ -2068,14 +2068,12 @@ await runTest(
 
       const res = createResponse();
 
-      await handler(req, res);console.log(
-  "TICK ACTIVITY RESPONSE:",
-  JSON.stringify(res.body, null, 2)
-);
+      await handler(req, res);
 
       assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, true);
       assert.strictEqual(
-        res.body.methodology.source,
+        res.body.analysis.methodology.source,
         "Biquote tickVolume"
       );
     }
@@ -2100,7 +2098,7 @@ await runTest(
 
       assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(
-        res.body.methodology.dataType,
+        res.body.analysis.methodology.dataType,
         "Tick activity"
       );
     }
@@ -2125,7 +2123,7 @@ await runTest(
 
       assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(
-        res.body.methodology.genuineTradedVolume,
+        res.body.analysis.methodology.genuineTradedVolume,
         false
       );
     }
@@ -2150,7 +2148,7 @@ await runTest(
 
       assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(
-        res.body.statistics.tickVolumeUsed,
+        res.body.analysis.statistics.tickVolumeUsed,
         true
       );
     }
@@ -2175,7 +2173,7 @@ await runTest(
 
       assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(
-        res.body.statistics.genuineTradedVolumeUsed,
+        res.body.analysis.statistics.genuineTradedVolumeUsed,
         false
       );
     }
