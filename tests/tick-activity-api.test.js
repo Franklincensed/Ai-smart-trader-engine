@@ -1138,13 +1138,7 @@ async function runTests() {
         global.fetch = originalFetch;
       }
     }
-  );
-  console.log("\nAll Tick Activity API tests passed.");
-}
-
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
+  
 });
   // TEST 27
   await runTest(
@@ -1317,3 +1311,10 @@ runTests().catch(error => {
       }
     }
   );
+  console.log("\nAll Tick Activity API tests passed.");
+}
+
+runTests().catch(error => {
+  console.error("TEST FAILED:", error);
+  process.exitCode = 1;
+});
