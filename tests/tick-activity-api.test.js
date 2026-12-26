@@ -1311,10 +1311,70 @@ async function runTests() {
       }
     }
   );
-  console.log("\nAll Tick Activity API tests passed.");
-}
+    // TEST 32: Empty symbol is rejected
+  await runTest("Empty symbol is rejected", async () => {
+    const res = createResponse();
 
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
-});
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "",
+        interval: "5min",
+        profileType: "tick-activity"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+  });
+
+  // TEST 33: Empty interval is rejected
+  await runTest("Empty interval is rejected", async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: "XAU/USD",
+        interval: "",
+        profileType: "tick-activity"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+  });
+
+  // TEST 34: Array symbol is rejected
+  await runTest("Array symbol is rejected", async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: ["XAU/USD"],
+        interval: "5min",
+        profileType: "tick-activity"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+  });
+
+  // TEST 35: Object symbol is rejected
+  await runTest("Object symbol is rejected", async () => {
+    const res = createResponse();
+
+    await handler({
+      method: "GET",
+      query: {
+        symbol: { value: "XAU/USD" },
+        interval: "5min",
+        profileType: "tick-activity"
+      }
+    }, res);
+
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+  });
