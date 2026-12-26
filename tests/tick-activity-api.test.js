@@ -2068,7 +2068,10 @@ await runTest(
 
       const res = createResponse();
 
-      await handler(req, res);
+      await handler(req, res);console.log(
+  "TICK ACTIVITY RESPONSE:",
+  JSON.stringify(res.body, null, 2)
+);
 
       assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(
