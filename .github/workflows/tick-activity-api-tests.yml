@@ -35,4 +35,4 @@ jobs:
           node-version: 20
 
       - name: Run Tick Activity API Tests
-        run: node tests/tick-activity-api.test.js
+        run: node --experimental-default-type=commonjs tests/tick-activity-api.test.js
