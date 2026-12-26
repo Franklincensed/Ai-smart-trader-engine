@@ -1215,12 +1215,14 @@ async function runTests() {
       }
     }
   );
-
-  // TEST 29
+    // TEST 29
   await runTest(
-    "SCAMUSDT does not enter Binance route",
+    "SCAMUSDT is rejected as an unsupported symbol",
     async () => {
+      let binanceCalled = false;
+
       global.fetch = async () => {
+        binanceCalled = true;
         throw new Error("Binance should not be called");
       };
 
@@ -1239,9 +1241,14 @@ async function runTests() {
           res
         );
 
-        assert.strictEqual(res.body.success, true);
-        assert.strictEqual(res.body.source, "Biquote");
-        assert.strictEqual(res.body.symbol, "SCAMUSDT");
+        assert.strictEqual(res.statusCode, 400);
+        assert.strictEqual(res.body.success, false);
+        assert.strictEqual(
+          res.body.error,
+          "Unsupported market symbol"
+        );
+        assert.strictEqual(binanceCalled, false);
+
       } finally {
         global.fetch = originalFetch;
       }
@@ -1250,9 +1257,12 @@ async function runTests() {
 
   // TEST 30
   await runTest(
-    "ABCUSDC does not enter Binance route",
+    "ABCUSDC is rejected as an unsupported symbol",
     async () => {
+      let binanceCalled = false;
+
       global.fetch = async () => {
+        binanceCalled = true;
         throw new Error("Binance should not be called");
       };
 
@@ -1271,9 +1281,14 @@ async function runTests() {
           res
         );
 
-        assert.strictEqual(res.body.success, true);
-        assert.strictEqual(res.body.source, "Biquote");
-        assert.strictEqual(res.body.symbol, "ABCUSDC");
+        assert.strictEqual(res.statusCode, 400);
+        assert.strictEqual(res.body.success, false);
+        assert.strictEqual(
+          res.body.error,
+          "Unsupported market symbol"
+        );
+        assert.strictEqual(binanceCalled, false);
+
       } finally {
         global.fetch = originalFetch;
       }
@@ -1282,9 +1297,12 @@ async function runTests() {
 
   // TEST 31
   await runTest(
-    "XYZBNB does not enter Binance route",
+    "XYZBNB is rejected as an unsupported symbol",
     async () => {
+      let binanceCalled = false;
+
       global.fetch = async () => {
+        binanceCalled = true;
         throw new Error("Binance should not be called");
       };
 
@@ -1303,9 +1321,14 @@ async function runTests() {
           res
         );
 
-        assert.strictEqual(res.body.success, true);
-        assert.strictEqual(res.body.source, "Biquote");
-        assert.strictEqual(res.body.symbol, "XYZBNB");
+        assert.strictEqual(res.statusCode, 400);
+        assert.strictEqual(res.body.success, false);
+        assert.strictEqual(
+          res.body.error,
+          "Unsupported market symbol"
+        );
+        assert.strictEqual(binanceCalled, false);
+
       } finally {
         global.fetch = originalFetch;
       }
