@@ -332,26 +332,28 @@ module.exports = async (req, res) => {
   }
 
   if (
-    query.profileType !== undefined &&
-    typeof query.profileType !== "string"
-  ) {
-    return res.status(400).json({
-      success: false,
-      error: "Invalid profile type"
-    });
-  }
+  query.profileType !== undefined &&
+  typeof query.profileType !== "string"
+) {
+  return res.status(400).json({
+    success: false,
+    error: "Invalid profile type"
+  });
+}
 
-  const symbol = symbolProvided
-    ? query.symbol.trim().toUpperCase()
-    : "XAU/USD";
+const profileType =
+  query.profileType === undefined
+    ? "volume"
+    : query.profileType.trim().toLowerCase();
 
-  const interval = intervalProvided
-    ? query.interval.trim().toLowerCase()
-    : "5min";
+if (!profileType) {
+  return res.status(400).json({
+    success: false,
+    error: "Unsupported profile type"
+  });
+}
 
-  const profileType = String(
-    query.profileType || "volume"
-  ).toLowerCase();
+  
 
   // PROFILE VALIDATION
 
