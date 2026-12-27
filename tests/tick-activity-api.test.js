@@ -4361,6 +4361,96 @@ await runTest("Activity node values match their profile bins", async () => {
     assert.strictEqual(res.body.analysis.statistics.minimumTickActivity, expectedMinimum);
   });
 
+
+
+  // TEST 170: A null Biquote response body is handled as unavailable data
+  await runTest("A null Biquote response body is handled as unavailable data", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = { status: 200, body: null };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Market data unavailable");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 171: Null Biquote candle values produce an insufficient-data response
+  await runTest("Null Biquote candle values produce an insufficient-data response", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: null } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+      assert.strictEqual(res.body.completedCandles, 0);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 172: Non-array Biquote candle values are caught safely
+  await runTest("Non-array Biquote candle values are caught safely", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: { malformed: true } } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 500);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+      assert.match(res.body.details, /filter is not a function/);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 173: Lowercase provider freshness labels are rejected
+  await runTest("Lowercase provider freshness labels are rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        marketData: { ...previousMarketData.body.marketData, freshness: "fresh" }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.reason, "Market data is stale or unreliable");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 174: A non-boolean market validity flag is rejected
+  await runTest("A non-boolean market validity flag is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        marketData: { ...previousMarketData.body.marketData, isValid: "true" }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.reason, "Market data is stale or unreliable");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
