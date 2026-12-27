@@ -1474,3 +1474,91 @@ console.log("Tick Activity Profile tests 1-70 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-75 completed.");
+
+
+// TEST 76: NON-NUMERIC OPEN PRICE STRING MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].open = "not-a-number";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Non-finite OHLC or tick activity data"
+  );
+
+  console.log("Test 76 passed");
+}
+
+// TEST 77: NON-NUMERIC HIGH PRICE STRING MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].high = "not-a-number";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Non-finite OHLC or tick activity data"
+  );
+
+  console.log("Test 77 passed");
+}
+
+// TEST 78: NON-NUMERIC LOW PRICE STRING MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].low = "not-a-number";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Non-finite OHLC or tick activity data"
+  );
+
+  console.log("Test 78 passed");
+}
+
+// TEST 79: NON-NUMERIC CLOSE PRICE STRING MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = "not-a-number";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Non-finite OHLC or tick activity data"
+  );
+
+  console.log("Test 79 passed");
+}
+
+// TEST 80: NAN TICK VOLUME STRING MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "NaN";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Non-finite OHLC or tick activity data"
+  );
+
+  console.log("Test 80 passed");
+}
+
+console.log("Tick Activity Profile tests 1-80 completed.");
