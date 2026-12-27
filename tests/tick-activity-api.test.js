@@ -3319,6 +3319,88 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 110: Invalid tick activity input is rejected by the profile engine
+  await runTest("Invalid tick activity input is rejected by the profile engine", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[5].tickVolume = 0;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.tickVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 111: An all-live Biquote candle set is rejected
+  await runTest("An all-live Biquote candle set is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, values: previousMarketData.body.values.map(candle => ({ ...candle, isOpen: true })) }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+      assert.strictEqual(res.body.completedCandles, 0);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 112: Missing Biquote candle values are rejected
+  await runTest("Missing Biquote candle values are rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: undefined } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+      assert.strictEqual(res.body.completedCandles, 0);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 113: Missing Biquote market metadata is rejected
+  await runTest("Missing Biquote market metadata is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, marketData: undefined } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.reason, "Market data is stale or unreliable");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 114: Biquote provider exceptions are handled safely
+  await runTest("Biquote provider exceptions are handled safely", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = Promise.reject(new Error("Mock provider exception"));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 500);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+      assert.strictEqual(res.body.details, "Mock provider exception");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
