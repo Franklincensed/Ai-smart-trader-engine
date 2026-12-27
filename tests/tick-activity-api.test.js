@@ -4641,6 +4641,79 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 185: Every supported Biquote Gold and Forex market accepts Tick Activity
+  await runTest("Every supported Biquote Gold and Forex market accepts Tick Activity", async () => {
+    const symbols = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "EUR/JPY", "GBP/JPY"];
+    for (const symbol of symbols) {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol, interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true, symbol);
+      assert.strictEqual(res.body.symbol, symbol);
+      assert.strictEqual(res.body.profileType, "tick-activity");
+      assert.strictEqual(res.body.source, "Biquote");
+    }
+  });
+
+  // TEST 186: Every supported Biquote timeframe accepts Tick Activity
+  await runTest("Every supported Biquote timeframe accepts Tick Activity", async () => {
+    for (const interval of ["1min", "5min", "15min", "1h", "4h"]) {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval, profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true, interval);
+      assert.strictEqual(res.body.interval, interval);
+      assert.strictEqual(res.body.analysis.tickActivityProfile.bins.length, 24);
+    }
+  });
+
+  // TEST 187: Genuine volume fields do not change Tick Activity results
+  await runTest("Genuine volume fields do not change Tick Activity results", async () => {
+    const previousMarketData = mockMarketData;
+    try {
+      const firstResponse = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, firstResponse);
+      assert.strictEqual(firstResponse.body.success, true);
+      const alteredValues = previousMarketData.body.values.map((candle, index) => ({
+        ...candle,
+        volume: index % 2 === 0 ? -999999 : 999999999
+      }));
+      mockMarketData = { status: 200, body: { ...previousMarketData.body, values: alteredValues } };
+      const secondResponse = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, secondResponse);
+      assert.strictEqual(secondResponse.body.success, true);
+      assert.deepStrictEqual(secondResponse.body.analysis.tickActivityProfile, firstResponse.body.analysis.tickActivityProfile);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 188: Tick Activity analysis does not mutate provider candle data
+  await runTest("Tick Activity analysis does not mutate provider candle data", async () => {
+    const originalValues = JSON.stringify(mockMarketData.body.values);
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(JSON.stringify(mockMarketData.body.values), originalValues);
+  });
+
+  // TEST 189: Biquote Tick Activity requests do not call Binance
+  await runTest("Biquote Tick Activity requests do not call Binance", async () => {
+    const previousFetch = global.fetch;
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      throw new Error("Binance fetch must not be used for Biquote markets");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = previousFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
