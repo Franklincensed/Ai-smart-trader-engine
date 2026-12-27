@@ -1268,3 +1268,57 @@ console.log("First 5 Tick Activity Profile tests completed.");
 }
 
 console.log("Tick Activity Profile tests 1-60 completed.");
+
+
+// TEST 61: NAN TICK ACTIVITY MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = NaN;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 61 passed");
+}
+
+// TEST 62: INFINITE TICK ACTIVITY MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = Infinity;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 62 passed");
+}
+
+// TEST 63: NAN OHLC PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].high = NaN;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 63 passed");
+}
+
+// TEST 64: INFINITE OHLC PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = Infinity;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 64 passed");
+}
+
+// TEST 65: CLOSE BELOW CANDLE LOW MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = 89;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+  console.log("Test 65 passed");
+}
+
+console.log("Tick Activity Profile tests 1-65 completed.");
