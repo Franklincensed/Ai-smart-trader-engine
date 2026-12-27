@@ -3151,6 +3151,174 @@ await runTest("Activity node values match their profile bins", async () => {
     assert.strictEqual(node.tickActivity, bin.tickActivity);
   }
 });
+
+  // TEST 105: Biquote provider HTTP failure is handled
+
+  await runTest("Biquote provider HTTP failure is handled", async () => {
+    const previousMarketData = mockMarketData;
+
+    mockMarketData = {
+      status: 503,
+      body: previousMarketData.body
+    };
+
+    try {
+      const res = createResponse();
+
+      await handler({
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      }, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 106: Biquote unsuccessful payload is rejected
+
+  await runTest("Biquote unsuccessful payload is rejected", async () => {
+    const previousMarketData = mockMarketData;
+
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        success: false,
+        error: "Mock provider failure"
+      }
+    };
+
+    try {
+      const res = createResponse();
+
+      await handler({
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      }, res);
+
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Mock provider failure");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 107: Invalid Biquote market data is rejected
+
+  await runTest("Invalid Biquote market data is rejected", async () => {
+    const previousMarketData = mockMarketData;
+
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        marketData: {
+          ...previousMarketData.body.marketData,
+          isValid: false
+        }
+      }
+    };
+
+    try {
+      const res = createResponse();
+
+      await handler({
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      }, res);
+
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 108: Missing Biquote candles are rejected
+
+  await runTest("Missing Biquote candles are rejected", async () => {
+    const previousMarketData = mockMarketData;
+
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        dataQuality: {
+          ...previousMarketData.body.dataQuality,
+          hasMissingCandles: true
+        }
+      }
+    };
+
+    try {
+      const res = createResponse();
+
+      await handler({
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      }, res);
+
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 109: Fewer than 20 completed Biquote candles are rejected
+
+  await runTest("Fewer than 20 completed Biquote candles are rejected", async () => {
+    const previousMarketData = mockMarketData;
+
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        values: previousMarketData.body.values.slice(0, 19)
+      }
+    };
+
+    try {
+      const res = createResponse();
+
+      await handler({
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      }, res);
+
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+      assert.strictEqual(res.body.completedCandles, 19);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
