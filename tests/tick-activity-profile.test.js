@@ -1635,3 +1635,93 @@ console.log("Tick Activity Profile tests 1-80 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-85 completed.");
+
+
+// TEST 86: DECIMAL NUMERIC STRING TICK VOLUME MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "12.75";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(Number.isFinite(result.statistics.totalTickActivity));
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    candles.reduce((sum, candle) => sum + Number(candle.tickVolume), 0)
+  );
+
+  console.log("Test 86 passed");
+}
+
+// TEST 87: SCIENTIFIC NOTATION TICK VOLUME MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1e2";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    candles.reduce((sum, candle) => sum + Number(candle.tickVolume), 0)
+  );
+
+  console.log("Test 87 passed");
+}
+
+// TEST 88: WHITESPACE-PADDED NUMERIC TICK VOLUME MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = " 25 ";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    candles.reduce((sum, candle) => sum + Number(candle.tickVolume), 0)
+  );
+
+  console.log("Test 88 passed");
+}
+
+// TEST 89: WHITESPACE-PADDED NUMERIC OHLC VALUES MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].open = " 100 ";
+  candles[5].high = " 110 ";
+  candles[5].low = " 90 ";
+  candles[5].close = " 101 ";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(Number.isFinite(result.tickActivityProfile.latestClose));
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+
+  console.log("Test 89 passed");
+}
+
+// TEST 90: SCIENTIFIC NOTATION OHLC VALUES MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].open = "1e2";
+  candles[5].high = "1.1e2";
+  candles[5].low = "9e1";
+  candles[5].close = "1.01e2";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+
+  console.log("Test 90 passed");
+}
+
+console.log("Tick Activity Profile tests 1-90 completed.");
