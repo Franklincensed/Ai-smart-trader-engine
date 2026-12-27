@@ -2305,6 +2305,131 @@ await runTest(
     }
   );
 
+    // TEST 75: API reports the correct number of candles received
+  await runTest(
+    "Test 75: Tick Activity reports 21 candles received",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.dataIntegrity.candlesReceived,
+        21
+      );
+    }
+  );
+
+  // TEST 76: API reports only 20 completed candles analysed
+  await runTest(
+    "Test 76: Tick Activity reports 20 completed candles analysed",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.dataIntegrity.completedCandlesAnalyzed,
+        20
+      );
+    }
+  );
+
+  // TEST 77: Unfinished candle exclusion is confirmed
+  await runTest(
+    "Test 77: Tick Activity confirms the live candle was excluded",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.dataIntegrity.liveCandleExcluded,
+        true
+      );
+    }
+  );
+
+  // TEST 78: Profile uses 24 bins
+  await runTest(
+    "Test 78: Tick Activity confirms the profile uses 24 bins",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.analysis.methodology.profileBins,
+        24
+      );
+    }
+  );
+
+  // TEST 79: Value Area percentage is 70%
+  await runTest(
+    "Test 79: Tick Activity confirms a 70 percent Value Area",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.analysis.methodology.valueAreaPercentage,
+        0.7
+      );
+    }
+  );
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
