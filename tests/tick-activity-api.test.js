@@ -2179,13 +2179,7 @@ await runTest(
     }
   );
 
-  console.log("\nAll Tick Activity API tests passed.");
-}
-
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
-});
+  
   // TEST 70: API identifies Biquote as the data provider
   await runTest(
     "Test 70: Tick Activity identifies Biquote as its data provider",
