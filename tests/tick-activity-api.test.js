@@ -4199,6 +4199,105 @@ await runTest("Activity node values match their profile bins", async () => {
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
 
+
+
+  // TEST 160: Completed candles without an isOpen flag are analyzed
+  await runTest("Completed candles without an isOpen flag are analyzed", async () => {
+    const previousMarketData = mockMarketData;
+    const candlesWithoutOpenFlag = previousMarketData.body.values.slice(0, 20).map(candle => {
+      const copy = { ...candle };
+      delete copy.isOpen;
+      return copy;
+    });
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: candlesWithoutOpenFlag } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 20);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.analysis.statistics.completedCandlesAnalyzed, 20);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 161: Missing genuine volume fields do not block tick activity analysis
+  await runTest("Missing genuine volume fields do not block tick activity analysis", async () => {
+    const previousMarketData = mockMarketData;
+    const candlesWithoutVolume = previousMarketData.body.values.map(candle => {
+      const copy = { ...candle };
+      delete copy.volume;
+      return copy;
+    });
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: candlesWithoutVolume } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.tickVolumeUsed, true);
+      assert.strictEqual(res.body.analysis.statistics.genuineTradedVolumeUsed, false);
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 162: Fractional tick activity values are included accurately
+  await runTest("Fractional tick activity values are included accurately", async () => {
+    const previousMarketData = mockMarketData;
+    const fractionalCandles = previousMarketData.body.values.map(candle => ({
+      ...candle,
+      tickVolume: candle.isOpen === true ? candle.tickVolume : candle.tickVolume + 0.25
+    }));
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: fractionalCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.totalTickActivity, 2195);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 163: A completed candle's tick activity contributes to the profile total
+  await runTest("A completed candle's tick activity contributes to the profile total", async () => {
+    const previousMarketData = mockMarketData;
+    const changedCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    changedCandles[0].tickVolume = 250;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: changedCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.totalTickActivity, 2340);
+      assert.strictEqual(res.body.analysis.statistics.completedCandlesAnalyzed, 20);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 164: Null genuine volume fields do not affect tick activity analysis
+  await runTest("Null genuine volume fields do not affect tick activity analysis", async () => {
+    const previousMarketData = mockMarketData;
+    const candlesWithNullVolume = previousMarketData.body.values.map(candle => ({
+      ...candle,
+      volume: null
+    }));
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: candlesWithNullVolume } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.totalTickActivity, 2190);
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
