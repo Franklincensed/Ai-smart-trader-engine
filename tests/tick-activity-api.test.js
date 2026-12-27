@@ -2991,3 +2991,10 @@ await runTest("Value Area tick activity equals included bin activity", async () 
     Math.abs(valueAreaTotal - valueArea.tickActivity) < 1e-8
   );
 });
+console.log("\nAll Tick Activity API tests passed.");
+}
+
+runTests().catch(error => {
+  console.error("TEST FAILED:", error);
+  process.exitCode = 1;
+});
