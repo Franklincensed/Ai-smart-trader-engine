@@ -1725,3 +1725,82 @@ console.log("Tick Activity Profile tests 1-85 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-90 completed.");
+
+
+// TEST 91: ZERO NUMERIC-STRING TICK VOLUME MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "0";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+
+  console.log("Test 91 passed");
+}
+
+// TEST 92: NEGATIVE NUMERIC-STRING TICK VOLUME MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "-12.5";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+
+  console.log("Test 92 passed");
+}
+
+// TEST 93: ZERO NUMERIC-STRING OHLC PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].open = "0";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+
+  console.log("Test 93 passed");
+}
+
+// TEST 94: NEGATIVE NUMERIC-STRING OHLC PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].open = "-100";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+
+  console.log("Test 94 passed");
+}
+
+// TEST 95: NUMERIC-STRING OHLC PRICE OUTSIDE CANDLE RANGE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = "111";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+
+  console.log("Test 95 passed");
+}
+
+console.log("Tick Activity Profile tests 1-95 completed.");
