@@ -2856,10 +2856,138 @@ await runTest(
     }
   );
 
-  console.log("\nAll Tick Activity API tests passed.");
-}
+  // TEST 95: Profile bin indexes are sequential
 
-runTests().catch(error => {
-  console.error("TEST FAILED:", error);
-  process.exitCode = 1;
+await runTest("Profile bin indexes are sequential", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const bins = res.body.analysis.tickActivityProfile.bins;
+
+  bins.forEach((bin, index) => {
+    assert.strictEqual(bin.index, index);
+  });
+});
+
+
+// TEST 96: Profile bins have continuous price boundaries
+
+await runTest("Profile bins have continuous price boundaries", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const bins = res.body.analysis.tickActivityProfile.bins;
+
+  for (let i = 0; i < bins.length - 1; i++) {
+    assert.ok(
+      Math.abs(bins[i].high - bins[i + 1].low) < 1e-8
+    );
+  }
+});
+
+
+// TEST 97: Total tick activity equals the sum of all profile bins
+
+await runTest("Total tick activity equals the sum of profile bins", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+
+  const binTotal = profile.bins.reduce(
+    (sum, bin) => sum + bin.tickActivity,
+    0
+  );
+
+  const reportedTotal =
+    res.body.analysis.statistics.totalTickActivity;
+
+  assert.ok(
+    Math.abs(binTotal - reportedTotal) < 1e-8
+  );
+});
+
+
+// TEST 98: Value Area boundaries match their indexed bins
+
+await runTest("Value Area boundaries match their indexed bins", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+  const bins = profile.bins;
+  const valueArea = profile.valueArea;
+
+  assert.strictEqual(
+    valueArea.low,
+    bins[valueArea.lowerIndex].low
+  );
+
+  assert.strictEqual(
+    valueArea.high,
+    bins[valueArea.upperIndex].high
+  );
+});
+
+
+// TEST 99: Value Area tick activity equals the sum of included bins
+
+await runTest("Value Area tick activity equals included bin activity", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+  const bins = profile.bins;
+  const valueArea = profile.valueArea;
+
+  const valueAreaTotal = bins
+    .filter(bin =>
+      bin.index >= valueArea.lowerIndex &&
+      bin.index <= valueArea.upperIndex
+    )
+    .reduce((sum, bin) => sum + bin.tickActivity, 0);
+
+  assert.ok(
+    Math.abs(valueAreaTotal - valueArea.tickActivity) < 1e-8
+  );
 });
