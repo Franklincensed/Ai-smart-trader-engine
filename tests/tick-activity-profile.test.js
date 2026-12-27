@@ -1562,3 +1562,76 @@ console.log("Tick Activity Profile tests 1-75 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-80 completed.");
+
+
+// TEST 81: ARRAY OPEN PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].open = [100];
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+
+  console.log("Test 81 passed");
+}
+
+// TEST 82: BOOLEAN CLOSE PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = false;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+
+  console.log("Test 82 passed");
+}
+
+// TEST 83: ARRAY LOW PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].low = [99];
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+
+  console.log("Test 83 passed");
+}
+
+// TEST 84: OBJECT HIGH PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].high = { price: 110 };
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+
+  console.log("Test 84 passed");
+}
+
+// TEST 85: BOOLEAN TICK VOLUME MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = true;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+
+  console.log("Test 85 passed");
+}
+
+console.log("Tick Activity Profile tests 1-85 completed.");
