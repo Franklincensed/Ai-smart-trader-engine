@@ -3102,11 +3102,11 @@ await runTest("Every LVN is a local minimum", async () => {
 
     const previous = i > 0
       ? bins[i - 1].tickActivity
-      : -Infinity;
+      : Infinity;
 
     const next = i < bins.length - 1
       ? bins[i + 1].tickActivity
-      : -Infinity;
+      : Infinity;
 
     assert.ok(node.tickActivity <= previous);
     assert.ok(node.tickActivity <= next);
