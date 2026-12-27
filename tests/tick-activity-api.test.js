@@ -4451,6 +4451,101 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 175: Missing provider freshness metadata is rejected
+  await runTest("Missing provider freshness metadata is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    const marketData = { ...previousMarketData.body.marketData };
+    delete marketData.freshness;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, marketData } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 176: Null provider freshness metadata is rejected
+  await runTest("Null provider freshness metadata is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        marketData: { ...previousMarketData.body.marketData, freshness: null }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 177: Missing Biquote data-quality metadata is rejected
+  await runTest("Missing Biquote data-quality metadata is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, dataQuality: undefined }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 178: A string missing-candles flag is rejected
+  await runTest("A string missing-candles flag is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        dataQuality: { ...previousMarketData.body.dataQuality, hasMissingCandles: "false" }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 179: A null missing-candles flag is rejected
+  await runTest("A null missing-candles flag is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        dataQuality: { ...previousMarketData.body.dataQuality, hasMissingCandles: null }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
