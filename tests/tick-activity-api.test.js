@@ -2430,6 +2430,155 @@ await runTest(
     }
   );
 
+    // TEST 80: POC must be returned
+  await runTest(
+    "Test 80: Tick Activity returns a valid Point of Control",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const poc = res.body.analysis.tickActivityProfile.poc;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(poc);
+      assert.ok(Number.isFinite(poc.index));
+      assert.ok(Number.isFinite(poc.price));
+      assert.ok(Number.isFinite(poc.tickActivity));
+    }
+  );
+
+  // TEST 81: Value Area must be returned with valid boundaries
+  await runTest(
+    "Test 81: Tick Activity returns valid Value Area boundaries",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const valueArea =
+        res.body.analysis.tickActivityProfile.valueArea;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(valueArea);
+      assert.ok(Number.isFinite(valueArea.low));
+      assert.ok(Number.isFinite(valueArea.high));
+      assert.ok(valueArea.low < valueArea.high);
+      assert.ok(Number.isFinite(valueArea.tickActivity));
+      assert.ok(
+        valueArea.tickActivity > 0
+      );
+    }
+  );
+
+  // TEST 82: Profile must contain exactly 24 bins
+  await runTest(
+    "Test 82: Tick Activity returns exactly 24 profile bins",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const bins =
+        res.body.analysis.tickActivityProfile.bins;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(Array.isArray(bins));
+      assert.strictEqual(bins.length, 24);
+    }
+  );
+
+  // TEST 83: Every profile bin must contain valid tick activity
+  await runTest(
+    "Test 83: Every profile bin contains valid tick activity",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const bins =
+        res.body.analysis.tickActivityProfile.bins;
+
+      assert.strictEqual(res.statusCode, 200);
+
+      for (const bin of bins) {
+        assert.ok(Number.isFinite(bin.index));
+        assert.ok(Number.isFinite(bin.low));
+        assert.ok(Number.isFinite(bin.high));
+        assert.ok(Number.isFinite(bin.tickActivity));
+        assert.ok(bin.tickActivity >= 0);
+        assert.ok(bin.low < bin.high);
+      }
+    }
+  );
+
+  // TEST 84: Market location must be correctly identified
+  await runTest(
+    "Test 84: Tick Activity identifies the market location",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const marketLocation =
+        res.body.analysis.tickActivityProfile.marketLocation;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(
+        [
+          "ABOVE_VALUE_AREA",
+          "BELOW_VALUE_AREA",
+          "INSIDE_VALUE_AREA"
+        ].includes(marketLocation)
+      );
+    }
+  );
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
