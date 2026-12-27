@@ -1892,3 +1892,107 @@ console.log("Tick Activity Profile tests 1-95 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-100 completed.");
+
+
+// TEST 101: MISSING ISOPEN FLAGS MUST DEFAULT TO COMPLETED CANDLES
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    delete candle.isOpen;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 101 passed");
+}
+
+// TEST 102: MULTIPLE UNFINISHED CANDLES MUST ALL BE EXCLUDED
+
+{
+  const candles = createCandles();
+
+  candles[2].isOpen = true;
+  candles[7].isOpen = true;
+  candles[15].isOpen = true;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    17
+  );
+
+  console.log("Test 102 passed");
+}
+
+// TEST 103: STRING ISOPEN FLAG MUST NOT BE TREATED AS BOOLEAN TRUE
+
+{
+  const candles = createCandles();
+  candles[5].isOpen = "true";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 103 passed");
+}
+
+// TEST 104: FRACTIONAL TICK ACTIVITY MUST BE CONSERVED
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.tickVolume = 0.1;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    Math.abs(result.statistics.totalTickActivity - 2) < 1e-10
+  );
+
+  const binTotal = result.tickActivityProfile.bins.reduce(
+    (sum, bin) => sum + bin.tickActivity,
+    0
+  );
+
+  assert.ok(Math.abs(binTotal - 2) < 1e-10);
+
+  console.log("Test 104 passed");
+}
+
+// TEST 105: SIGNED SCIENTIFIC-NOTATION OHLC STRINGS MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+
+  candles[5].open = "+1e2";
+  candles[5].high = "+1.1e2";
+  candles[5].low = "+9e1";
+  candles[5].close = "+1.01e2";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+
+  console.log("Test 105 passed");
+}
+
+console.log("Tick Activity Profile tests 1-105 completed.");
