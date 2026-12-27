@@ -2241,3 +2241,90 @@ console.log("Tick Activity Profile tests 1-110 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-115 completed.");
+
+
+// TEST 116: UNDERFLOWING NUMERIC-STRING OHLC PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].open = "1e-324";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+
+  console.log("Test 116 passed");
+}
+
+// TEST 117: PLUS-PREFIXED NUMERIC OHLC STRINGS MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+
+  candles[5].open = "+100";
+  candles[5].high = "+110";
+  candles[5].low = "+90";
+  candles[5].close = "+101";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+
+  console.log("Test 117 passed");
+}
+
+// TEST 118: LEADING-DECIMAL OHLC STRINGS MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+
+  candles[5].open = ".1";
+  candles[5].high = ".11";
+  candles[5].low = ".09";
+  candles[5].close = ".101";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 0.101);
+
+  console.log("Test 118 passed");
+}
+
+// TEST 119: TRAILING-DECIMAL TICK VOLUME STRING MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "25.";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    candles.reduce((sum, candle) => sum + Number(candle.tickVolume), 0)
+  );
+
+  console.log("Test 119 passed");
+}
+
+// TEST 120: SIGNED LEADING-DECIMAL TICK VOLUME STRING MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "+.125";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    candles.reduce((sum, candle) => sum + Number(candle.tickVolume), 0)
+  );
+
+  console.log("Test 120 passed");
+}
+
+console.log("Tick Activity Profile tests 1-120 completed.");
