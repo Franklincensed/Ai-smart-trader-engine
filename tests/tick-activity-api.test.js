@@ -4114,6 +4114,91 @@ await runTest("Activity node values match their profile bins", async () => {
     } finally { mockMarketData = previousMarketData; }
   });
 
+
+
+  // TEST 155: Numeric-string OHLC prices are accepted
+  await runTest("Numeric-string OHLC prices are accepted", async () => {
+    const previousMarketData = mockMarketData;
+    const convertedCandles = previousMarketData.body.values.map(candle => ({
+      ...candle,
+      open: String(candle.open),
+      high: String(candle.high),
+      low: String(candle.low),
+      close: String(candle.close)
+    }));
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: convertedCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 156: Numeric-string tick activity values are accepted
+  await runTest("Numeric-string tick activity values are accepted", async () => {
+    const previousMarketData = mockMarketData;
+    const convertedCandles = previousMarketData.body.values.map(candle => ({
+      ...candle,
+      tickVolume: String(candle.tickVolume)
+    }));
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: convertedCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.tickVolumeUsed, true);
+      assert.strictEqual(res.body.analysis.statistics.totalTickActivity, 2190);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 157: All additional completed candles are included in analysis
+  await runTest("All additional completed candles are included in analysis", async () => {
+    const previousMarketData = mockMarketData;
+    const extraCandles = [
+      { ...previousMarketData.body.values[0] },
+      { ...previousMarketData.body.values[1] }
+    ];
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        values: [...previousMarketData.body.values.slice(0, 20), ...extraCandles, previousMarketData.body.values[20]]
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 23);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 22);
+      assert.strictEqual(res.body.analysis.statistics.completedCandlesAnalyzed, 22);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 158: Successful response returns the canonical market symbol and interval
+  await runTest("Successful response returns the canonical market symbol and interval", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "  xau/usd  ", interval: "  5MIN  ", profileType: "tick-activity" } }, res);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
+  });
+
+  // TEST 159: Tick Activity Profile response does not issue a trade signal
+  await runTest("Tick Activity Profile response does not issue a trade signal", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
