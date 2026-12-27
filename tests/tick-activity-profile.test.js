@@ -1090,4 +1090,181 @@ console.log("First 5 Tick Activity Profile tests completed.");
   console.log("Test 55 passed");
 }
 
-console.log("Tick Activity Profile tests 1-55 completed.");
+// TEST 56: VALUE AREA EXPANDS BOTH SIDES WHEN ADJACENT ACTIVITY TIES
+
+{
+  const candles = [{
+    open: 100,
+    high: 124,
+    low: 100,
+    close: 112,
+    tickVolume: 0.001,
+    isOpen: false
+  }];
+
+  for (let i = 3; i <= 21; i++) {
+    candles.push({
+      open: 100.5 + i,
+      high: 100.5 + i,
+      low: 100.5 + i,
+      close: 100.5 + i,
+      tickVolume: i === 12 ? 100 : (i === 11 || i === 13 ? 20 : 1),
+      isOpen: false
+    });
+  }
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.poc.index, 12);
+  assert.strictEqual(result.tickActivityProfile.valueArea.lowerIndex, 11);
+  assert.strictEqual(result.tickActivityProfile.valueArea.upperIndex, 13);
+
+  console.log("Test 56 passed");
+}
+
+// TEST 57: HIGH ACTIVITY NODE CAN BE DETECTED IN THE FIRST BIN
+
+{
+  const candles = [{
+    open: 100,
+    high: 124,
+    low: 100,
+    close: 112,
+    tickVolume: 0.001,
+    isOpen: false
+  }];
+
+  for (let i = 0; i <= 18; i++) {
+    const price = 100.5 + i;
+    candles.push({
+      open: price,
+      high: price,
+      low: price,
+      close: price,
+      tickVolume: i === 0 ? 100 : 1,
+      isOpen: false
+    });
+  }
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.tickActivityProfile.highActivityNodes.some(
+      node => node.index === 0
+    )
+  );
+
+  console.log("Test 57 passed");
+}
+
+// TEST 58: LOW ACTIVITY NODE CAN BE DETECTED IN THE FIRST BIN
+
+{
+  const candles = [{
+    open: 100,
+    high: 124,
+    low: 100,
+    close: 112,
+    tickVolume: 0.001,
+    isOpen: false
+  }];
+
+  for (let i = 1; i <= 19; i++) {
+    const price = 100.5 + i;
+    candles.push({
+      open: price,
+      high: price,
+      low: price,
+      close: price,
+      tickVolume: 10,
+      isOpen: false
+    });
+  }
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.tickActivityProfile.lowActivityNodes.some(
+      node => node.index === 0
+    )
+  );
+
+  console.log("Test 58 passed");
+}
+
+// TEST 59: HIGH ACTIVITY NODE CAN BE DETECTED IN THE LAST BIN
+
+{
+  const candles = [{
+    open: 100,
+    high: 124,
+    low: 100,
+    close: 112,
+    tickVolume: 0.001,
+    isOpen: false
+  }];
+
+  for (let i = 5; i <= 23; i++) {
+    const price = 100.5 + i;
+    candles.push({
+      open: price,
+      high: price,
+      low: price,
+      close: price,
+      tickVolume: i === 23 ? 100 : 1,
+      isOpen: false
+    });
+  }
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.tickActivityProfile.highActivityNodes.some(
+      node => node.index === 23
+    )
+  );
+
+  console.log("Test 59 passed");
+}
+
+// TEST 60: LOW ACTIVITY NODE CAN BE DETECTED IN THE LAST BIN
+
+{
+  const candles = [{
+    open: 100,
+    high: 124,
+    low: 100,
+    close: 112,
+    tickVolume: 0.001,
+    isOpen: false
+  }];
+
+  for (let i = 4; i <= 22; i++) {
+    const price = 100.5 + i;
+    candles.push({
+      open: price,
+      high: price,
+      low: price,
+      close: price,
+      tickVolume: 10,
+      isOpen: false
+    });
+  }
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.tickActivityProfile.lowActivityNodes.some(
+      node => node.index === 23
+    )
+  );
+
+  console.log("Test 60 passed");
+}
+
+console.log("Tick Activity Profile tests 1-60 completed.");
