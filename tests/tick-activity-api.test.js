@@ -3401,6 +3401,93 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 115: Missing tickVolume on a completed candle is rejected
+  await runTest("Missing tickVolume on a completed candle is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    delete invalidCandles[4].tickVolume;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.tickVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 116: Blank tickVolume on a completed candle is rejected
+  await runTest("Blank tickVolume on a completed candle is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[6].tickVolume = "   ";
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.tickVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 117: Candle high below low is rejected by the tick activity engine
+  await runTest("Candle high below low is rejected by the tick activity engine", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[8].high = invalidCandles[8].low - 1;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.tickVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 118: Non-numeric candle close is rejected by the tick activity engine
+  await runTest("Non-numeric candle close is rejected by the tick activity engine", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[10].close = "not-a-price";
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.tickVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 119: Candle open outside its high-low range is rejected
+  await runTest("Candle open outside its high-low range is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[12].open = invalidCandles[12].high + 1;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.tickVolumeUsed, false);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
