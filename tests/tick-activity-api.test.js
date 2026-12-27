@@ -2186,3 +2186,135 @@ runTests().catch(error => {
   console.error("TEST FAILED:", error);
   process.exitCode = 1;
 });
+  // TEST 70: API identifies Biquote as the data provider
+  await runTest(
+    "Test 70: Tick Activity identifies Biquote as its data provider",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+    }
+  );
+
+  // TEST 71: API clearly identifies tick activity as a proxy
+  await runTest(
+    "Test 71: Tick Activity identifies tickVolume as a proxy",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(
+        res.body.volumeType.includes("tickVolume proxy")
+      );
+      assert.ok(
+        res.body.volumeType.includes("not genuine traded volume")
+      );
+    }
+  );
+
+  // TEST 72: Data integrity validation must pass
+  await runTest(
+    "Test 72: Tick Activity confirms data integrity passed",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.dataIntegrity.passed,
+        true
+      );
+    }
+  );
+
+  // TEST 73: Genuine volume must not be reported as used
+  await runTest(
+    "Test 73: Data integrity confirms genuine volume was not used",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.dataIntegrity.genuineVolumeUsed,
+        false
+      );
+    }
+  );
+
+  // TEST 74: Genuine traded volume availability must be false
+  await runTest(
+    "Test 74: Data integrity confirms genuine traded volume is unavailable",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        res.body.dataIntegrity.genuineTradedVolumeAvailable,
+        false
+      );
+    }
+  );
+
+  console.log("\nAll Tick Activity API tests passed.");
+}
+
+runTests().catch(error => {
+  console.error("TEST FAILED:", error);
+  process.exitCode = 1;
+});
