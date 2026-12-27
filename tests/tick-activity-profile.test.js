@@ -2328,4 +2328,75 @@ console.log("Tick Activity Profile tests 1-115 completed.");
   console.log("Test 120 passed");
 }
 
-console.log("Tick Activity Profile tests 1-120 completed.");
+// TEST 121: HEXADECIMAL OHLC STRINGS MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].open = "0x64";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+
+  console.log("Test 121 passed");
+}
+
+// TEST 122: BINARY TICK ACTIVITY STRINGS MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "0b1010";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+
+  console.log("Test 122 passed");
+}
+
+// TEST 123: OCTAL OHLC STRINGS MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = "0o145";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+
+  console.log("Test 123 passed");
+}
+
+// TEST 124: NUMERIC-SEPARATOR STRINGS MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1_000";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+
+  console.log("Test 124 passed");
+}
+
+// TEST 125: INTERNAL-WHITESPACE NUMERIC STRINGS MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = "10 1";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+
+  console.log("Test 125 passed");
+}
+
+console.log("Tick Activity Profile tests 1-125 completed.");
+
