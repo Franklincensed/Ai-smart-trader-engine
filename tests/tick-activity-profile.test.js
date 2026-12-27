@@ -1804,3 +1804,91 @@ console.log("Tick Activity Profile tests 1-90 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-95 completed.");
+
+
+// TEST 96: OVERFLOWING NUMERIC-STRING TICK VOLUME MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1e309";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Non-finite OHLC or tick activity data"
+  );
+
+  console.log("Test 96 passed");
+}
+
+// TEST 97: OVERFLOWING NUMERIC-STRING OHLC PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].high = "1e309";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Non-finite OHLC or tick activity data"
+  );
+
+  console.log("Test 97 passed");
+}
+
+// TEST 98: UNDERFLOWING NUMERIC-STRING TICK VOLUME MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1e-324";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+
+  console.log("Test 98 passed");
+}
+
+// TEST 99: PLUS-PREFIXED NUMERIC TICK VOLUME STRING MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "+25";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    candles.reduce((sum, candle) => sum + Number(candle.tickVolume), 0)
+  );
+
+  console.log("Test 99 passed");
+}
+
+// TEST 100: LEADING-DECIMAL TICK VOLUME STRING MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = ".125";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    candles.reduce((sum, candle) => sum + Number(candle.tickVolume), 0)
+  );
+
+  console.log("Test 100 passed");
+}
+
+console.log("Tick Activity Profile tests 1-100 completed.");
