@@ -4009,6 +4009,111 @@ await runTest("Activity node values match their profile bins", async () => {
     } finally { mockMarketData = previousMarketData; }
   });
 
+  // TEST 150: Multiple unfinished candles are excluded from analysis
+  await runTest("Multiple unfinished candles are excluded from analysis", async () => {
+    const previousMarketData = mockMarketData;
+    const extraLiveCandles = [
+      { ...previousMarketData.body.values[20] },
+      { ...previousMarketData.body.values[20], tickVolume: 900 }
+    ];
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        values: [...previousMarketData.body.values, ...extraLiveCandles]
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 23);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 151: Extreme live-candle prices do not change the completed-candle profile
+  await runTest("Extreme live-candle prices do not change the completed-candle profile", async () => {
+    const previousMarketData = mockMarketData;
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, baseline);
+      const expectedProfile = baseline.body.analysis.tickActivityProfile;
+      const alteredCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+      alteredCandles[20].low = 0.01;
+      alteredCandles[20].high = 1000000;
+      alteredCandles[20].open = 500000;
+      alteredCandles[20].close = 750000;
+      mockMarketData = { status: 200, body: { ...previousMarketData.body, values: alteredCandles } };
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.deepStrictEqual(res.body.analysis.tickActivityProfile, expectedProfile);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 152: Maximum live-candle tick volume does not affect analyzed activity
+  await runTest("Maximum live-candle tick volume does not affect analyzed activity", async () => {
+    const previousMarketData = mockMarketData;
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, baseline);
+      const expectedTotal = baseline.body.analysis.statistics.totalTickActivity;
+      const alteredCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+      alteredCandles[20].tickVolume = Number.MAX_VALUE;
+      mockMarketData = { status: 200, body: { ...previousMarketData.body, values: alteredCandles } };
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.totalTickActivity, expectedTotal);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 153: Live candle with multiple malformed OHLC fields is excluded
+  await runTest("Live candle with multiple malformed OHLC fields is excluded", async () => {
+    const previousMarketData = mockMarketData;
+    const alteredCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    alteredCandles[20].open = undefined;
+    alteredCandles[20].high = Infinity;
+    alteredCandles[20].low = " ";
+    alteredCandles[20].close = "not-a-price";
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: alteredCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 154: Malformed additional live candles do not change profile results
+  await runTest("Malformed additional live candles do not change profile results", async () => {
+    const previousMarketData = mockMarketData;
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, baseline);
+      const expectedProfile = baseline.body.analysis.tickActivityProfile;
+      const extraLiveCandles = [
+        { open: -1, high: -2, low: 0, close: -3, tickVolume: -10, isOpen: true },
+        { open: "bad", high: Infinity, low: " ", close: NaN, tickVolume: Number.MAX_VALUE, isOpen: true }
+      ];
+      mockMarketData = {
+        status: 200,
+        body: {
+          ...previousMarketData.body,
+          values: [...previousMarketData.body.values, ...extraLiveCandles]
+        }
+      };
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.deepStrictEqual(res.body.analysis.tickActivityProfile, expectedProfile);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
