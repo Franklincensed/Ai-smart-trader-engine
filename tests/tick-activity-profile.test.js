@@ -1917,7 +1917,7 @@ console.log("Tick Activity Profile tests 1-100 completed.");
 // TEST 102: MULTIPLE UNFINISHED CANDLES MUST ALL BE EXCLUDED
 
 {
-  const candles = createCandles();
+  const candles = createCandles(23);
 
   candles[2].isOpen = true;
   candles[7].isOpen = true;
@@ -1928,7 +1928,7 @@ console.log("Tick Activity Profile tests 1-100 completed.");
   assert.strictEqual(result.success, true);
   assert.strictEqual(
     result.statistics.completedCandlesAnalyzed,
-    17
+    20
   );
 
   console.log("Test 102 passed");
