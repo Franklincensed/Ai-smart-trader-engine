@@ -2579,6 +2579,134 @@ await runTest(
     }
   );
 
+    // TEST 85: High Activity Nodes must be returned as an array
+  await runTest(
+    "Test 85: Tick Activity returns High Activity Nodes",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const nodes =
+        res.body.analysis.tickActivityProfile.highActivityNodes;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(Array.isArray(nodes));
+    }
+  );
+
+  // TEST 86: Low Activity Nodes must be returned as an array
+  await runTest(
+    "Test 86: Tick Activity returns Low Activity Nodes",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const nodes =
+        res.body.analysis.tickActivityProfile.lowActivityNodes;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(Array.isArray(nodes));
+    }
+  );
+
+  // TEST 87: Latest closing price must be valid
+  await runTest(
+    "Test 87: Tick Activity returns a valid latest closing price",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const latestClose =
+        res.body.analysis.tickActivityProfile.latestClose;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(Number.isFinite(latestClose));
+      assert.ok(latestClose > 0);
+    }
+  );
+
+  // TEST 88: Total tick activity must be positive
+  await runTest(
+    "Test 88: Tick Activity reports positive total tick activity",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const total =
+        res.body.analysis.statistics.totalTickActivity;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(Number.isFinite(total));
+      assert.ok(total > 0);
+    }
+  );
+
+  // TEST 89: Average tick activity must be positive
+  await runTest(
+    "Test 89: Tick Activity reports positive average tick activity",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const average =
+        res.body.analysis.statistics.averageTickActivity;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(Number.isFinite(average));
+      assert.ok(average > 0);
+    }
+  );
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
