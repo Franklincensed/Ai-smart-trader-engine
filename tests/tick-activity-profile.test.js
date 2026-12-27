@@ -2280,10 +2280,11 @@ console.log("Tick Activity Profile tests 1-115 completed.");
 {
   const candles = createCandles();
 
-  candles[5].open = ".1";
-  candles[5].high = ".11";
-  candles[5].low = ".09";
-  candles[5].close = ".101";
+  const latestCandle = candles[candles.length - 1];
+  latestCandle.open = ".1";
+  latestCandle.high = ".11";
+  latestCandle.low = ".09";
+  latestCandle.close = ".101";
 
   const result = analyzeTickActivityProfile(candles);
 
