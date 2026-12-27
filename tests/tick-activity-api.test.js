@@ -3934,6 +3934,81 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+  // TEST 145: Live candle with high below low is excluded
+  await runTest("Live candle with high below low is excluded", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[20].high = invalidCandles[20].low - 1;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 146: Live candle with open above high is excluded
+  await runTest("Live candle with open above high is excluded", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[20].open = invalidCandles[20].high + 1;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 147: Live candle with close below low is excluded
+  await runTest("Live candle with close below low is excluded", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[20].close = invalidCandles[20].low - 1;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 148: Live candle with zero tick volume is excluded
+  await runTest("Live candle with zero tick volume is excluded", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[20].tickVolume = 0;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
+  // TEST 149: Live candle with non-numeric tick volume is excluded
+  await runTest("Live candle with non-numeric tick volume is excluded", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[20].tickVolume = "not-a-number";
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally { mockMarketData = previousMarketData; }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
