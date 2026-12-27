@@ -2991,7 +2991,167 @@ await runTest("Value Area tick activity equals included bin activity", async () 
     Math.abs(valueAreaTotal - valueArea.tickActivity) < 1e-8
   );
 });
-console.log("\nAll Tick Activity API tests passed.");
+// TEST 100: Every HVN meets the minimum activity threshold
+
+await runTest("Every HVN meets the minimum activity threshold", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+  const average = res.body.analysis.statistics.averageTickActivity;
+
+  for (const node of profile.highActivityNodes) {
+    assert.ok(
+      node.tickActivity >= average * 1.5
+    );
+  }
+});
+
+
+// TEST 101: Every LVN meets the maximum activity threshold
+
+await runTest("Every LVN meets the maximum activity threshold", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+  const average = res.body.analysis.statistics.averageTickActivity;
+
+  for (const node of profile.lowActivityNodes) {
+    assert.ok(
+      node.tickActivity <= average * 0.5
+    );
+  }
+});
+
+
+// TEST 102: Every HVN is a local maximum
+
+await runTest("Every HVN is a local maximum", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+  const bins = profile.bins;
+
+  for (const node of profile.highActivityNodes) {
+    const i = node.index;
+
+    const previous = i > 0
+      ? bins[i - 1].tickActivity
+      : -Infinity;
+
+    const next = i < bins.length - 1
+      ? bins[i + 1].tickActivity
+      : -Infinity;
+
+    assert.ok(node.tickActivity >= previous);
+    assert.ok(node.tickActivity >= next);
+
+    assert.ok(
+      node.tickActivity > previous ||
+      node.tickActivity > next
+    );
+  }
+});
+
+
+// TEST 103: Every LVN is a local minimum
+
+await runTest("Every LVN is a local minimum", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+  const bins = profile.bins;
+
+  for (const node of profile.lowActivityNodes) {
+    const i = node.index;
+
+    const previous = i > 0
+      ? bins[i - 1].tickActivity
+      : -Infinity;
+
+    const next = i < bins.length - 1
+      ? bins[i + 1].tickActivity
+      : -Infinity;
+
+    assert.ok(node.tickActivity <= previous);
+    assert.ok(node.tickActivity <= next);
+
+    assert.ok(
+      node.tickActivity < previous ||
+      node.tickActivity < next
+    );
+  }
+});
+
+
+// TEST 104: Activity node values match their profile bins
+
+await runTest("Activity node values match their profile bins", async () => {
+  const res = createResponse();
+
+  await handler({
+    method: "GET",
+    query: {
+      symbol: "XAU/USD",
+      interval: "5min",
+      profileType: "tick-activity"
+    }
+  }, res);
+
+  const profile = res.body.analysis.tickActivityProfile;
+  const bins = profile.bins;
+
+  const allNodes = [
+    ...profile.highActivityNodes,
+    ...profile.lowActivityNodes
+  ];
+
+  for (const node of allNodes) {
+    const bin = bins[node.index];
+
+    assert.ok(bin);
+
+    assert.strictEqual(node.low, bin.low);
+    assert.strictEqual(node.high, bin.high);
+    assert.strictEqual(node.tickActivity, bin.tickActivity);
+  }
+});
+  console.log("\nAll Tick Activity API tests passed.");
 }
 
 runTests().catch(error => {
