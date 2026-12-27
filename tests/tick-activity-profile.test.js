@@ -2133,3 +2133,111 @@ console.log("Tick Activity Profile tests 1-105 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-110 completed.");
+
+
+// TEST 111: NINETEEN COMPLETED CANDLES MUST FAIL EVEN WITH TWENTY TOTAL
+
+{
+  const candles = createCandles();
+  candles[0].isOpen = true;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "At least 20 completed candles are required"
+  );
+  assert.strictEqual(result.completedCandles, 19);
+
+  console.log("Test 111 passed");
+}
+
+// TEST 112: EXACTLY TWENTY COMPLETED CANDLES MUST PASS WITH ONE OPEN CANDLE
+
+{
+  const candles = createCandles(21);
+  candles[20].isOpen = true;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 112 passed");
+}
+
+// TEST 113: INTERLEAVED OPEN CANDLE MUST NOT CHANGE THE PROFILE RESULT
+
+{
+  const baselineCandles = createCandles();
+  const baseline = analyzeTickActivityProfile(baselineCandles);
+
+  const candlesWithOpen = createCandles();
+  candlesWithOpen.splice(10, 0, {
+    open: 500,
+    high: 900,
+    low: 100,
+    close: 700,
+    tickVolume: 500000,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candlesWithOpen);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(result, baseline);
+
+  console.log("Test 113 passed");
+}
+
+// TEST 114: EXPLICIT FALSE ISOPEN FLAGS MUST COUNT AS COMPLETED
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.isOpen = false;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 114 passed");
+}
+
+// TEST 115: INVALID COMPLETED CANDLE MUST STILL BE REJECTED ALONGSIDE OPEN CANDLE
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = 0;
+  candles.push({
+    open: "invalid",
+    high: null,
+    low: [],
+    close: {},
+    tickVolume: "invalid",
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+
+  console.log("Test 115 passed");
+}
+
+console.log("Tick Activity Profile tests 1-115 completed.");
