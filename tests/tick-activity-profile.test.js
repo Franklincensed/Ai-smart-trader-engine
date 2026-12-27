@@ -1394,7 +1394,7 @@ console.log("Tick Activity Profile tests 1-65 completed.");
   assert.strictEqual(result.success, false);
   assert.strictEqual(
     result.error,
-    "Non-finite OHLC or tick activity data"
+    "Invalid numeric string format"
   );
 
   console.log("Test 70 passed");
