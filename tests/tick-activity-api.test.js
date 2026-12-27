@@ -4546,6 +4546,101 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 180: Unsuccessful provider responses always return NO TRADE
+  await runTest("Unsuccessful provider responses always return NO TRADE", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, success: false, error: "Provider unavailable" }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 181: Stale market data always returns NO TRADE
+  await runTest("Stale market data always returns NO TRADE", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        marketData: { ...previousMarketData.body.marketData, freshness: "STALE" }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 182: Insufficient completed candles always returns NO TRADE
+  await runTest("Insufficient completed candles always returns NO TRADE", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, values: previousMarketData.body.values.slice(0, 19) }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 183: Invalid tick activity values never produce a partial analysis
+  await runTest("Invalid tick activity values never produce a partial analysis", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[0].tickVolume = 0;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.analysis, undefined);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 184: Invalid candle prices never produce a trading signal
+  await runTest("Invalid candle prices never produce a trading signal", async () => {
+    const previousMarketData = mockMarketData;
+    const invalidCandles = previousMarketData.body.values.map(candle => ({ ...candle }));
+    invalidCandles[0].close = invalidCandles[0].high + 1;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, values: invalidCandles } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(res.body.status, "TICK_ACTIVITY_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.analysis, undefined);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
