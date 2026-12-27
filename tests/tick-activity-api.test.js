@@ -2707,6 +2707,155 @@ await runTest(
     }
   );
 
+    // TEST 90: POC index must be within profile boundaries
+  await runTest(
+    "Test 90: POC index stays within the 24-bin profile",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const profile = res.body.analysis.tickActivityProfile;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(Number.isInteger(profile.poc.index));
+      assert.ok(profile.poc.index >= 0);
+      assert.ok(profile.poc.index < profile.bins.length);
+    }
+  );
+
+  // TEST 91: POC price must belong to its corresponding bin
+  await runTest(
+    "Test 91: POC price belongs to its corresponding profile bin",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const profile = res.body.analysis.tickActivityProfile;
+      const pocBin = profile.bins[profile.poc.index];
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(pocBin);
+      assert.ok(profile.poc.price >= pocBin.low);
+      assert.ok(profile.poc.price <= pocBin.high);
+    }
+  );
+
+  // TEST 92: POC must correspond to the highest-activity bin
+  await runTest(
+    "Test 92: POC corresponds to the highest-activity profile bin",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const profile = res.body.analysis.tickActivityProfile;
+
+      const maximumActivity = Math.max(
+        ...profile.bins.map(bin => bin.tickActivity)
+      );
+
+      const pocBin = profile.bins[profile.poc.index];
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        pocBin.tickActivity,
+        maximumActivity
+      );
+    }
+  );
+
+  // TEST 93: POC price must fall inside the Value Area
+  await runTest(
+    "Test 93: POC price falls inside the Value Area",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const profile = res.body.analysis.tickActivityProfile;
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(
+        profile.poc.price >= profile.valueArea.low
+      );
+      assert.ok(
+        profile.poc.price <= profile.valueArea.high
+      );
+    }
+  );
+
+  // TEST 94: Market location must agree with price and Value Area
+  await runTest(
+    "Test 94: Market location agrees with latest close and Value Area",
+    async () => {
+      const req = {
+        method: "GET",
+        query: {
+          symbol: "XAU/USD",
+          interval: "5min",
+          profileType: "tick-activity"
+        }
+      };
+
+      const res = createResponse();
+
+      await handler(req, res);
+
+      const profile = res.body.analysis.tickActivityProfile;
+
+      const expectedLocation =
+        profile.latestClose > profile.valueArea.high
+          ? "ABOVE_VALUE_AREA"
+          : profile.latestClose < profile.valueArea.low
+            ? "BELOW_VALUE_AREA"
+            : "INSIDE_VALUE_AREA";
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        profile.marketLocation,
+        expectedLocation
+      );
+    }
+  );
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
