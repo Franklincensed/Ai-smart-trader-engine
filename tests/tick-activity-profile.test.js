@@ -937,4 +937,157 @@ console.log("First 5 Tick Activity Profile tests completed.");
   console.log("Test 50 passed");
 }
 
-console.log("Tick Activity Profile tests 1-50 completed.");
+
+
+// TEST 51: ZERO-RANGE CANDLE ACTIVITY IS ALLOCATED TO ITS CLOSE BIN
+
+{
+  const baselineCandles = createCandles();
+  baselineCandles[0].open = 100;
+  baselineCandles[0].high = 100;
+  baselineCandles[0].low = 100;
+  baselineCandles[0].close = 100;
+  baselineCandles[0].tickVolume = 1;
+
+  const increasedCandles = baselineCandles.map(candle => ({ ...candle }));
+  increasedCandles[0].tickVolume = 10000;
+
+  const baseline = analyzeTickActivityProfile(baselineCandles);
+  const increased = analyzeTickActivityProfile(increasedCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(increased.success, true);
+
+  const targetIndex = Math.floor(
+    (100 - increased.tickActivityProfile.bins[0].low) /
+    (
+      increased.tickActivityProfile.bins[0].high -
+      increased.tickActivityProfile.bins[0].low
+    )
+  );
+
+  for (let i = 0; i < 24; i++) {
+    const difference =
+      increased.tickActivityProfile.bins[i].tickActivity -
+      baseline.tickActivityProfile.bins[i].tickActivity;
+
+    if (i === targetIndex) {
+      assert.ok(Math.abs(difference - 9999) < 1e-8);
+    } else {
+      assert.ok(Math.abs(difference) < 1e-8);
+    }
+  }
+
+  console.log("Test 51 passed");
+}
+
+// TEST 52: POC TIES SELECT THE FIRST MAXIMUM-ACTIVITY BIN
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.open = 24;
+    candle.high = 48;
+    candle.low = 24;
+    candle.close = 48;
+    candle.tickVolume = 24;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.poc.index, 0);
+
+  const activities = result.tickActivityProfile.bins.map(
+    bin => bin.tickActivity
+  );
+
+  assert.ok(activities.every(value => value === activities[0]));
+
+  console.log("Test 52 passed");
+}
+
+// TEST 53: MARKET LOCATION INCLUDES THE VALUE AREA HIGH BOUNDARY
+
+{
+  const candles = createCandles();
+  candles[19].low = 100;
+  candles[19].high = 121;
+  candles[19].open = 100;
+  candles[19].close = 110;
+
+  const baseline = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+
+  candles[19].close = baseline.tickActivityProfile.valueArea.high;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+
+  console.log("Test 53 passed");
+}
+
+// TEST 54: MARKET LOCATION INCLUDES THE VALUE AREA LOW BOUNDARY
+
+{
+  const candles = createCandles();
+  candles[19].low = 100;
+  candles[19].high = 121;
+  candles[19].open = 100;
+  candles[19].close = 110;
+
+  const baseline = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+
+  candles[19].close = baseline.tickActivityProfile.valueArea.low;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+
+  console.log("Test 54 passed");
+}
+
+// TEST 55: FRACTIONAL TICK ACTIVITY IS CONSERVED
+
+{
+  const candles = createCandles();
+
+  candles.forEach((candle, index) => {
+    candle.tickVolume = 0.125 + index * 0.03125;
+  });
+
+  const expectedTotal = candles.reduce(
+    (total, candle) => total + candle.tickVolume,
+    0
+  );
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    expectedTotal
+  );
+
+  const profileTotal = result.tickActivityProfile.bins.reduce(
+    (total, bin) => total + bin.tickActivity,
+    0
+  );
+
+  assert.ok(Math.abs(profileTotal - expectedTotal) < 1e-8);
+
+  console.log("Test 55 passed");
+}
+
+console.log("Tick Activity Profile tests 1-55 completed.");
