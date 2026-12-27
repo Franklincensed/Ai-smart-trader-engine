@@ -1037,7 +1037,7 @@ console.log("First 5 Tick Activity Profile tests completed.");
 
 {
   const candles = createCandles();
-  candles[19].low = 100;
+  candles[19].low = 90;
   candles[19].high = 121;
   candles[19].open = 100;
   candles[19].close = 110;
