@@ -1996,3 +1996,140 @@ console.log("Tick Activity Profile tests 1-100 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-105 completed.");
+
+
+// TEST 106: INVALID DATA IN AN UNFINISHED CANDLE MUST BE IGNORED
+
+{
+  const candles = createCandles();
+  candles.push({
+    open: "invalid",
+    high: null,
+    low: [],
+    close: {},
+    tickVolume: "not-a-number",
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 106 passed");
+}
+
+// TEST 107: UNFINISHED CANDLE MUST NOT EXPAND PROFILE PRICE RANGE
+
+{
+  const candles = createCandles();
+  candles.push({
+    open: 100,
+    high: 1000,
+    low: 1,
+    close: 500,
+    tickVolume: 999999,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.bins[0].low,
+    90
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.bins[23].high,
+    110
+  );
+
+  console.log("Test 107 passed");
+}
+
+// TEST 108: TRAILING UNFINISHED CANDLE MUST NOT CHANGE LATEST CLOSE
+
+{
+  const candles = createCandles();
+  candles.push({
+    open: 500,
+    high: 510,
+    low: 490,
+    close: 505,
+    tickVolume: 1000,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    101
+  );
+
+  console.log("Test 108 passed");
+}
+
+// TEST 109: UNFINISHED CANDLE TICK ACTIVITY MUST NOT ENTER TOTAL
+
+{
+  const candles = createCandles();
+  const expectedTotal = candles.reduce(
+    (sum, candle) => sum + candle.tickVolume,
+    0
+  );
+
+  candles.push({
+    open: 100,
+    high: 120,
+    low: 80,
+    close: 110,
+    tickVolume: 1000000,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    expectedTotal
+  );
+
+  console.log("Test 109 passed");
+}
+
+// TEST 110: UNFINISHED CANDLE BETWEEN COMPLETED CANDLES MUST NOT REORDER DATA
+
+{
+  const candles = createCandles();
+  candles[19].close = 102;
+  candles.splice(10, 0, {
+    open: 500,
+    high: 510,
+    low: 490,
+    close: 505,
+    tickVolume: 1000,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    102
+  );
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    20
+  );
+
+  console.log("Test 110 passed");
+}
+
+console.log("Tick Activity Profile tests 1-110 completed.");
