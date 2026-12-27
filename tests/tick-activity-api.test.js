@@ -4298,6 +4298,69 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 165: Latest close matches the last completed candle
+  await runTest("Latest close matches the last completed candle", async () => {
+    const previousMarketData = mockMarketData;
+    try {
+      const expectedClose = previousMarketData.body.values
+        .filter(candle => candle.isOpen !== true)
+        .slice(-1)[0].close;
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.tickActivityProfile.latestClose, expectedClose);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 166: Total tick activity matches the completed candles' source values
+  await runTest("Total tick activity matches the completed candles' source values", async () => {
+    const previousMarketData = mockMarketData;
+    try {
+      const expectedTotal = previousMarketData.body.values
+        .filter(candle => candle.isOpen !== true)
+        .reduce((total, candle) => total + Number(candle.tickVolume), 0);
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.totalTickActivity, expectedTotal);
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 167: Average tick activity equals total activity divided by profile bins
+  await runTest("Average tick activity equals total activity divided by profile bins", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+    assert.strictEqual(res.body.success, true);
+    const stats = res.body.analysis.statistics;
+    assert.strictEqual(stats.averageTickActivity, stats.totalTickActivity / stats.profileBins);
+  });
+
+  // TEST 168: Maximum tick activity matches the highest profile bin
+  await runTest("Maximum tick activity matches the highest profile bin", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+    assert.strictEqual(res.body.success, true);
+    const bins = res.body.analysis.tickActivityProfile.bins;
+    const expectedMaximum = Math.max(...bins.map(bin => bin.tickActivity));
+    assert.strictEqual(res.body.analysis.statistics.maximumTickActivity, expectedMaximum);
+  });
+
+  // TEST 169: Minimum tick activity matches the lowest profile bin
+  await runTest("Minimum tick activity matches the lowest profile bin", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+    assert.strictEqual(res.body.success, true);
+    const bins = res.body.analysis.tickActivityProfile.bins;
+    const expectedMinimum = Math.min(...bins.map(bin => bin.tickActivity));
+    assert.strictEqual(res.body.analysis.statistics.minimumTickActivity, expectedMinimum);
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
