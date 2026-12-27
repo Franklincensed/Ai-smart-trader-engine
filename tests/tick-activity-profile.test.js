@@ -1487,7 +1487,7 @@ console.log("Tick Activity Profile tests 1-75 completed.");
   assert.strictEqual(result.success, false);
   assert.strictEqual(
     result.error,
-    "Non-finite OHLC or tick activity data"
+    "Invalid numeric string format"
   );
 
   console.log("Test 76 passed");
@@ -1504,7 +1504,7 @@ console.log("Tick Activity Profile tests 1-75 completed.");
   assert.strictEqual(result.success, false);
   assert.strictEqual(
     result.error,
-    "Non-finite OHLC or tick activity data"
+    "Invalid numeric string format"
   );
 
   console.log("Test 77 passed");
@@ -1521,7 +1521,7 @@ console.log("Tick Activity Profile tests 1-75 completed.");
   assert.strictEqual(result.success, false);
   assert.strictEqual(
     result.error,
-    "Non-finite OHLC or tick activity data"
+    "Invalid numeric string format"
   );
 
   console.log("Test 78 passed");
@@ -1538,7 +1538,7 @@ console.log("Tick Activity Profile tests 1-75 completed.");
   assert.strictEqual(result.success, false);
   assert.strictEqual(
     result.error,
-    "Non-finite OHLC or tick activity data"
+    "Invalid numeric string format"
   );
 
   console.log("Test 79 passed");
@@ -1555,7 +1555,7 @@ console.log("Tick Activity Profile tests 1-75 completed.");
   assert.strictEqual(result.success, false);
   assert.strictEqual(
     result.error,
-    "Non-finite OHLC or tick activity data"
+    "Invalid numeric string format"
   );
 
   console.log("Test 80 passed");
