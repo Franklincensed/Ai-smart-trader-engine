@@ -548,6 +548,58 @@ async function runTests() {
     assert.strictEqual(res.body.completedCandles, 0);
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
+
+
+  await runTest("A null provider response is handled as DATA_UNAVAILABLE", async () => {
+    resetProvider();
+    mockResult = null;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A provider response without a body is handled as DATA_UNAVAILABLE", async () => {
+    resetProvider();
+    mockResult = { status: 200 };
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A provider response with a null body is handled as DATA_UNAVAILABLE", async () => {
+    resetProvider();
+    mockResult = { status: 200, body: null };
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("An array provider body is rejected as an invalid response envelope", async () => {
+    resetProvider();
+    mockResult = { status: 200, body: [] };
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A primitive provider body is rejected as an invalid response envelope", async () => {
+    resetProvider();
+    mockResult = { status: 200, body: "invalid response" };
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+}
 }
 
 runTests().catch(error => {
