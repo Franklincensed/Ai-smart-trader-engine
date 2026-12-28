@@ -4230,4 +4230,114 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 225 passed");
 }
 
-console.log("Tick Activity Profile tests 1-225 completed.");
+// TEST 226: LARGE FINITE OHLC PRICES MUST PRODUCE A VALID PROFILE
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = 1.65e308;
+    candle.high = 1.7e308;
+    candle.low = 1.6e308;
+    candle.close = 1.66e308;
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 210);
+  assert.ok(result.tickActivityProfile.bins.every(
+    bin => Number.isFinite(bin.low) && Number.isFinite(bin.high)
+  ));
+  console.log("Test 226 passed");
+}
+
+// TEST 227: VERY SMALL POSITIVE OHLC PRICES MUST PRODUCE A VALID PROFILE
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = 5e-300;
+    candle.high = 1e-299;
+    candle.low = 1e-300;
+    candle.close = 6e-300;
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 210);
+  assert.ok(result.tickActivityProfile.bins.every(
+    bin => Number.isFinite(bin.low) && Number.isFinite(bin.high)
+  ));
+  console.log("Test 227 passed");
+}
+
+// TEST 228: SCALING ALL PRICES MUST NOT CHANGE BIN ACTIVITY
+{
+  const baseCandles = createCandles();
+  const scaledCandles = createCandles();
+  scaledCandles.forEach(candle => {
+    candle.open *= 1e6;
+    candle.high *= 1e6;
+    candle.low *= 1e6;
+    candle.close *= 1e6;
+  });
+  const base = analyzeTickActivityProfile(baseCandles);
+  const scaled = analyzeTickActivityProfile(scaledCandles);
+  assert.strictEqual(base.success, true);
+  assert.strictEqual(scaled.success, true);
+  assert.strictEqual(
+    scaled.tickActivityProfile.poc.index,
+    base.tickActivityProfile.poc.index
+  );
+  base.tickActivityProfile.bins.forEach((bin, index) => {
+    assert.ok(
+      Math.abs(
+        bin.tickActivity -
+        scaled.tickActivityProfile.bins[index].tickActivity
+      ) < 1e-8
+    );
+  });
+  console.log("Test 228 passed");
+}
+
+// TEST 229: MULTIPLYING ALL TICK ACTIVITY MUST SCALE EVERY BIN
+{
+  const baseCandles = createCandles();
+  const scaledCandles = createCandles();
+  scaledCandles.forEach(candle => {
+    candle.tickVolume *= 3;
+  });
+  const base = analyzeTickActivityProfile(baseCandles);
+  const scaled = analyzeTickActivityProfile(scaledCandles);
+  assert.strictEqual(base.success, true);
+  assert.strictEqual(scaled.success, true);
+  assert.strictEqual(
+    scaled.statistics.totalTickActivity,
+    base.statistics.totalTickActivity * 3
+  );
+  base.tickActivityProfile.bins.forEach((bin, index) => {
+    assert.ok(
+      Math.abs(
+        scaled.tickActivityProfile.bins[index].tickActivity -
+        bin.tickActivity * 3
+      ) < 1e-8
+    );
+  });
+  console.log("Test 229 passed");
+}
+
+// TEST 230: EXTREME-PRICE PROFILE MUST KEEP POC INSIDE ITS BIN
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = 1.65e308;
+    candle.high = 1.7e308;
+    candle.low = 1.6e308;
+    candle.close = 1.66e308;
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  const poc = result.tickActivityProfile.poc;
+  const bin = result.tickActivityProfile.bins[poc.index];
+  assert.ok(poc.price >= bin.low);
+  assert.ok(poc.price <= bin.high);
+  assert.ok(Number.isFinite(poc.price));
+  console.log("Test 230 passed");
+}
+
+console.log("Tick Activity Profile tests 1-230 completed.");
