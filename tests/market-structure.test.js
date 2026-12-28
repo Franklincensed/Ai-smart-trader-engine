@@ -1422,7 +1422,7 @@ function bearishCandles() {
     { open: 18, high: 25, low: 15, close: 24 },
     { open: 24, high: 24, low: 13, close: 14 },
     { open: 14, high: 16, low: 12, close: 13 },
-    { open: 13, high: 17, low: 14, close: 15 },
+    { open: 14, high: 17, low: 14, close: 15 },
     { open: 15, high: 18, low: 15, close: 16 },
     { open: 16, high: 17, low: 11, close: 11 }
   );
@@ -1440,7 +1440,7 @@ function bearishCandles() {
     { open: 18, high: 25, low: 15, close: 24 },
     { open: 24, high: 24, low: 13, close: 14 },
     { open: 14, high: 16, low: 12, close: 13 },
-    { open: 13, high: 17, low: 14, close: 15 },
+    { open: 14, high: 17, low: 14, close: 15 },
     { open: 15, high: 18, low: 15, close: 16 },
     { open: 16, high: 17, low: 7, close: 7 }
   );
