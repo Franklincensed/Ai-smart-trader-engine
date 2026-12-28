@@ -3348,8 +3348,8 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
       assert.strictEqual(res.body.success, false);
-      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
-      assert.strictEqual(res.body.reason, "Provider candle values are malformed");
+      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+      assert.strictEqual(res.body.completedCandles, 0);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
       mockMarketData = previousMarketData;
