@@ -354,6 +354,64 @@ async function runTests() {
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
 
+
+  await runTest("Twelve valid candles without enough swing points return INSUFFICIENT_SWINGS", async () => {
+    resetProvider();
+    mockResult.body.values = Array.from({ length: 12 }, () => ({
+      open: 1.5,
+      high: 2,
+      low: 1,
+      close: 1.5,
+      isOpen: false
+    }));
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_SWINGS");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A null candle inside an otherwise sufficient response is rejected by the engine", async () => {
+    resetProvider();
+    mockResult.body.values[5] = null;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A sparse candle array cannot pass the completed-candle minimum", async () => {
+    resetProvider();
+    mockResult.body.values = validCandles().slice(0, 12);
+    delete mockResult.body.values[5];
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.completedCandles, 11);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("An empty symbol query uses the documented default symbol", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "" } }, res);
+    assert.deepStrictEqual(providerCalls, [{ symbol: "XAU/USD", interval: "5min" }]);
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+  });
+
+  await runTest("An empty interval query uses the documented default interval", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { interval: "" } }, res);
+    assert.deepStrictEqual(providerCalls, [{ symbol: "XAU/USD", interval: "5min" }]);
+    assert.strictEqual(res.body.interval, "5min");
+  });
+
 }
 
 runTests().catch(error => {
