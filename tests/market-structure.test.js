@@ -1427,7 +1427,7 @@ function bearishCandles() {
     { open: 16, high: 17, low: 11, close: 11 }
   );
   const result = analyzeMarketStructure(candles);
-  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.success, true, JSON.stringify(result));
   assert.strictEqual(result.marketStructure.structureEvent, "NONE");
   assert.strictEqual(result.marketStructure.brokenLevel, null);
   console.log("Test 101 passed");
