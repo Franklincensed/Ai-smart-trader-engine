@@ -6789,6 +6789,116 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 299: A non-finite NaN opening price is rejected
+  await runTest("Binance rejects a NaN opening price in a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = NaN;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 300: A non-finite infinite high price is rejected
+  await runTest("Binance rejects a infinite high price in a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][2] = Infinity;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 301: A non-finite NaN low price is rejected
+  await runTest("Binance rejects a NaN low price in a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][3] = NaN;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 302: A non-finite infinite closing price is rejected
+  await runTest("Binance rejects a infinite closing price in a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][4] = Infinity;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 303: A non-finite infinite opening timestamp is rejected
+  await runTest("Binance rejects a infinite opening timestamp in a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][0] = Infinity;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
