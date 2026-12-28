@@ -6445,6 +6445,35 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+  // TEST 283: A gap in Binance candle history is rejected
+  await runTest("Binance rejects a missing interval in otherwise valid candle history", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    // Skip one interval at candle 10 while preserving its valid duration.
+    mockCandles[10][0] += intervalMs;
+    mockCandles[10][6] += intervalMs;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Missing Binance candles detected");
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
