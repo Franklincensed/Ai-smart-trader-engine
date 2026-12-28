@@ -8033,6 +8033,101 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 359: Numeric-string genuine volume is accepted by Biquote Volume Profile
+  await runTest("Biquote Volume Profile accepts positive numeric-string genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: String(10 + index)
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 360: Whitespace-padded numeric genuine volume is normalized safely
+  await runTest("Biquote Volume Profile accepts whitespace-padded numeric genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: `  ${10 + index}  `
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 361: Fractional positive genuine volume is accepted
+  await runTest("Biquote Volume Profile accepts fractional positive genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 0.25 + (index / 10)
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.ok(Number.isFinite(res.body.analysis.statistics.totalVolume));
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 362: Volume Profile statistics count only completed Biquote candles
+  await runTest("Biquote Volume Profile statistics count only completed candles", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 21);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 363: Profile total volume matches the sum of completed-candle volumes
+  await runTest("Biquote Volume Profile total volume matches completed-candle genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const expectedTotal = mockMarketData.body.values
+        .filter(candle => candle.isOpen !== true)
+        .reduce((sum, candle) => sum + Number(candle.volume), 0);
+      const actualTotal = res.body.analysis.statistics.totalVolume;
+      assert.ok(Number.isFinite(actualTotal));
+      assert.ok(Math.abs(actualTotal - expectedTotal) <= 1e-9);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
