@@ -2837,4 +2837,92 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 140 passed");
 }
 
-console.log("Tick Activity Profile tests 1-140 completed.");
+// TEST 141: HIGH-ACTIVITY NODES MUST MEET THE HVN THRESHOLD AND LOCAL-MAXIMUM RULE
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+  const profile = result.tickActivityProfile;
+  const threshold = result.statistics.averageTickActivity * 1.5;
+
+  for (const node of profile.highActivityNodes) {
+    const previous = node.index > 0
+      ? profile.bins[node.index - 1].tickActivity
+      : -Infinity;
+    const next = node.index < profile.bins.length - 1
+      ? profile.bins[node.index + 1].tickActivity
+      : -Infinity;
+
+    assert.ok(node.tickActivity >= threshold);
+    assert.ok(node.tickActivity >= previous);
+    assert.ok(node.tickActivity >= next);
+    assert.ok(node.tickActivity > previous || node.tickActivity > next);
+  }
+  console.log("Test 141 passed");
+}
+
+// TEST 142: LOW-ACTIVITY NODES MUST MEET THE LVN THRESHOLD AND LOCAL-MINIMUM RULE
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+  const profile = result.tickActivityProfile;
+  const threshold = result.statistics.averageTickActivity * 0.5;
+
+  for (const node of profile.lowActivityNodes) {
+    const previous = node.index > 0
+      ? profile.bins[node.index - 1].tickActivity
+      : Infinity;
+    const next = node.index < profile.bins.length - 1
+      ? profile.bins[node.index + 1].tickActivity
+      : Infinity;
+
+    assert.ok(node.tickActivity <= threshold);
+    assert.ok(node.tickActivity <= previous);
+    assert.ok(node.tickActivity <= next);
+    assert.ok(node.tickActivity < previous || node.tickActivity < next);
+  }
+  console.log("Test 142 passed");
+}
+
+// TEST 143: VALUE AREA PRICE BOUNDARIES MUST MATCH ITS INDEXED BINS
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+  const profile = result.tickActivityProfile;
+  const lowerBin = profile.bins[profile.valueArea.lowerIndex];
+  const upperBin = profile.bins[profile.valueArea.upperIndex];
+
+  assert.strictEqual(profile.valueArea.low, lowerBin.low);
+  assert.strictEqual(profile.valueArea.high, upperBin.high);
+  assert.ok(profile.valueArea.lowerIndex <= profile.poc.index);
+  assert.ok(profile.valueArea.upperIndex >= profile.poc.index);
+  console.log("Test 143 passed");
+}
+
+// TEST 144: MARKET LOCATION MUST AGREE WITH LATEST CLOSE AND VALUE AREA
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+  const profile = result.tickActivityProfile;
+  const expectedLocation = profile.latestClose > profile.valueArea.high
+    ? "ABOVE_VALUE_AREA"
+    : profile.latestClose < profile.valueArea.low
+      ? "BELOW_VALUE_AREA"
+      : "INSIDE_VALUE_AREA";
+
+  assert.strictEqual(profile.marketLocation, expectedLocation);
+  console.log("Test 144 passed");
+}
+
+// TEST 145: REPEATED ANALYSIS OF UNCHANGED INPUT MUST BE DETERMINISTIC
+{
+  const candles = createCandles();
+  const first = analyzeTickActivityProfile(candles);
+  const second = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(first.success, true);
+  assert.strictEqual(second.success, true);
+  assert.deepStrictEqual(second, first);
+  console.log("Test 145 passed");
+}
+
+console.log("Tick Activity Profile tests 1-145 completed.");
