@@ -1,0 +1,208 @@
+const assert = require("assert");
+const Module = require("module");
+const path = require("path");
+
+const originalLoad = Module._load;
+const apiPath = path.resolve(__dirname, "../api/market-structure.js");
+
+function buildCandles(highs, lows) {
+  return highs.map((high, index) => {
+    const low = lows[index];
+    const price = low + (high - low) / 2;
+    return {
+      open: price,
+      high,
+      low,
+      close: price,
+      isOpen: false,
+      datetime: `2026-12-28T00:${String(index).padStart(2, "0")}:00Z`
+    };
+  });
+}
+
+function validCandles() {
+  return buildCandles(
+    [10, 11, 12, 20, 12, 11, 13, 14, 22, 14, 13, 15, 16, 17],
+    [8, 9, 10, 11, 9, 7, 9, 10, 11, 8, 10, 11, 12, 13]
+  );
+}
+
+let mockResult = {
+  status: 200,
+  body: {
+    success: true,
+    values: validCandles(),
+    marketData: { isValid: true, freshness: "FRESH" },
+    dataQuality: { hasMissingCandles: false }
+  }
+};
+let providerCalls = [];
+
+Module._load = function(request, parent, isMain) {
+  if (request === "../lib/biquote-market-data" && parent && parent.filename === apiPath) {
+    return {
+      getBiquoteMarketData: async (symbol, interval) => {
+        providerCalls.push({ symbol, interval });
+        return mockResult;
+      }
+    };
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+delete require.cache[apiPath];
+const handler = require(apiPath);
+Module._load = originalLoad;
+
+function createResponse() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+}
+
+function resetProvider() {
+  providerCalls = [];
+  mockResult = {
+    status: 200,
+    body: {
+      success: true,
+      values: validCandles(),
+      marketData: { isValid: true, freshness: "FRESH" },
+      dataQuality: { hasMissingCandles: false }
+    }
+  };
+}
+
+async function runTest(name, test) {
+  await test();
+  console.log("PASS:", name);
+}
+
+async function runTests() {
+  await runTest("GET request returns successful Market Structure analysis", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min" } }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.module, "MARKET STRUCTURE ENGINE");
+    assert.strictEqual(res.body.source, "Biquote");
+    assert.strictEqual(res.body.analysis.status, "ANALYZED");
+  });
+
+  await runTest("Non-GET request is rejected without requesting market data", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "POST", query: {} }, res);
+    assert.strictEqual(res.statusCode, 405);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(providerCalls.length, 0);
+  });
+
+  await runTest("Default symbol and interval are passed to Biquote", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.deepStrictEqual(providerCalls, [{ symbol: "XAU/USD", interval: "5min" }]);
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
+  });
+
+  await runTest("Requested symbol and interval are passed through unchanged", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "EUR/USD", interval: "15min" } }, res);
+    assert.deepStrictEqual(providerCalls, [{ symbol: "EUR/USD", interval: "15min" }]);
+    assert.strictEqual(res.body.symbol, "EUR/USD");
+    assert.strictEqual(res.body.interval, "15min");
+  });
+
+  await runTest("Provider failure returns DATA_UNAVAILABLE", async () => {
+    resetProvider();
+    mockResult = { status: 503, body: { success: false, error: "Provider unavailable" } };
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.error, "Provider unavailable");
+  });
+
+  await runTest("Provider success false is rejected as DATA_UNAVAILABLE", async () => {
+    resetProvider();
+    mockResult.body.success = false;
+    mockResult.body.error = "No market values";
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.error, "No market values");
+  });
+
+  await runTest("Stale market data is rejected and signal remains NO TRADE", async () => {
+    resetProvider();
+    mockResult.body.marketData.freshness = "STALE";
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Invalid market data is rejected", async () => {
+    resetProvider();
+    mockResult.body.marketData.isValid = false;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Missing-candle data quality flag is rejected", async () => {
+    resetProvider();
+    mockResult.body.dataQuality.hasMissingCandles = true;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Fewer than 12 completed candles are rejected", async () => {
+    resetProvider();
+    mockResult.body.values = validCandles().slice(0, 11);
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.completedCandles, 11);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Open candles are excluded before analysis", async () => {
+    resetProvider();
+    mockResult.body.values.push({
+      open: 18, high: 30, low: 17, close: 29, isOpen: true
+    });
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.dataIntegrity.candlesReceived, 15);
+    assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 14);
+    assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+  });
+
+  await runTest("Successful response explicitly keeps trade signal at NO TRADE", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.dataIntegrity.passed, true);
+    assert.strictEqual(res.body.dataIntegrity.missingCandles, false);
+  });
+}
+
+runTests().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
