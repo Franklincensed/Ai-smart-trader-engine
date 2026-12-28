@@ -48,6 +48,9 @@ module.exports = async (req, res) => {
       return res.status(200).json({
         success: false,
         status: "DATA_UNAVAILABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
         error: market.error || "Market data unavailable"
       });
     }
@@ -133,6 +136,9 @@ module.exports = async (req, res) => {
       success: false,
       system: "AI SMART TRADER",
       module: "MARKET STRUCTURE ENGINE",
+      signal: "NO TRADE",
+      symbol,
+      interval,
       error: "Market structure analysis failed",
       details: error.message
     });
