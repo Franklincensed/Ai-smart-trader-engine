@@ -1415,4 +1415,74 @@ function bearishCandles() {
   console.log("Test 100 passed");
 }
 
-console.log("Market Structure tests 1-100 completed.");
+// TEST 101: A higher low formed after bullish BOS must not replace the protected low.
+{
+  const candles = bullishCandles();
+  candles.push(
+    { open: 18, high: 25, low: 15, close: 24 },
+    { open: 24, high: 24, low: 13, close: 14 },
+    { open: 14, high: 16, low: 12, close: 13 },
+    { open: 13, high: 17, low: 14, close: 15 },
+    { open: 15, high: 18, low: 15, close: 16 },
+    { open: 16, high: 17, low: 11, close: 11 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 101 passed");
+}
+
+// TEST 102: A bearish close through the protected bullish swing low must be CHOCH.
+{
+  const candles = bullishCandles();
+  candles.push(
+    { open: 18, high: 25, low: 15, close: 24 },
+    { open: 24, high: 24, low: 13, close: 14 },
+    { open: 14, high: 16, low: 12, close: 13 },
+    { open: 13, high: 17, low: 14, close: 15 },
+    { open: 15, high: 18, low: 15, close: 16 },
+    { open: 16, high: 17, low: 7, close: 7 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 8);
+  console.log("Test 102 passed");
+}
+
+// TEST 103: A lower high formed after bearish BOS must not replace the protected high.
+{
+  const candles = bearishCandles();
+  candles.push(
+    { open: 5, high: 15, low: 4, close: 14 },
+    { open: 14, high: 16, low: 10, close: 13 },
+    { open: 13, high: 14, low: 9, close: 10 },
+    { open: 10, high: 13, low: 8, close: 9 },
+    { open: 9, high: 18, low: 9, close: 17 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 103 passed");
+}
+
+// TEST 104: A bullish close through the protected bearish swing high must be CHOCH.
+{
+  const candles = bearishCandles();
+  candles.push(
+    { open: 5, high: 15, low: 4, close: 14 },
+    { open: 14, high: 16, low: 10, close: 13 },
+    { open: 13, high: 14, low: 9, close: 10 },
+    { open: 10, high: 13, low: 8, close: 9 },
+    { open: 9, high: 22, low: 9, close: 21 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 20);
+  console.log("Test 104 passed");
+}
+
+console.log("Market Structure tests 1-104 completed.");
