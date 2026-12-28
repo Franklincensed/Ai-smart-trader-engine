@@ -8631,8 +8631,8 @@ await runTest("Activity node values match their profile bins", async () => {
       const highEdgeExists = profile.bins.some(bin => Math.abs(bin.high - profile.valueArea.vah) <= 1e-9);
       assert.ok(lowEdgeExists);
       assert.ok(highEdgeExists);
-      assert.ok(profile.valueArea.val <= profile.pocPrice);
-      assert.ok(profile.pocPrice <= profile.valueArea.vah);
+      assert.ok(profile.valueArea.val <= profile.poc.price);
+      assert.ok(profile.poc.price <= profile.valueArea.vah);
     } finally {
       mockMarketData.body.values = originalValues;
     }
