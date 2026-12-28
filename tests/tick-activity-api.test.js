@@ -7848,6 +7848,99 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 349: Biquote Volume Profile rejects a missing genuine-volume field
+  await runTest("Biquote Volume Profile rejects candles with a missing genuine-volume field", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => {
+      const copy = { ...candle, volume: 10 + index };
+      if (index === 0) delete copy.volume;
+      return copy;
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+      assert.strictEqual(res.body.tickVolumeUsed, false);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 350: Biquote Volume Profile rejects blank genuine-volume values
+  await runTest("Biquote Volume Profile rejects blank genuine-volume values", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? "   " : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 351: Biquote Volume Profile rejects non-numeric genuine-volume values
+  await runTest("Biquote Volume Profile rejects non-numeric genuine-volume values", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? "not-a-number" : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 352: Biquote Volume Profile rejects negative genuine volume
+  await runTest("Biquote Volume Profile rejects negative genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? -1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 353: Biquote Volume Profile rejects aggregate volume overflow
+  await runTest("Biquote Volume Profile rejects aggregate genuine-volume overflow", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map(candle => ({
+      ...candle,
+      volume: Number.MAX_VALUE
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Aggregate volume exceeds the supported numeric range");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
