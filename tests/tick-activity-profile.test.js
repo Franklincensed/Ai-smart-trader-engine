@@ -4894,13 +4894,23 @@ console.log("Tick Activity Profile tests 1-246 completed.");
     scaled.statistics.totalTickActivity,
     baseline.statistics.totalTickActivity * multiplier
   );
-  assert.strictEqual(
-    scaled.tickActivityProfile.poc.tickActivity,
-    baseline.tickActivityProfile.poc.tickActivity * multiplier
+  const expectedScaledPocActivity =
+    baseline.tickActivityProfile.poc.tickActivity * multiplier;
+  assert.ok(
+    Math.abs(
+      scaled.tickActivityProfile.poc.tickActivity -
+      expectedScaledPocActivity
+    ) <= Number.EPSILON * Math.max(1, Math.abs(expectedScaledPocActivity)) * 8,
+    "Scaled POC tick activity must remain equal within floating-point precision"
   );
-  assert.strictEqual(
-    scaled.tickActivityProfile.valueArea.tickActivity,
-    baseline.tickActivityProfile.valueArea.tickActivity * multiplier
+  const expectedScaledValueAreaActivity =
+    baseline.tickActivityProfile.valueArea.tickActivity * multiplier;
+  assert.ok(
+    Math.abs(
+      scaled.tickActivityProfile.valueArea.tickActivity -
+      expectedScaledValueAreaActivity
+    ) <= Number.EPSILON * Math.max(1, Math.abs(expectedScaledValueAreaActivity)) * 8,
+    "Scaled Value Area tick activity must remain equal within floating-point precision"
   );
   console.log("Test 248 passed");
 }
