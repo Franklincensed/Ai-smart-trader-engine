@@ -7757,6 +7757,96 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 344: Biquote Volume Profile succeeds when genuine volume is positive
+  await runTest("Biquote Volume Profile succeeds with positive genuine traded volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.status, undefined);
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 345: Successful Biquote Volume Profile identifies its source and module
+  await runTest("Successful Biquote Volume Profile identifies its source and module", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.module, "VOLUME PROFILE ENGINE");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.source, "Biquote");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 346: Biquote Volume Profile reports genuine volume rather than tick activity
+  await runTest("Biquote Volume Profile marks genuine volume as used and tick volume as unused", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.analysis.methodology.genuineTradedVolume, true);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 347: Biquote Volume Profile excludes the live candle from analysis
+  await runTest("Biquote Volume Profile excludes the unfinished live candle from analysis", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 21);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 348: Biquote Volume Profile does not issue a directional trading signal
+  await runTest("Biquote Volume Profile success remains informational and returns NO TRADE", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
