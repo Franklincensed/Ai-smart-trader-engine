@@ -4039,4 +4039,67 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 210 passed");
 }
 
-console.log("Tick Activity Profile tests 1-210 completed.");
+
+
+// TEST 211: WHITESPACE-PADDED VALID EXPONENT OHLC STRINGS MUST BE ACCEPTED
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = " 1e2 ";
+    candle.high = " 1.1e2 ";
+    candle.low = " 9e1 ";
+    candle.close = " 1.01e2 ";
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+  console.log("Test 211 passed");
+}
+
+// TEST 212: SIGNED LEADING-DECIMAL TICK ACTIVITY STRINGS MUST BE ACCEPTED
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.tickVolume = "+.5";
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 10);
+  console.log("Test 212 passed");
+}
+
+// TEST 213: NEGATIVE-ZERO DECIMAL TICK ACTIVITY STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "-0.0";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Positive tick activity data is unavailable");
+  console.log("Test 213 passed");
+}
+
+// TEST 214: UPPERCASE SIGNED EXPONENT TICK ACTIVITY STRINGS MUST BE ACCEPTED
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.tickVolume = "+2E+1";
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 400);
+  console.log("Test 214 passed");
+}
+
+// TEST 215: OVERFLOWING AGGREGATE TICK ACTIVITY MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.tickVolume = "1e308";
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid aggregate tick activity");
+  console.log("Test 215 passed");
+}
+
+console.log("Tick Activity Profile tests 1-215 completed.");
