@@ -5,8 +5,7 @@ const path = require("path");
 const originalLoad = Module._load;
 const originalFetch = global.fetch;
 
-function createBinanceKlines() {
-  const intervalMs = 5 * 60 * 1000;
+function createBinanceKlines(intervalMs = 5 * 60 * 1000) {
   const now = Date.now();
 
   const currentInterval =
@@ -5908,7 +5907,7 @@ await runTest("Activity node values match their profile bins", async () => {
   await runTest("Binance normalizes uppercase one-hour timeframe input", async () => {
     global.fetch = async url => {
       assert.ok(url.includes("interval=1h"));
-      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+      return { ok: true, status: 200, json: async () => createBinanceKlines(60 * 60 * 1000) };
     };
     try {
       const res = createResponse();
