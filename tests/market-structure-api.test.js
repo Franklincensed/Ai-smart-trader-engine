@@ -233,7 +233,8 @@ async function runTests() {
     await handler({ method: "GET", query: {} }, res);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 12);
-    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_SWINGS");
+    assert.strictEqual(res.body.analysis.status, "ANALYZED");
+    assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 12);
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
 
