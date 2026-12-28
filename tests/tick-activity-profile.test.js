@@ -4153,17 +4153,15 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 219 passed");
 }
 
-// TEST 220: SMALLEST POSITIVE SUBNORMAL TICK ACTIVITY MUST REMAIN VALID
+// TEST 220: SUBNORMAL TICK ACTIVITY MUST NOT CREATE A MISLEADING PROFILE
 {
   const candles = createCandles();
   candles.forEach(candle => {
     candle.tickVolume = "5e-324";
   });
   const result = analyzeTickActivityProfile(candles);
-  assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.totalTickActivity, 20 * Number.MIN_VALUE);
-  assert.ok(Number.isFinite(result.statistics.totalTickActivity));
-  assert.ok(result.statistics.totalTickActivity > 0);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Tick activity allocation precision loss");
   console.log("Test 220 passed");
 }
 
@@ -4341,3 +4339,18 @@ console.log("Tick Activity Profile tests 1-130 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-230 completed.");
+
+
+// TEST 231: SUBNORMAL ACTIVITY MUST BE REJECTED WHEN BIN ALLOCATION UNDERFLOWS
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.tickVolume = Number.MIN_VALUE;
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Tick activity allocation precision loss");
+  console.log("Test 231 passed");
+}
+
+console.log("Tick Activity Profile tests 1-231 completed.");
