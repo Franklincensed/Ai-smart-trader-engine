@@ -6474,6 +6474,109 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 284: A non-array row in Binance candle history is rejected
+  await runTest("Binance rejects a non-array candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10] = null;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 285: A Binance candle row missing a required field is rejected
+  await runTest("Binance rejects a candle row shorter than the required kline structure", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10] = mockCandles[10].slice(0, 6);
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 286: A blank required Binance kline value is rejected
+  await runTest("Binance rejects a blank required value inside a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][5] = "   ";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 287: An undefined required Binance kline value is rejected
+  await runTest("Binance rejects an undefined required timestamp inside a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][6] = undefined;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 288: A non-successful Binance HTTP response is rejected cleanly
+  await runTest("Binance reports unavailable market data when its HTTP response is not successful", async () => {
+    global.fetch = async () => ({
+      ok: false,
+      status: 503,
+      json: async () => ({ message: "Service unavailable" })
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Binance market data unavailable");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
