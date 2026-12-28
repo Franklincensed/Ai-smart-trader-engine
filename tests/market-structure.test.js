@@ -814,6 +814,173 @@ function bearishCandles() {
   console.log("Test 60 passed");
 }
 
-console.log("Market Structure tests 1-60 completed.");
+// TEST 61: Equal consecutive confirmed swing highs must not create a higher-high or lower-high trend.
+{
+  const candles = bullishCandles();
+  candles[8].high = 20;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.patterns.higherHigh, false);
+  assert.strictEqual(result.marketStructure.patterns.lowerHigh, false);
+  assert.strictEqual(result.marketStructure.trend, "RANGING");
+  console.log("Test 61 passed");
+}
+
+// TEST 62: Equal consecutive confirmed swing lows must not create a higher-low or lower-low trend.
+{
+  const candles = bearishCandles();
+  candles[9].low = 7;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.patterns.higherLow, false);
+  assert.strictEqual(result.marketStructure.patterns.lowerLow, false);
+  assert.strictEqual(result.marketStructure.trend, "RANGING");
+  console.log("Test 62 passed");
+}
+
+// TEST 63: A lower high combined with a higher low must remain classified as ranging.
+{
+  const candles = buildCandles(
+    [10, 11, 12, 22, 12, 11, 13, 14, 20, 14, 13, 15, 16, 17],
+    [8, 9, 10, 11, 9, 7, 9, 10, 11, 8, 10, 11, 12, 13]
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.patterns.lowerHigh, true);
+  assert.strictEqual(result.marketStructure.patterns.higherLow, true);
+  assert.strictEqual(result.marketStructure.trend, "RANGING");
+  console.log("Test 63 passed");
+}
+
+// TEST 64: A higher high combined with a lower low must remain classified as ranging.
+{
+  const candles = buildCandles(
+    [10, 11, 12, 20, 12, 11, 13, 14, 22, 14, 13, 15, 16, 17],
+    [8, 9, 10, 11, 9, 7, 9, 10, 11, 6, 10, 9, 8, 7]
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.patterns.higherHigh, true);
+  assert.strictEqual(result.marketStructure.patterns.lowerLow, true);
+  assert.strictEqual(result.marketStructure.trend, "RANGING");
+  console.log("Test 64 passed");
+}
+
+// TEST 65: Confirmed swing-high records must be ordered from earlier to later candle indices.
+{
+  const result = analyzeMarketStructure(bullishCandles());
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.marketStructure.lastConfirmedSwingHigh.index >= 0
+  );
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 8);
+  console.log("Test 65 passed");
+}
+
+// TEST 66: Confirmed swing-low records must identify a candle before the latest completed candle.
+{
+  const candles = bearishCandles();
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.marketStructure.lastConfirmedSwingLow.index <
+      candles.length - 1
+  );
+  console.log("Test 66 passed");
+}
+
+// TEST 67: Changing timestamps alone must not change the detected trend or structure event.
+{
+  const original = bullishCandles();
+  const changed = bullishCandles().map((candle, index) => ({
+    ...candle,
+    datetime: `2030-01-01T00:${String(index).padStart(2, "0")}:00Z`
+  }));
+  const originalResult = analyzeMarketStructure(original);
+  const changedResult = analyzeMarketStructure(changed);
+  assert.strictEqual(originalResult.success, true);
+  assert.strictEqual(changedResult.success, true);
+  assert.strictEqual(changedResult.marketStructure.trend, originalResult.marketStructure.trend);
+  assert.strictEqual(changedResult.marketStructure.structureEvent, originalResult.marketStructure.structureEvent);
+  console.log("Test 67 passed");
+}
+
+// TEST 68: Uniformly scaling all OHLC prices must preserve the detected trend and BOS direction.
+{
+  const original = bullishCandles();
+  original[12].high = 22;
+  original[12].open = 15;
+  original[12].close = 21;
+  original[13].high = 24;
+  original[13].low = 13;
+  original[13].open = 18;
+  original[13].close = 23;
+  const scaled = original.map(candle => ({
+    ...candle,
+    open: candle.open * 10,
+    high: candle.high * 10,
+    low: candle.low * 10,
+    close: candle.close * 10
+  }));
+  const originalResult = analyzeMarketStructure(original);
+  const scaledResult = analyzeMarketStructure(scaled);
+  assert.strictEqual(originalResult.success, true);
+  assert.strictEqual(scaledResult.success, true);
+  assert.strictEqual(originalResult.marketStructure.trend, scaledResult.marketStructure.trend);
+  assert.strictEqual(originalResult.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(scaledResult.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(scaledResult.marketStructure.brokenLevel, originalResult.marketStructure.brokenLevel * 10);
+  console.log("Test 68 passed");
+}
+
+// TEST 69: Adding a constant price offset must preserve trend and BOS classification.
+{
+  const original = bullishCandles();
+  original[12].high = 22;
+  original[12].open = 15;
+  original[12].close = 21;
+  original[13].high = 24;
+  original[13].low = 13;
+  original[13].open = 18;
+  original[13].close = 23;
+  const offset = 100;
+  const shifted = original.map(candle => ({
+    ...candle,
+    open: candle.open + offset,
+    high: candle.high + offset,
+    low: candle.low + offset,
+    close: candle.close + offset
+  }));
+  const originalResult = analyzeMarketStructure(original);
+  const shiftedResult = analyzeMarketStructure(shifted);
+  assert.strictEqual(originalResult.success, true);
+  assert.strictEqual(shiftedResult.success, true);
+  assert.strictEqual(shiftedResult.marketStructure.trend, originalResult.marketStructure.trend);
+  assert.strictEqual(shiftedResult.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(shiftedResult.marketStructure.structureEvent, originalResult.marketStructure.structureEvent);
+  assert.strictEqual(shiftedResult.marketStructure.brokenLevel, originalResult.marketStructure.brokenLevel + offset);
+  console.log("Test 69 passed");
+}
+
+// TEST 70: Price scaling must preserve the number of confirmed swing highs and lows.
+{
+  const original = bearishCandles();
+  const scaled = original.map(candle => ({
+    ...candle,
+    open: candle.open * 100,
+    high: candle.high * 100,
+    low: candle.low * 100,
+    close: candle.close * 100
+  }));
+  const originalResult = analyzeMarketStructure(original);
+  const scaledResult = analyzeMarketStructure(scaled);
+  assert.strictEqual(originalResult.success, true);
+  assert.strictEqual(scaledResult.success, true);
+  assert.strictEqual(scaledResult.statistics.swingHighsFound, originalResult.statistics.swingHighsFound);
+  assert.strictEqual(scaledResult.statistics.swingLowsFound, originalResult.statistics.swingLowsFound);
+  console.log("Test 70 passed");
+}
+
+console.log("Market Structure tests 1-70 completed.");
 
 
