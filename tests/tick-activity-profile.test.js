@@ -4790,3 +4790,206 @@ function createPreciseValueAreaCandles() {
 }
 
 console.log("Tick Activity Profile tests 1-246 completed.");
+
+
+// TEST 247: TRANSLATING ALL PRICES MUST PRESERVE PROFILE ACTIVITY AND STRUCTURE
+{
+  const originalCandles = createPreciseValueAreaCandles();
+  const baseline = analyzeTickActivityProfile(originalCandles);
+  assert.strictEqual(baseline.success, true);
+
+  const priceShift = 500;
+  const shiftedCandles = originalCandles.map(candle => ({
+    ...candle,
+    open: candle.open + priceShift,
+    high: candle.high + priceShift,
+    low: candle.low + priceShift,
+    close: candle.close + priceShift
+  }));
+
+  const shifted = analyzeTickActivityProfile(shiftedCandles);
+  assert.strictEqual(shifted.success, true);
+  assert.deepStrictEqual(
+    shifted.tickActivityProfile.bins.map(bin => bin.index),
+    baseline.tickActivityProfile.bins.map(bin => bin.index)
+  );
+  shifted.tickActivityProfile.bins.forEach((bin, index) => {
+    assert.ok(
+      Math.abs(
+        bin.tickActivity -
+        baseline.tickActivityProfile.bins[index].tickActivity
+      ) < 1e-8
+    );
+    assert.ok(
+      Math.abs(
+        bin.low -
+        (baseline.tickActivityProfile.bins[index].low + priceShift)
+      ) < 1e-8
+    );
+    assert.ok(
+      Math.abs(
+        bin.high -
+        (baseline.tickActivityProfile.bins[index].high + priceShift)
+      ) < 1e-8
+    );
+  });
+  assert.strictEqual(
+    shifted.tickActivityProfile.poc.index,
+    baseline.tickActivityProfile.poc.index
+  );
+  assert.strictEqual(
+    shifted.tickActivityProfile.valueArea.lowerIndex,
+    baseline.tickActivityProfile.valueArea.lowerIndex
+  );
+  assert.strictEqual(
+    shifted.tickActivityProfile.valueArea.upperIndex,
+    baseline.tickActivityProfile.valueArea.upperIndex
+  );
+  assert.strictEqual(
+    shifted.tickActivityProfile.marketLocation,
+    baseline.tickActivityProfile.marketLocation
+  );
+  console.log("Test 247 passed");
+}
+
+// TEST 248: SCALING TICK ACTIVITY MUST PRESERVE STRUCTURE AND SCALE TOTALS
+{
+  const candles = createPreciseValueAreaCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+
+  const multiplier = 7;
+  const scaledCandles = candles.map(candle => ({
+    ...candle,
+    tickVolume: candle.tickVolume * multiplier
+  }));
+  const scaled = analyzeTickActivityProfile(scaledCandles);
+  assert.strictEqual(scaled.success, true);
+
+  assert.strictEqual(
+    scaled.tickActivityProfile.poc.index,
+    baseline.tickActivityProfile.poc.index
+  );
+  assert.strictEqual(
+    scaled.tickActivityProfile.valueArea.lowerIndex,
+    baseline.tickActivityProfile.valueArea.lowerIndex
+  );
+  assert.strictEqual(
+    scaled.tickActivityProfile.valueArea.upperIndex,
+    baseline.tickActivityProfile.valueArea.upperIndex
+  );
+  assert.deepStrictEqual(
+    scaled.tickActivityProfile.highActivityNodes.map(node => node.index),
+    baseline.tickActivityProfile.highActivityNodes.map(node => node.index)
+  );
+  assert.deepStrictEqual(
+    scaled.tickActivityProfile.lowActivityNodes.map(node => node.index),
+    baseline.tickActivityProfile.lowActivityNodes.map(node => node.index)
+  );
+  assert.strictEqual(
+    scaled.tickActivityProfile.marketLocation,
+    baseline.tickActivityProfile.marketLocation
+  );
+  assert.strictEqual(
+    scaled.statistics.totalTickActivity,
+    baseline.statistics.totalTickActivity * multiplier
+  );
+  assert.strictEqual(
+    scaled.tickActivityProfile.poc.tickActivity,
+    baseline.tickActivityProfile.poc.tickActivity * multiplier
+  );
+  assert.strictEqual(
+    scaled.tickActivityProfile.valueArea.tickActivity,
+    baseline.tickActivityProfile.valueArea.tickActivity * multiplier
+  );
+  console.log("Test 248 passed");
+}
+
+// TEST 249: MALFORMED FIELDS IN AN UNFINISHED CANDLE MUST BE EXCLUDED
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+
+  candles.push({
+    open: "not-a-price",
+    high: Infinity,
+    low: null,
+    close: [],
+    tickVolume: -1,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    baseline.statistics.completedCandlesAnalyzed
+  );
+  assert.strictEqual(
+    result.statistics.totalTickActivity,
+    baseline.statistics.totalTickActivity
+  );
+  assert.deepStrictEqual(
+    result.tickActivityProfile.bins,
+    baseline.tickActivityProfile.bins
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    baseline.tickActivityProfile.latestClose
+  );
+  console.log("Test 249 passed");
+}
+
+// TEST 250: CHANGING ONLY OPEN PRICES MUST NOT CHANGE THE PROFILE
+{
+  const candles = createPreciseValueAreaCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+
+  const changedOpenCandles = candles.map((candle, index) => ({
+    ...candle,
+    open: index % 2 === 0
+      ? candle.low
+      : candle.high
+  }));
+
+  const changed = analyzeTickActivityProfile(changedOpenCandles);
+  assert.strictEqual(changed.success, true);
+  assert.deepStrictEqual(
+    changed.tickActivityProfile.bins,
+    baseline.tickActivityProfile.bins
+  );
+  assert.deepStrictEqual(
+    changed.tickActivityProfile.poc,
+    baseline.tickActivityProfile.poc
+  );
+  assert.deepStrictEqual(
+    changed.tickActivityProfile.valueArea,
+    baseline.tickActivityProfile.valueArea
+  );
+  assert.strictEqual(
+    changed.tickActivityProfile.marketLocation,
+    baseline.tickActivityProfile.marketLocation
+  );
+  console.log("Test 250 passed");
+}
+
+// TEST 251: POSITIVE TRADED VOLUME MUST NOT REPLACE ZERO TICK ACTIVITY
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.volume = 1000;
+    candle.tickVolume = 0;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+  console.log("Test 251 passed");
+}
+
+console.log("Tick Activity Profile tests 1-251 completed.");
