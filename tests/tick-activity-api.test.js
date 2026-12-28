@@ -5974,9 +5974,20 @@ await runTest("Activity node values match their profile bins", async () => {
     Date.now = () => fixedNow;
     const mockCandles = createBinanceKlines(intervalMs);
     const currentInterval = Math.floor(fixedNow / intervalMs) * intervalMs;
+
+    // Move the entire fixture forward by one interval so all 30
+    // candles remain continuous and the final candle is the live one.
+    for (const candle of mockCandles) {
+      candle[0] += intervalMs;
+      candle[6] += intervalMs;
+    }
+
     const liveCandle = mockCandles[mockCandles.length - 1];
-    liveCandle[0] = currentInterval;
-    liveCandle[6] = currentInterval + intervalMs - 1;
+    assert.strictEqual(liveCandle[0], currentInterval);
+    assert.strictEqual(
+      liveCandle[6],
+      currentInterval + intervalMs - 1
+    );
     liveCandle[5] = "0";
 
     global.fetch = async () => ({
@@ -6005,9 +6016,20 @@ await runTest("Activity node values match their profile bins", async () => {
     Date.now = () => fixedNow;
     const mockCandles = createBinanceKlines(intervalMs);
     const currentInterval = Math.floor(fixedNow / intervalMs) * intervalMs;
+
+    // Move the entire fixture forward by one interval so all 30
+    // candles remain continuous and the final candle is the live one.
+    for (const candle of mockCandles) {
+      candle[0] += intervalMs;
+      candle[6] += intervalMs;
+    }
+
     const liveCandle = mockCandles[mockCandles.length - 1];
-    liveCandle[0] = currentInterval;
-    liveCandle[6] = currentInterval + intervalMs - 1;
+    assert.strictEqual(liveCandle[0], currentInterval);
+    assert.strictEqual(
+      liveCandle[6],
+      currentInterval + intervalMs - 1
+    );
 
     global.fetch = async () => ({
       ok: true,
