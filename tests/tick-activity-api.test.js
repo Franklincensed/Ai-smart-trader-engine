@@ -5381,6 +5381,81 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 232: Binance rejects a negative closing price
+  await runTest("Binance rejects a negative closing price", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][4] = "-1";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 233: Binance accepts an opening price equal to the candle low
+  await runTest("Binance accepts an opening price equal to the candle low", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = mockCandles[10][3];
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 234: Binance accepts a closing price equal to the candle high
+  await runTest("Binance accepts a closing price equal to the candle high", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][4] = mockCandles[10][2];
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 235: Binance accepts a candle opening at its high and closing at its low
+  await runTest("Binance accepts a candle opening at its high and closing at its low", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = mockCandles[10][2];
+    mockCandles[10][4] = mockCandles[10][3];
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 236: Binance accepts a candle opening at its low and closing at its high
+  await runTest("Binance accepts a candle opening at its low and closing at its high", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = mockCandles[10][3];
+    mockCandles[10][4] = mockCandles[10][2];
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
