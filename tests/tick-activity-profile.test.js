@@ -4480,3 +4480,191 @@ console.log("Tick Activity Profile tests 1-231 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-236 completed.");
+
+
+// TEST 237: TRAILING UNFINISHED CANDLE MUST NOT CHANGE MARKET LOCATION
+{
+  const candles = createCandles();
+  for (let i = 0; i < 19; i++) {
+    candles[i].low = 90;
+    candles[i].high = 91;
+    candles[i].open = 90.5;
+    candles[i].close = 90.75;
+    candles[i].tickVolume = 100;
+  }
+  candles[19].low = 90;
+  candles[19].high = 110;
+  candles[19].open = 90;
+  candles[19].close = 110;
+  candles[19].tickVolume = 1;
+
+  const baseline = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+
+  candles.push({
+    open: 90,
+    high: 120,
+    low: 80,
+    close: 85,
+    tickVolume: 1000,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.marketLocation,
+    baseline.tickActivityProfile.marketLocation
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    baseline.tickActivityProfile.latestClose
+  );
+  console.log("Test 237 passed");
+}
+
+// TEST 238: CLOSE AT THE POC PRICE MUST BE INSIDE THE VALUE AREA
+{
+  const candles = createCandles();
+  for (let i = 0; i < 19; i++) {
+    candles[i].low = 90;
+    candles[i].high = 91;
+    candles[i].open = 90.5;
+    candles[i].close = 90.75;
+    candles[i].tickVolume = 100;
+  }
+  candles[19].low = 90;
+  candles[19].high = 110;
+  candles[19].open = 90;
+  candles[19].close = 110;
+  candles[19].tickVolume = 1;
+
+  const initial = analyzeTickActivityProfile(candles);
+  assert.strictEqual(initial.success, true);
+  candles[19].close = initial.tickActivityProfile.poc.price;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    result.tickActivityProfile.poc.price
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+  console.log("Test 238 passed");
+}
+
+// TEST 239: CLOSE NEAR THE UPPER VALUE AREA EDGE MUST REMAIN INSIDE
+{
+  const candles = createCandles();
+  for (let i = 0; i < 19; i++) {
+    candles[i].low = 90;
+    candles[i].high = 91;
+    candles[i].open = 90.5;
+    candles[i].close = 90.75;
+    candles[i].tickVolume = 100;
+  }
+  candles[19].low = 90;
+  candles[19].high = 110;
+  candles[19].open = 90;
+  candles[19].close = 110;
+  candles[19].tickVolume = 1;
+
+  const initial = analyzeTickActivityProfile(candles);
+  assert.strictEqual(initial.success, true);
+  const valueArea = initial.tickActivityProfile.valueArea;
+  assert.ok(valueArea.high > valueArea.low);
+  candles[19].close = valueArea.high -
+    (valueArea.high - valueArea.low) * 0.01;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.tickActivityProfile.latestClose <
+      result.tickActivityProfile.valueArea.high
+  );
+  assert.ok(
+    result.tickActivityProfile.latestClose >
+      result.tickActivityProfile.valueArea.low
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+  console.log("Test 239 passed");
+}
+
+// TEST 240: CLOSE NEAR THE LOWER VALUE AREA EDGE MUST REMAIN INSIDE
+{
+  const candles = createCandles();
+  for (let i = 0; i < 19; i++) {
+    candles[i].low = 90;
+    candles[i].high = 91;
+    candles[i].open = 90.5;
+    candles[i].close = 90.75;
+    candles[i].tickVolume = 100;
+  }
+  candles[19].low = 90;
+  candles[19].high = 110;
+  candles[19].open = 90;
+  candles[19].close = 110;
+  candles[19].tickVolume = 1;
+
+  const initial = analyzeTickActivityProfile(candles);
+  assert.strictEqual(initial.success, true);
+  const valueArea = initial.tickActivityProfile.valueArea;
+  assert.ok(valueArea.high > valueArea.low);
+  candles[19].close = valueArea.low +
+    (valueArea.high - valueArea.low) * 0.01;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.tickActivityProfile.latestClose <
+      result.tickActivityProfile.valueArea.high
+  );
+  assert.ok(
+    result.tickActivityProfile.latestClose >
+      result.tickActivityProfile.valueArea.low
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+  console.log("Test 240 passed");
+}
+
+// TEST 241: CLOSE AT THE VALUE AREA MIDPOINT MUST BE INSIDE
+{
+  const candles = createCandles();
+  for (let i = 0; i < 19; i++) {
+    candles[i].low = 90;
+    candles[i].high = 91;
+    candles[i].open = 90.5;
+    candles[i].close = 90.75;
+    candles[i].tickVolume = 100;
+  }
+  candles[19].low = 90;
+  candles[19].high = 110;
+  candles[19].open = 90;
+  candles[19].close = 110;
+  candles[19].tickVolume = 1;
+
+  const initial = analyzeTickActivityProfile(candles);
+  assert.strictEqual(initial.success, true);
+  const valueArea = initial.tickActivityProfile.valueArea;
+  candles[19].close = valueArea.low +
+    (valueArea.high - valueArea.low) / 2;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.marketLocation,
+    "INSIDE_VALUE_AREA"
+  );
+  console.log("Test 241 passed");
+}
+
+console.log("Tick Activity Profile tests 1-241 completed.");
