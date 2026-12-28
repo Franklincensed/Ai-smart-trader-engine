@@ -56,7 +56,11 @@ module.exports = async (req, res) => {
     }
 
     // Use completed candles only.
-    const completedCandles = (market.values || []).filter(
+    const receivedCandles = market.values || [];
+    const liveCandleExcluded = receivedCandles.some(
+      candle => candle != null && candle.isOpen === true
+    );
+    const completedCandles = receivedCandles.filter(
       candle => candle == null || candle.isOpen !== true
     );
 
@@ -85,10 +89,10 @@ module.exports = async (req, res) => {
       signal: "NO TRADE",
       analysis,
       dataIntegrity: {
-        passed: true,
-        candlesReceived: market.values.length,
+        passed: analysis.success === true,
+        candlesReceived: receivedCandles.length,
         completedCandlesAnalyzed: completedCandles.length,
-        liveCandleExcluded: true,
+        liveCandleExcluded,
         missingCandles: false
       }
     });
