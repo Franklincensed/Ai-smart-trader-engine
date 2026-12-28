@@ -5002,4 +5002,23 @@ console.log("Tick Activity Profile tests 1-246 completed.");
   console.log("Test 251 passed");
 }
 
-console.log("Tick Activity Profile tests 1-251 completed.");
+// TEST 252: PROFILE MUST REJECT PRICE RANGES TOO NARROW FOR 24 DISTINCT BINS
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.low = 1e16;
+    candle.open = 1e16;
+    candle.close = 1e16 + 2;
+    candle.high = 1e16 + 2;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Invalid tick activity bin boundaries"
+  );
+  console.log("Test 252 passed");
+}
+
+console.log("Tick Activity Profile tests 1-252 completed.");
