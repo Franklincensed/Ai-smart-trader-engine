@@ -1339,4 +1339,80 @@ function bearishCandles() {
   console.log("Test 95 passed");
 }
 
-console.log("Market Structure tests 1-95 completed.");
+
+
+// TEST 96: A bearish break already completed on the previous candle must not be reported again.
+{
+  const candles = bearishCandles();
+  candles[12].high = 10;
+  candles[12].low = 5;
+  candles[12].open = 8;
+  candles[12].close = 5.5;
+  candles[13].high = 9;
+  candles[13].low = 4;
+  candles[13].open = 5.5;
+  candles[13].close = 5;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 96 passed");
+}
+
+// TEST 97: A bullish gap-open above resistance followed by a close above it must count as a bullish BOS.
+{
+  const candles = bullishCandles();
+  candles[13].high = 25;
+  candles[13].low = 13;
+  candles[13].open = 23;
+  candles[13].close = 24;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 22);
+  console.log("Test 97 passed");
+}
+
+// TEST 98: A bearish gap-open below support followed by a close below it must count as a bearish BOS.
+{
+  const candles = bearishCandles();
+  candles[13].high = 9;
+  candles[13].low = 4;
+  candles[13].open = 5;
+  candles[13].close = 5;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 6);
+  console.log("Test 98 passed");
+}
+
+// TEST 99: A bearish candle wick below support that closes above support must not count as a bearish break.
+{
+  const candles = bearishCandles();
+  candles[13].high = 9;
+  candles[13].low = 4;
+  candles[13].open = 8;
+  candles[13].close = 7;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 99 passed");
+}
+
+// TEST 100: A bullish candle wick below support that closes back above support must not count as a bearish break.
+{
+  const candles = bullishCandles();
+  candles[13].high = 17;
+  candles[13].low = 5;
+  candles[13].open = 12;
+  candles[13].close = 9;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 100 passed");
+}
+
+console.log("Market Structure tests 1-100 completed.");
