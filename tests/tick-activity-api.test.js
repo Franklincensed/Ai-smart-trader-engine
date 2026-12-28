@@ -8604,8 +8604,9 @@ await runTest("Activity node values match their profile bins", async () => {
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
       const profile = res.body.analysis.volumeProfile;
-      assert.ok(Number.isInteger(profile.pocIndex));
-      const pocBin = profile.bins[profile.pocIndex];
+      const pocIndex = res.body.analysis.statistics.pocIndex;
+      assert.ok(Number.isInteger(pocIndex));
+      const pocBin = profile.bins[pocIndex];
       assert.ok(pocBin);
       assert.strictEqual(profile.poc.price, pocBin.midpoint);
       assert.strictEqual(profile.poc.volume, pocBin.volume);
