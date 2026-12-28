@@ -2839,10 +2839,18 @@ console.log("Tick Activity Profile tests 1-130 completed.");
 
 // TEST 141: HIGH-ACTIVITY NODES MUST MEET THE HVN THRESHOLD AND LOCAL-MAXIMUM RULE
 {
-  const result = analyzeTickActivityProfile(createCandles());
+  const candles = createCandles();
+  for (let i = 2; i < candles.length; i++) {
+    candles[i].low = 100;
+    candles[i].high = 100;
+    candles[i].open = 100;
+    candles[i].close = 100;
+  }
+  const result = analyzeTickActivityProfile(candles);
   assert.strictEqual(result.success, true);
   const profile = result.tickActivityProfile;
   const threshold = result.statistics.averageTickActivity * 1.5;
+  assert.ok(profile.highActivityNodes.length > 0);
 
   for (const node of profile.highActivityNodes) {
     const previous = node.index > 0
@@ -2862,10 +2870,18 @@ console.log("Tick Activity Profile tests 1-130 completed.");
 
 // TEST 142: LOW-ACTIVITY NODES MUST MEET THE LVN THRESHOLD AND LOCAL-MINIMUM RULE
 {
-  const result = analyzeTickActivityProfile(createCandles());
+  const candles = createCandles();
+  for (let i = 2; i < candles.length; i++) {
+    candles[i].low = 100;
+    candles[i].high = 100;
+    candles[i].open = 100;
+    candles[i].close = 100;
+  }
+  const result = analyzeTickActivityProfile(candles);
   assert.strictEqual(result.success, true);
   const profile = result.tickActivityProfile;
   const threshold = result.statistics.averageTickActivity * 0.5;
+  assert.ok(profile.lowActivityNodes.length > 0);
 
   for (const node of profile.lowActivityNodes) {
     const previous = node.index > 0
@@ -2925,4 +2941,97 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 145 passed");
 }
 
-console.log("Tick Activity Profile tests 1-145 completed.");
+// TEST 146: ZERO-RANGE CANDLE ON AN INTERNAL BIN BOUNDARY MUST USE THE UPPER BIN
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+  const boundary = baseline.tickActivityProfile.bins[12].low;
+  candles[0].open = boundary;
+  candles[0].high = boundary;
+  candles[0].low = boundary;
+  candles[0].close = boundary;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(
+    result.tickActivityProfile.bins[12].tickActivity >
+    baseline.tickActivityProfile.bins[12].tickActivity
+  );
+  assert.ok(
+    result.tickActivityProfile.bins[11].tickActivity <
+    baseline.tickActivityProfile.bins[11].tickActivity
+  );
+  console.log("Test 146 passed");
+}
+
+// TEST 147: PROFILE BIN ACTIVITY MUST ALWAYS BE FINITE AND NON-NEGATIVE
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+  for (const bin of result.tickActivityProfile.bins) {
+    assert.ok(Number.isFinite(bin.tickActivity));
+    assert.ok(bin.tickActivity >= 0);
+  }
+  console.log("Test 147 passed");
+}
+
+// TEST 148: HIGH- AND LOW-ACTIVITY NODE INDEXES MUST EACH BE UNIQUE
+{
+  const candles = createCandles();
+  for (let i = 2; i < candles.length; i++) {
+    candles[i].low = 100;
+    candles[i].high = 100;
+    candles[i].open = 100;
+    candles[i].close = 100;
+  }
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+
+  for (const nodes of [
+    result.tickActivityProfile.highActivityNodes,
+    result.tickActivityProfile.lowActivityNodes
+  ]) {
+    const indexes = nodes.map(node => node.index);
+    assert.strictEqual(new Set(indexes).size, indexes.length);
+  }
+  console.log("Test 148 passed");
+}
+
+// TEST 149: NO PROFILE NODE MAY BE CLASSIFIED AS BOTH HIGH AND LOW ACTIVITY
+{
+  const candles = createCandles();
+  for (let i = 2; i < candles.length; i++) {
+    candles[i].low = 100;
+    candles[i].high = 100;
+    candles[i].open = 100;
+    candles[i].close = 100;
+  }
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+
+  const highIndexes = new Set(
+    result.tickActivityProfile.highActivityNodes.map(node => node.index)
+  );
+  for (const node of result.tickActivityProfile.lowActivityNodes) {
+    assert.ok(!highIndexes.has(node.index));
+  }
+  console.log("Test 149 passed");
+}
+
+// TEST 150: PROFILE BIN BOUNDARIES MUST BE STRICTLY INCREASING
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+  const bins = result.tickActivityProfile.bins;
+
+  for (let i = 0; i < bins.length; i++) {
+    assert.ok(bins[i].high > bins[i].low);
+    if (i > 0) {
+      assert.ok(bins[i].low > bins[i - 1].low);
+      assert.ok(bins[i].high > bins[i - 1].high);
+    }
+  }
+  console.log("Test 150 passed");
+}
+
+console.log("Tick Activity Profile tests 1-150 completed.");
