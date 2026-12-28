@@ -7225,6 +7225,116 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 319: A numeric string that overflows to Infinity is rejected in the Binance opening price field
+  await runTest("Binance rejects an overflowing exponent numeric string in the opening price field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = "1e309";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 320: A numeric string that overflows to Infinity is rejected in the Binance high price field
+  await runTest("Binance rejects an overflowing exponent numeric string in the high price field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][2] = "1e309";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 321: A numeric string that overflows to Infinity is rejected in the Binance low price field
+  await runTest("Binance rejects an overflowing exponent numeric string in the low price field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][3] = "1e309";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 322: A numeric string that overflows to Infinity is rejected in the Binance closing price field
+  await runTest("Binance rejects an overflowing exponent numeric string in the closing price field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][4] = "1e309";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 323: A numeric string that overflows to Infinity is rejected in the Binance opening timestamp field
+  await runTest("Binance rejects an overflowing exponent numeric string in the opening timestamp field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][0] = "1e309";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
