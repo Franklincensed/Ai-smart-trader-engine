@@ -696,6 +696,124 @@ function bearishCandles() {
   console.log("Test 50 passed");
 }
 
-console.log("Market Structure tests 1-50 completed.");
+// TEST 51: Numeric strings must be rejected rather than silently coerced.
+{
+  const candles = bullishCandles();
+  candles[0].open = String(candles[0].open);
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 51 passed");
+}
+
+// TEST 52: A missing OHLC field must be rejected.
+{
+  const candles = bullishCandles();
+  delete candles[0].close;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 52 passed");
+}
+
+// TEST 53: A swing high without a datetime must expose null, not an invented timestamp.
+{
+  const candles = bullishCandles();
+  delete candles[8].datetime;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 8);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.datetime, null);
+  console.log("Test 53 passed");
+}
+
+// TEST 54: A swing low with an empty datetime must expose null.
+{
+  const candles = bullishCandles();
+  candles[9].datetime = "";
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 9);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.datetime, null);
+  console.log("Test 54 passed");
+}
+
+// TEST 55: The latest confirmed swing high must be at least two candles behind the latest candle.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(result.marketStructure.lastConfirmedSwingHigh.index <= candles.length - 3);
+  console.log("Test 55 passed");
+}
+
+// TEST 56: The latest confirmed swing low must be at least two candles behind the latest candle.
+{
+  const candles = bearishCandles();
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(result.marketStructure.lastConfirmedSwingLow.index <= candles.length - 3);
+  console.log("Test 56 passed");
+}
+
+// TEST 57: When no structural break occurs, brokenLevel must remain null.
+{
+  const result = analyzeMarketStructure(bullishCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 57 passed");
+}
+
+// TEST 58: A bullish BOS must identify the exact latest confirmed swing-high price as its broken level.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].open = 15;
+  candles[12].close = 21;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 18;
+  candles[13].close = 23;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(
+    result.marketStructure.brokenLevel,
+    result.marketStructure.lastConfirmedSwingHigh.price
+  );
+  console.log("Test 58 passed");
+}
+
+// TEST 59: A bearish BOS must identify the exact latest confirmed swing-low price as its broken level.
+{
+  const candles = bearishCandles();
+  candles[12].close = 9;
+  candles[13].high = 10;
+  candles[13].low = 5;
+  candles[13].open = 7;
+  candles[13].close = 5.5;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(
+    result.marketStructure.brokenLevel,
+    result.marketStructure.lastConfirmedSwingLow.price
+  );
+  console.log("Test 59 passed");
+}
+
+// TEST 60: Swing statistics must match the number of confirmed swing records exposed by the engine.
+{
+  const result = analyzeMarketStructure(bullishCandles());
+  assert.strictEqual(result.success, true);
+  assert.ok(result.statistics.swingHighsFound >= 2);
+  assert.ok(result.statistics.swingLowsFound >= 2);
+  assert.strictEqual(result.statistics.swingHighsFound, 2);
+  assert.strictEqual(result.statistics.swingLowsFound, 2);
+  console.log("Test 60 passed");
+}
+
+console.log("Market Structure tests 1-60 completed.");
 
 
