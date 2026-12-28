@@ -7662,6 +7662,107 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 339: Binance maps the one-minute timeframe to its native interval
+  await runTest("Binance maps the one-minute profile timeframe to 1m", async () => {
+    const intervalMs = 60 * 1000;
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=1m"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "1m");
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 340: Binance maps the fifteen-minute timeframe to its native interval
+  await runTest("Binance maps the fifteen-minute profile timeframe to 15m", async () => {
+    const intervalMs = 15 * 60 * 1000;
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=15m"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "15min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "15m");
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 341: Binance maps the one-hour timeframe to its native interval
+  await runTest("Binance maps the one-hour profile timeframe to 1h", async () => {
+    const intervalMs = 60 * 60 * 1000;
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=1h"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1h", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "1h");
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 342: Binance maps the four-hour timeframe to its native interval
+  await runTest("Binance maps the four-hour profile timeframe to 4h", async () => {
+    const intervalMs = 4 * 60 * 60 * 1000;
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=4h"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "4h", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "4h");
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 343: Zero volume on an excluded live candle does not invalidate completed candles
+  await runTest("Binance ignores zero traded volume on the excluded live candle", async () => {
+    const intervalMs = 5 * 60 * 1000;
+    const mockCandles = createBinanceKlines(intervalMs).map(candle => {
+      const shifted = [...candle];
+      shifted[0] += intervalMs;
+      shifted[6] += intervalMs;
+      return shifted;
+    });
+    mockCandles[mockCandles.length - 1][5] = "0";
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
