@@ -5301,6 +5301,86 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 227: Binance rejects a zero opening price
+  await runTest("Binance rejects a zero opening price", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = "0";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 228: Binance rejects a zero high price
+  await runTest("Binance rejects a zero high price", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][2] = "0";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 229: Binance rejects a zero closing price
+  await runTest("Binance rejects a zero closing price", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][4] = "0";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 230: Binance rejects a negative opening price
+  await runTest("Binance rejects a negative opening price", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = "-1";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 231: Binance rejects a negative high price
+  await runTest("Binance rejects a negative high price", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][2] = "-1";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
