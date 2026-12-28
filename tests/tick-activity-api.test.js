@@ -6259,6 +6259,7 @@ await runTest("Activity node values match their profile bins", async () => {
     const fixedNow = currentInterval - 1;
     Date.now = () => fixedNow;
     const mockCandles = createBinanceKlines(intervalMs);
+    mockCandles[mockCandles.length - 1][6] = fixedNow;
 
     assert.strictEqual(mockCandles[mockCandles.length - 1][6], fixedNow);
 
