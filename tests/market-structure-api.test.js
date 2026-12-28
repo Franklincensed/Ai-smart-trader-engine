@@ -468,6 +468,44 @@ async function runTests() {
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
 
+
+  await runTest("Data integrity is marked passed only when Market Structure analysis succeeds", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.analysis.success, true);
+    assert.strictEqual(res.body.dataIntegrity.passed, true);
+  });
+
+  await runTest("Invalid candle analysis cannot be reported as passed data integrity", async () => {
+    resetProvider();
+    mockResult.body.values[5].close = NaN;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.analysis.success, false);
+    assert.strictEqual(res.body.dataIntegrity.passed, false);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Insufficient swing analysis cannot be reported as passed data integrity", async () => {
+    resetProvider();
+    mockResult.body.values = Array.from({ length: 12 }, () => ({
+      open: 1.5, high: 2, low: 1, close: 1.5, isOpen: false
+    }));
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_SWINGS");
+    assert.strictEqual(res.body.dataIntegrity.passed, false);
+  });
+
+  await runTest("No live candle is reported as excluded when every received candle is completed", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.body.dataIntegrity.candlesReceived, 14);
+    assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 14);
+    assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, false);
+  });
 }
 
 runTests().catch(error => {
