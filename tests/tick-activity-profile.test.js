@@ -3139,4 +3139,139 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 155 passed");
 }
 
-console.log("Tick Activity Profile tests 1-155 completed.");
+
+
+// TEST 156: ZERO-RANGE CANDLE AT THE HIGHEST PRICE MUST USE THE LAST BIN
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+  const tickVolume = candles[0].tickVolume;
+  candles[0].open = 110;
+  candles[0].high = 110;
+  candles[0].low = 110;
+  candles[0].close = 110;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(result.success, true);
+
+  for (let i = 0; i < 24; i++) {
+    const difference =
+      result.tickActivityProfile.bins[i].tickActivity -
+      baseline.tickActivityProfile.bins[i].tickActivity;
+    const expected = i === 23
+      ? tickVolume * 23 / 24
+      : -tickVolume / 24;
+
+    assert.ok(Math.abs(difference - expected) < 1e-8);
+  }
+  console.log("Test 156 passed");
+}
+
+// TEST 157: ZERO-RANGE CANDLE AT THE LOWEST PRICE MUST USE THE FIRST BIN
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+  const tickVolume = candles[0].tickVolume;
+  candles[0].open = 90;
+  candles[0].high = 90;
+  candles[0].low = 90;
+  candles[0].close = 90;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(result.success, true);
+
+  for (let i = 0; i < 24; i++) {
+    const difference =
+      result.tickActivityProfile.bins[i].tickActivity -
+      baseline.tickActivityProfile.bins[i].tickActivity;
+    const expected = i === 0
+      ? tickVolume * 23 / 24
+      : -tickVolume / 24;
+
+    assert.ok(Math.abs(difference - expected) < 1e-8);
+  }
+  console.log("Test 157 passed");
+}
+
+// TEST 158: MIXED ZERO-RANGE AND PARTIAL-RANGE CANDLES MUST CONSERVE ACTIVITY
+
+{
+  const candles = createCandles();
+  candles[0].low = 95;
+  candles[0].high = 105;
+  candles[0].open = 98;
+  candles[0].close = 103;
+  candles[1].low = 100;
+  candles[1].high = 100;
+  candles[1].open = 100;
+  candles[1].close = 100;
+  candles[2].low = 92;
+  candles[2].high = 108;
+  candles[2].open = 94;
+  candles[2].close = 106;
+
+  const expectedTotal = candles.reduce(
+    (sum, candle) => sum + candle.tickVolume,
+    0
+  );
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+
+  const actualTotal = result.tickActivityProfile.bins.reduce(
+    (sum, bin) => sum + bin.tickActivity,
+    0
+  );
+  assert.ok(Math.abs(actualTotal - expectedTotal) < 1e-8);
+  assert.ok(
+    Math.abs(result.statistics.totalTickActivity - expectedTotal) < 1e-8
+  );
+  console.log("Test 158 passed");
+}
+
+// TEST 159: ZERO-RANGE CANDLE AT THE TOP EDGE MUST NOT CREATE AN INVALID BIN INDEX
+
+{
+  const candles = createCandles();
+  candles[0].open = 110;
+  candles[0].high = 110;
+  candles[0].low = 110;
+  candles[0].close = 110;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.bins.length, 24);
+  assert.ok(
+    result.tickActivityProfile.bins[23].tickActivity >= candles[0].tickVolume
+  );
+  assert.ok(
+    result.tickActivityProfile.bins.every(bin => Number.isFinite(bin.tickActivity))
+  );
+  console.log("Test 159 passed");
+}
+
+// TEST 160: ZERO-RANGE CANDLE AT THE BOTTOM EDGE MUST NOT CREATE AN INVALID BIN INDEX
+
+{
+  const candles = createCandles();
+  candles[0].open = 90;
+  candles[0].high = 90;
+  candles[0].low = 90;
+  candles[0].close = 90;
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.bins.length, 24);
+  assert.ok(
+    result.tickActivityProfile.bins[0].tickActivity >= candles[0].tickVolume
+  );
+  assert.ok(
+    result.tickActivityProfile.bins.every(bin => Number.isFinite(bin.tickActivity))
+  );
+  console.log("Test 160 passed");
+}
+
+console.log("Tick Activity Profile tests 1-160 completed.");
