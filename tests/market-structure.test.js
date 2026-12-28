@@ -1623,4 +1623,76 @@ function bearishCandles() {
   console.log("Test 112 passed");
 }
 
-console.log("Market Structure tests 1-112 completed.");
+// TEST 113: A gap below the protected bullish low that closes back above it is only a sweep, not CHOCH.
+{
+  const candles = bullishCandles();
+  candles.push(
+    { open: 18, high: 25, low: 15, close: 24 },
+    { open: 7, high: 10, low: 6, close: 9 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 113 passed");
+}
+
+// TEST 114: A gap above the protected bearish high that closes back below it is only a sweep, not CHOCH.
+{
+  const candles = bearishCandles();
+  candles.push(
+    { open: 8, high: 9, low: 4, close: 5 },
+    { open: 22, high: 23, low: 19, close: 19 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 114 passed");
+}
+
+// TEST 115: A later close below the protected bullish low must trigger CHOCH after an earlier sweep recovered.
+{
+  const candles = bullishCandles();
+  candles.push(
+    { open: 18, high: 25, low: 15, close: 24 },
+    { open: 9, high: 10, low: 7, close: 9 },
+    { open: 9, high: 10, low: 6, close: 7 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 8);
+  console.log("Test 115 passed");
+}
+
+// TEST 116: A later close above the protected bearish high must trigger CHOCH after an earlier sweep rejected.
+{
+  const candles = bearishCandles();
+  candles.push(
+    { open: 8, high: 9, low: 4, close: 5 },
+    { open: 19, high: 22, low: 18, close: 19 },
+    { open: 21, high: 22, low: 20, close: 21 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 20);
+  console.log("Test 116 passed");
+}
+
+// TEST 117: A gap below the protected bullish low that closes exactly at the level is not CHOCH.
+{
+  const candles = bullishCandles();
+  candles.push(
+    { open: 18, high: 25, low: 15, close: 24 },
+    { open: 7, high: 9, low: 6, close: 8 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 117 passed");
+}
+
+console.log("Market Structure tests 1-117 completed.");
