@@ -1871,5 +1871,168 @@ function bearishCandles() {
   assert.strictEqual(result.marketStructure.brokenLevel, 22.25);
   console.log("Test 129 passed");
 }
-console.log("Market Structure tests 1-129 completed.");
+// TEST 130: Fractionally scaled bearish BOS must preserve its direction and broken level.
+{
+  const candles = bearishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * 0.1,
+    high: candle.high * 0.1,
+    low: candle.low * 0.1,
+    close: candle.close * 0.1
+  }));
+  candles[12].close = 0.9;
+  candles[13].high = 1;
+  candles[13].low = 0.5;
+  candles[13].open = 0.7;
+  candles[13].close = 0.55;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 0.6);
+  console.log("Test 130 passed");
+}
+
+// TEST 131: A positive fractional offset must preserve bearish BOS classification.
+{
+  const candles = bearishCandles().map(candle => ({
+    ...candle,
+    open: candle.open + 0.25,
+    high: candle.high + 0.25,
+    low: candle.low + 0.25,
+    close: candle.close + 0.25
+  }));
+  candles[12].close = 9.25;
+  candles[13].high = 10.25;
+  candles[13].low = 5.25;
+  candles[13].open = 7.25;
+  candles[13].close = 5.75;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 6.25);
+  console.log("Test 131 passed");
+}
+
+// TEST 132: Fractional scaling must preserve bullish CHOCH and scale its protected level.
+{
+  const candles = bearishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * 0.1,
+    high: candle.high * 0.1,
+    low: candle.low * 0.1,
+    close: candle.close * 0.1
+  }));
+  candles[12].high = 1.9;
+  candles[12].low = 0.8;
+  candles[12].open = 1.5;
+  candles[12].close = 1.9;
+  candles[13].high = 2.2;
+  candles[13].low = 0.7;
+  candles[13].open = 1.9;
+  candles[13].close = 2.1;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 2);
+  console.log("Test 132 passed");
+}
+
+// TEST 133: Fractional scaling must preserve bearish CHOCH and scale its protected level.
+{
+  const candles = bullishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * 0.1,
+    high: candle.high * 0.1,
+    low: candle.low * 0.1,
+    close: candle.close * 0.1
+  }));
+  candles[12].high = 1.6;
+  candles[12].low = 0.8;
+  candles[12].open = 1.2;
+  candles[12].close = 0.8;
+  candles[13].high = 1.7;
+  candles[13].low = 0.5;
+  candles[13].open = 1.2;
+  candles[13].close = 0.6;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 0.8);
+  console.log("Test 133 passed");
+}
+
+// TEST 134: Very large but finite positive prices must remain analyzable.
+{
+  const candles = bullishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * 1e100,
+    high: candle.high * 1e100,
+    low: candle.low * 1e100,
+    close: candle.close * 1e100
+  }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 134 passed");
+}
+
+// TEST 135: Very small but positive finite prices must remain analyzable.
+{
+  const candles = bullishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * 1e-100,
+    high: candle.high * 1e-100,
+    low: candle.low * 1e-100,
+    close: candle.close * 1e-100
+  }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 135 passed");
+}
+
+// TEST 136: Negative zero must be rejected as a non-positive OHLC price.
+{
+  const candles = bullishCandles();
+  candles[0].open = -0;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 136 passed");
+}
+
+// TEST 137: BigInt OHLC values must be rejected without throwing.
+{
+  const candles = bullishCandles();
+  candles[0].open = 8n;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 137 passed");
+}
+
+// TEST 138: Symbol OHLC values must be rejected without throwing.
+{
+  const candles = bullishCandles();
+  candles[0].high = Symbol("price");
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 138 passed");
+}
+
+// TEST 139: Boxed Number OHLC values must be rejected rather than implicitly unboxed.
+{
+  const candles = bullishCandles();
+  candles[0].close = new Number(8.5);
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 139 passed");
+}
+
+console.log("Market Structure tests 1-139 completed.");
+
 
