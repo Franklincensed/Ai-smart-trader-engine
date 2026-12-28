@@ -3355,16 +3355,17 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
-  // TEST 112: Missing Biquote candle values are rejected
-  await runTest("Missing Biquote candle values are rejected", async () => {
+  // TEST 112: Missing Biquote candle values are rejected as malformed
+  await runTest("Missing Biquote candle values are rejected as malformed provider data", async () => {
     const previousMarketData = mockMarketData;
     mockMarketData = { status: 200, body: { ...previousMarketData.body, values: undefined } };
     try {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
       assert.strictEqual(res.body.success, false);
-      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
-      assert.strictEqual(res.body.completedCandles, 0);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.reason, "Provider candle values are malformed");
+      assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
       mockMarketData = previousMarketData;
     }
