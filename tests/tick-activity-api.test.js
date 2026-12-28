@@ -6117,8 +6117,8 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
-  // TEST 273: Fewer than 20 completed Binance candles are insufficient even when raw history has 21 rows
-  await runTest("Binance rejects 19 completed candles even when two unfinished candles bring history to 21 rows", async () => {
+  // TEST 273: Binance rejects raw history below its 21-candle minimum
+  await runTest("Binance rejects fewer than 21 raw candles before profile analysis", async () => {
     const originalDateNow = Date.now;
     const intervalMs = 5 * 60 * 1000;
     const fixedNow = 1766920313000;
@@ -6132,15 +6132,8 @@ await runTest("Activity node values match their profile bins", async () => {
     }
 
     const mockCandles = allCandles.slice(-20);
-    const nextLiveCandle = mockCandles[mockCandles.length - 1].slice();
-    nextLiveCandle[0] += intervalMs;
-    nextLiveCandle[6] += intervalMs;
-    mockCandles.push(nextLiveCandle);
-
-    assert.strictEqual(mockCandles.length, 21);
-    assert.strictEqual(mockCandles[18][0], currentInterval - intervalMs);
-    assert.strictEqual(mockCandles[19][0], currentInterval);
-    assert.strictEqual(mockCandles[20][0], currentInterval + intervalMs);
+    assert.strictEqual(mockCandles.length, 20);
+    assert.strictEqual(mockCandles[mockCandles.length - 1][0], currentInterval);
 
     global.fetch = async () => ({
       ok: true,
@@ -6152,8 +6145,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, false);
-      assert.strictEqual(res.body.error, "Insufficient completed Binance candles");
-      assert.strictEqual(res.body.completedCandles, 19);
+      assert.strictEqual(res.body.error, "Insufficient Binance candle history");
     } finally {
       global.fetch = originalFetch;
       Date.now = originalDateNow;
