@@ -4918,6 +4918,82 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 202: Binance rejects non-numeric opening timestamps
+  await runTest("Binance rejects non-numeric opening timestamps", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][0] = "not-a-timestamp";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 203: Binance rejects non-numeric closing timestamps
+  await runTest("Binance rejects non-numeric closing timestamps", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][6] = "not-a-timestamp";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 204: Binance rejects NaN opening timestamps
+  await runTest("Binance rejects NaN opening timestamps", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][0] = NaN;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 205: Binance rejects infinite closing timestamps
+  await runTest("Binance rejects infinite closing timestamps", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][6] = Infinity;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 206: Binance rejects a null closing timestamp
+  await runTest("Binance rejects a null closing timestamp", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][6] = null;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
