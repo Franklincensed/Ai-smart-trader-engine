@@ -33,7 +33,7 @@ let mockResult = {
     success: true,
     values: validCandles(),
     marketData: { isValid: true, freshness: "FRESH" },
-    dataQuality: { hasMissingCandles: false }
+    dataQuality: { hasMissingCandles: false, allCandlesValid: true }
   }
 };
 let providerCalls = [];
@@ -80,7 +80,7 @@ function resetProvider() {
       success: true,
       values: validCandles(),
       marketData: { isValid: true, freshness: "FRESH" },
-      dataQuality: { hasMissingCandles: false }
+      dataQuality: { hasMissingCandles: false, allCandlesValid: true }
     }
   };
 }
@@ -722,6 +722,39 @@ async function runTests() {
     assert.strictEqual(res.body.interval, "5min");
   });
 
+
+  await runTest("Provider-reported invalid candles are rejected before analysis", async () => {
+    resetProvider();
+    mockResult.body.dataQuality.allCandlesValid = false;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Missing allCandlesValid confirmation is rejected as unreliable", async () => {
+    resetProvider();
+    delete mockResult.body.dataQuality.allCandlesValid;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A string allCandlesValid value is not accepted as a true integrity confirmation", async () => {
+    resetProvider();
+    mockResult.body.dataQuality.allCandlesValid = "true";
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
 }
 
 runTests().catch(error => {
