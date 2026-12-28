@@ -3803,4 +3803,54 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 190 passed");
 }
 
-console.log("Tick Activity Profile tests 1-190 completed.");
+// TEST 191: HEXADECIMAL TICK ACTIVITY STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "0x10";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 191 passed");
+}
+
+// TEST 192: COMMA-FORMATTED TICK ACTIVITY STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1,000";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 192 passed");
+}
+
+// TEST 193: WHITESPACE-ONLY OHLC PRICE MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].open = "   ";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Empty OHLC or tick activity value");
+  console.log("Test 193 passed");
+}
+
+// TEST 194: ZERO NUMERIC-STRING TICK ACTIVITY MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "0";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Positive tick activity data is unavailable");
+  console.log("Test 194 passed");
+}
+
+// TEST 195: NEGATIVE-ZERO NUMERIC-STRING OHLC PRICE MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].open = "-0";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+  console.log("Test 195 passed");
+}
+
+console.log("Tick Activity Profile tests 1-195 completed.");
