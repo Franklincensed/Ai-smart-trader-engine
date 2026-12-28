@@ -299,4 +299,157 @@ function bearishCandles() {
   console.log("Test 20 passed");
 }
 
-console.log("Market Structure tests 1-20 completed.");
+// TEST 21: A new extreme high in the final candle must not be treated as a confirmed swing.
+{
+  const candles = bullishCandles();
+  candles[13].high = 40;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 8);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.price, 22);
+  console.log("Test 21 passed");
+}
+
+// TEST 22: A new extreme low in the final candle must not be treated as a confirmed swing.
+{
+  const candles = bullishCandles();
+  candles[13].low = 1;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 9);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 8);
+  console.log("Test 22 passed");
+}
+
+// TEST 23: Equality with the second candle to the right invalidates a swing high.
+{
+  const candles = bullishCandles();
+  candles[10].high = 22;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingHighsFound, 1);
+  console.log("Test 23 passed");
+}
+
+// TEST 24: Equality with the second candle to the right invalidates a swing low.
+{
+  const candles = bullishCandles();
+  candles[11].low = 8;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingLowsFound, 1);
+  console.log("Test 24 passed");
+}
+
+// TEST 25: A confirmed swing high without a datetime must expose null metadata.
+{
+  const candles = bullishCandles();
+  delete candles[8].datetime;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 8);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.datetime, null);
+  console.log("Test 25 passed");
+}
+
+// TEST 26: A confirmed swing low without a datetime must expose null metadata.
+{
+  const candles = bullishCandles();
+  delete candles[9].datetime;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 9);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.datetime, null);
+  console.log("Test 26 passed");
+}
+
+// TEST 27: A bullish close break in ranging structure must be classified as BULLISH_BREAK.
+{
+  const candles = buildCandles(
+    [10, 11, 12, 20, 12, 11, 13, 14, 22, 14, 13, 15, 16, 17],
+    [8, 9, 10, 11, 9, 7, 9, 10, 11, 6, 10, 9, 8, 7]
+  );
+  candles[12].high = 22;
+  candles[12].open = 15;
+  candles[12].close = 21;
+  candles[13].high = 24;
+  candles[13].low = 7;
+  candles[13].open = 18;
+  candles[13].close = 23;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "RANGING");
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BREAK");
+  assert.strictEqual(result.marketStructure.brokenLevel, 22);
+  console.log("Test 27 passed");
+}
+
+// TEST 28: A bearish close break in ranging structure must be classified as BEARISH_BREAK.
+{
+  const candles = buildCandles(
+    [10, 11, 12, 20, 12, 11, 13, 14, 22, 14, 13, 15, 16, 17],
+    [8, 9, 10, 11, 9, 7, 9, 10, 11, 6, 10, 9, 8, 7]
+  );
+  candles[12].high = 16;
+  candles[12].low = 7;
+  candles[12].open = 9;
+  candles[12].close = 8;
+  candles[13].high = 17;
+  candles[13].low = 4;
+  candles[13].open = 7;
+  candles[13].close = 5;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "RANGING");
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BREAK");
+  assert.strictEqual(result.marketStructure.brokenLevel, 6);
+  console.log("Test 28 passed");
+}
+
+// TEST 29: Zero or negative OHLC prices must be rejected as invalid market data.
+{
+  const zeroPriceCandles = bullishCandles();
+  zeroPriceCandles[0].open = 0;
+
+  const negativePriceCandles = bullishCandles();
+  negativePriceCandles[0].low = -1;
+
+  const zeroResult = analyzeMarketStructure(zeroPriceCandles);
+  const negativeResult = analyzeMarketStructure(negativePriceCandles);
+
+  assert.strictEqual(zeroResult.success, false);
+  assert.strictEqual(zeroResult.status, "INSUFFICIENT_DATA");
+  assert.strictEqual(negativeResult.success, false);
+  assert.strictEqual(negativeResult.status, "INSUFFICIENT_DATA");
+  console.log("Test 29 passed");
+}
+
+// TEST 30: Reported completed-candle closes must match the actual input candles.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.marketStructure.previousCompletedClose,
+    candles[candles.length - 2].close
+  );
+  assert.strictEqual(
+    result.marketStructure.latestCompletedClose,
+    candles[candles.length - 1].close
+  );
+  console.log("Test 30 passed");
+}
+
+console.log("Market Structure tests 1-30 completed.");
+
