@@ -9945,6 +9945,204 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 444: Binance success response exposes its Binance Spot source
+  await runTest("Binance success response exposes Binance Spot source", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Binance Spot");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 445: Binance success response exposes its VOLUME PROFILE ENGINE module
+  await runTest("Binance success response exposes VOLUME PROFILE ENGINE module", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.module, "VOLUME PROFILE ENGINE");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 446: Binance success response exposes its AI SMART TRADER system identity
+  await runTest("Binance success response exposes AI SMART TRADER system identity", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.system, "AI SMART TRADER");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 447: Binance success response exposes its volume profile type
+  await runTest("Binance success response exposes volume profile type", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.profileType, "volume");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 448: Binance success response exposes its NO TRADE safety signal
+  await runTest("Binance success response exposes NO TRADE safety signal", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 449: Binance success response exposes its genuine base-asset volume methodology
+  await runTest("Binance success response exposes genuine base-asset volume methodology", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.volumeType, "Genuine traded base-asset volume");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 450: Binance success response exposes its chronological-order integrity flag
+  await runTest("Binance success response exposes chronological-order integrity flag", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.chronologicalOrder, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 451: Binance success response exposes its missing-candle integrity flag
+  await runTest("Binance success response exposes missing-candle integrity flag", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.missingCandles, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 452: Binance success response exposes its stale-data integrity flag
+  await runTest("Binance success response exposes stale-data integrity flag", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.staleData, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 453: Binance success response exposes its future-timestamp integrity flag
+  await runTest("Binance success response exposes future-timestamp integrity flag", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.futureTimestamps, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 454: Binance success response exposes its OHLC integrity flag
+  await runTest("Binance success response exposes OHLC integrity flag", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.invalidOHLC, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
