@@ -151,4 +151,152 @@ function bearishCandles() {
   console.log("Test 10 passed");
 }
 
-console.log("Market Structure tests 1-10 completed.");
+
+
+// TEST 11: No confirmed close crossing must leave the structure event as NONE.
+{
+  const result = analyzeMarketStructure(bullishCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 11 passed");
+}
+
+// TEST 12: A wick above resistance without a closing break must not count as BOS.
+{
+  const candles = bullishCandles();
+  candles[13].high = 25;
+  candles[13].open = 18;
+  candles[13].close = 21;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 12 passed");
+}
+
+// TEST 13: Closing exactly at a swing high is not a confirmed bullish break.
+{
+  const candles = bullishCandles();
+  candles[13].high = 23;
+  candles[13].open = 18;
+  candles[13].close = 22;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 13 passed");
+}
+
+// TEST 14: Remaining above a level already crossed on the previous candle is not a new break.
+{
+  const candles = bullishCandles();
+  candles[12].high = 25;
+  candles[12].open = 20;
+  candles[12].close = 23;
+  candles[13].high = 26;
+  candles[13].low = 13;
+  candles[13].open = 23;
+  candles[13].close = 24;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 14 passed");
+}
+
+// TEST 15: A bullish break against bearish structure must be classified as CHOCH.
+{
+  const candles = bearishCandles();
+  candles[12].high = 19;
+  candles[12].low = 8;
+  candles[12].open = 15;
+  candles[12].close = 19;
+  candles[13].high = 22;
+  candles[13].low = 7;
+  candles[13].open = 19;
+  candles[13].close = 21;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BEARISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 20);
+  console.log("Test 15 passed");
+}
+
+// TEST 16: A bearish break against bullish structure must be classified as CHOCH.
+{
+  const candles = bullishCandles();
+  candles[12].high = 16;
+  candles[12].low = 8;
+  candles[12].open = 12;
+  candles[12].close = 8;
+  candles[13].high = 17;
+  candles[13].low = 5;
+  candles[13].open = 12;
+  candles[13].close = 6;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 8);
+  console.log("Test 16 passed");
+}
+
+// TEST 17: A market without enough confirmed swing points must be rejected safely.
+{
+  const candles = buildCandles(
+    Array(14).fill(12),
+    Array(14).fill(8)
+  );
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingHighsFound, 0);
+  assert.strictEqual(result.swingLowsFound, 0);
+  console.log("Test 17 passed");
+}
+
+// TEST 18: Equal adjacent highs must not be treated as a confirmed swing high.
+{
+  const candles = bullishCandles();
+  candles[4].high = 20;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingHighsFound, 1);
+  console.log("Test 18 passed");
+}
+
+// TEST 19: Analysis statistics must report the exact number of candles processed.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.candlesAnalyzed, candles.length);
+  assert.strictEqual(result.statistics.swingHighsFound, 2);
+  assert.strictEqual(result.statistics.swingLowsFound, 2);
+  console.log("Test 19 passed");
+}
+
+// TEST 20: Latest confirmed swing records must preserve their source indices and timestamps.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 8);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.datetime, candles[8].datetime);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 9);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.datetime, candles[9].datetime);
+  console.log("Test 20 passed");
+}
+
+console.log("Market Structure tests 1-20 completed.");
