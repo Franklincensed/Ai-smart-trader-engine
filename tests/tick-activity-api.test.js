@@ -5537,6 +5537,126 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 242: Binance supports the one-minute public timeframe
+  await runTest("Binance accepts the one-minute timeframe", async () => {
+    const intervalMs = 60 * 1000;
+    const now = Date.now();
+    const currentInterval = Math.floor(now / intervalMs) * intervalMs;
+    const startTime = currentInterval - (30 * intervalMs);
+    const mockCandles = Array.from({ length: 30 }, (_, i) => {
+      const openTime = startTime + (i * intervalMs);
+      const open = 100 + (i * 0.1);
+      return [openTime, String(open), String(open + 1), String(open - 1), String(open + 0.5), String(10 + i), openTime + intervalMs - 1];
+    });
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=1m"));
+      return { ok: true, status: 200, json: async () => mockCandles };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "1m");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 243: Binance supports the fifteen-minute public timeframe
+  await runTest("Binance accepts the fifteen-minute timeframe", async () => {
+    const intervalMs = 15 * 60 * 1000;
+    const now = Date.now();
+    const currentInterval = Math.floor(now / intervalMs) * intervalMs;
+    const startTime = currentInterval - (30 * intervalMs);
+    const mockCandles = Array.from({ length: 30 }, (_, i) => {
+      const openTime = startTime + (i * intervalMs);
+      const open = 100 + (i * 0.1);
+      return [openTime, String(open), String(open + 1), String(open - 1), String(open + 0.5), String(10 + i), openTime + intervalMs - 1];
+    });
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=15m"));
+      return { ok: true, status: 200, json: async () => mockCandles };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "15min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "15m");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 244: Binance supports the one-hour public timeframe
+  await runTest("Binance accepts the one-hour timeframe", async () => {
+    const intervalMs = 60 * 60 * 1000;
+    const now = Date.now();
+    const currentInterval = Math.floor(now / intervalMs) * intervalMs;
+    const startTime = currentInterval - (30 * intervalMs);
+    const mockCandles = Array.from({ length: 30 }, (_, i) => {
+      const openTime = startTime + (i * intervalMs);
+      const open = 100 + (i * 0.1);
+      return [openTime, String(open), String(open + 1), String(open - 1), String(open + 0.5), String(10 + i), openTime + intervalMs - 1];
+    });
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=1h"));
+      return { ok: true, status: 200, json: async () => mockCandles };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1h", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "1h");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 245: Binance supports the four-hour public timeframe
+  await runTest("Binance accepts the four-hour timeframe", async () => {
+    const intervalMs = 4 * 60 * 60 * 1000;
+    const now = Date.now();
+    const currentInterval = Math.floor(now / intervalMs) * intervalMs;
+    const startTime = currentInterval - (30 * intervalMs);
+    const mockCandles = Array.from({ length: 30 }, (_, i) => {
+      const openTime = startTime + (i * intervalMs);
+      const open = 100 + (i * 0.1);
+      return [openTime, String(open), String(open + 1), String(open - 1), String(open + 0.5), String(10 + i), openTime + intervalMs - 1];
+    });
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=4h"));
+      return { ok: true, status: 200, json: async () => mockCandles };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "4h", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "4h");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 246: Non-canonical Binance timeframe aliases are rejected by the public API
+  await runTest("Binance rejects the non-canonical one-minute alias", async () => {
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1m", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Unsupported timeframe");
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
