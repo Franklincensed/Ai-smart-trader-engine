@@ -1119,10 +1119,11 @@ function bearishCandles() {
   candles[11].high = 25;
   candles[11].open = 15;
   candles[11].close = 21;
-  candles[12].high = 22;
+  // Keep the wick-only candle from becoming a confirmed swing high.
+  candles[12].high = 26;
   candles[12].open = 15;
   candles[12].close = 21;
-  candles[13].high = 24;
+  candles[13].high = 27;
   candles[13].low = 13;
   candles[13].open = 18;
   candles[13].close = 23;
