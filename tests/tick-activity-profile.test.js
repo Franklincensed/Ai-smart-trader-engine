@@ -3501,4 +3501,119 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 170 passed");
 }
 
-console.log("Tick Activity Profile tests 1-170 completed.");
+
+
+// TEST 171: UNRELATED CANDLE METADATA MUST NOT CHANGE THE PROFILE
+
+{
+  const plainCandles = createCandles();
+  const candlesWithMetadata = plainCandles.map((candle, index) => ({
+    ...candle,
+    volume: 999999,
+    symbol: "XAUUSD",
+    timeframe: "M5",
+    providerNote: `source-${index}`
+  }));
+
+  const plain = analyzeTickActivityProfile(plainCandles);
+  const withMetadata = analyzeTickActivityProfile(candlesWithMetadata);
+
+  assert.strictEqual(plain.success, true);
+  assert.strictEqual(withMetadata.success, true);
+  assert.deepStrictEqual(
+    withMetadata.tickActivityProfile,
+    plain.tickActivityProfile
+  );
+  assert.deepStrictEqual(withMetadata.statistics, plain.statistics);
+  console.log("Test 171 passed");
+}
+
+// TEST 172: TRAILING OPEN CANDLE MUST NOT REPLACE THE LATEST COMPLETED CLOSE
+
+{
+  const candles = createCandles();
+  candles[19].close = 104;
+  candles.push({
+    open: 105,
+    high: 500,
+    low: 1,
+    close: 450,
+    tickVolume: 100000,
+    isOpen: true
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.completedCandlesAnalyzed, 20);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 104);
+  console.log("Test 172 passed");
+}
+
+// TEST 173: OPEN CANDLE IN THE MIDDLE MUST BE EXCLUDED FROM ANALYSIS
+
+{
+  const candles = createCandles();
+  candles.splice(7, 0, {
+    open: 100,
+    high: 900,
+    low: 1,
+    close: 800,
+    tickVolume: 500000,
+    isOpen: true
+  });
+
+  const baseline = analyzeTickActivityProfile(createCandles());
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.completedCandlesAnalyzed, 20);
+  assert.deepStrictEqual(
+    result.tickActivityProfile.bins,
+    baseline.tickActivityProfile.bins
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    baseline.tickActivityProfile.latestClose
+  );
+  console.log("Test 173 passed");
+}
+
+// TEST 174: WHITESPACE-PADDED NUMERIC STRINGS MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = " 100 ";
+    candle.high = " 110 ";
+    candle.low = " 90 ";
+    candle.close = " 101 ";
+    candle.tickVolume = " 10.5 ";
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 210);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+  console.log("Test 174 passed");
+}
+
+// TEST 175: NEGATIVE NUMERIC-STRING TICK ACTIVITY MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "-0.25";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+  console.log("Test 175 passed");
+}
+
+console.log("Tick Activity Profile tests 1-175 completed.");
