@@ -600,7 +600,6 @@ async function runTests() {
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
 }
-}
 
 runTests().catch(error => {
   console.error(error);
