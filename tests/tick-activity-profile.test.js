@@ -3973,4 +3973,70 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 205 passed");
 }
 
-console.log("Tick Activity Profile tests 1-205 completed.");
+
+
+// TEST 206: POSITIVE-SIGNED ZERO OHLC PRICE STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].open = "+0";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+  console.log("Test 206 passed");
+}
+
+// TEST 207: WHITESPACE-PADDED MALFORMED EXPONENT TICK ACTIVITY MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = " 1e ";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 207 passed");
+}
+
+// TEST 208: UPPERCASE EXPONENT OHLC STRINGS MUST BE ACCEPTED
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = "1E2";
+    candle.high = "1.1E2";
+    candle.low = "9E1";
+    candle.close = "1.01E2";
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+  console.log("Test 208 passed");
+}
+
+// TEST 209: LEADING-DECIMAL OHLC AND TICK ACTIVITY STRINGS MUST BE ACCEPTED
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = "1.0";
+    candle.high = "1.1";
+    candle.low = ".9";
+    candle.close = "1.05";
+    candle.tickVolume = ".5";
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 10);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 1.05);
+  console.log("Test 209 passed");
+}
+
+// TEST 210: TRAILING-DECIMAL TICK ACTIVITY STRINGS MUST BE ACCEPTED
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.tickVolume = "10.";
+  });
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 200);
+  console.log("Test 210 passed");
+}
+
+console.log("Tick Activity Profile tests 1-210 completed.");
