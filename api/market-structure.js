@@ -24,9 +24,28 @@ module.exports = async (req, res) => {
       interval
     );
 
+    // Validate the provider response envelope before reading its fields.
+    if (
+      result == null ||
+      typeof result !== "object" ||
+      result.status !== 200 ||
+      result.body == null ||
+      typeof result.body !== "object" ||
+      Array.isArray(result.body)
+    ) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNAVAILABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        error: "Market data provider returned an invalid response"
+      });
+    }
+
     const market = result.body;
 
-    if (result.status !== 200 || market.success !== true) {
+    if (market.success !== true) {
       return res.status(200).json({
         success: false,
         status: "DATA_UNAVAILABLE",
