@@ -201,6 +201,18 @@ async function getBinanceCandles(symbol, interval) {
     }
 
     if (
+      !Number.isSafeInteger(candle.openTime) ||
+      !Number.isSafeInteger(candle.closeTime) ||
+      candle.openTime < 0 ||
+      candle.closeTime < 0
+    ) {
+      return {
+        success: false,
+        error: "Invalid Binance candle timestamps"
+      };
+    }
+
+    if (
       candle.closeTime !==
       candle.openTime + intervalMs - 1
     ) {
