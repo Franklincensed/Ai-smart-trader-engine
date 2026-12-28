@@ -4994,6 +4994,83 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 207: Binance rejects non-numeric opening prices
+  await runTest("Binance rejects non-numeric opening prices", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = "not-a-price";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 208: Binance rejects NaN high prices
+  await runTest("Binance rejects NaN high prices", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][2] = NaN;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 209: Binance rejects infinite low prices
+  await runTest("Binance rejects infinite low prices", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][3] = Infinity;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 210: Binance rejects null closing prices
+  await runTest("Binance rejects null closing prices", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][4] = null;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 211: Binance rejects non-numeric traded volume
+  await runTest("Binance rejects non-numeric traded volume", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][5] = "not-a-volume";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
