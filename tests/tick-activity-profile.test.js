@@ -3034,4 +3034,109 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 150 passed");
 }
 
-console.log("Tick Activity Profile tests 1-150 completed.");
+
+
+// TEST 151: IDENTICAL FULL-RANGE CANDLES MUST DISTRIBUTE ACTIVITY EVENLY
+
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.tickVolume = 10;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+
+  const expectedPerBin = result.statistics.totalTickActivity / 24;
+  for (const bin of result.tickActivityProfile.bins) {
+    assert.ok(Math.abs(bin.tickActivity - expectedPerBin) < 1e-8);
+  }
+  console.log("Test 151 passed");
+}
+
+// TEST 152: UNIFORM ACTIVITY PROFILE MUST NOT CREATE FALSE HVN OR LVN NODES
+
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.tickVolume = 10;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(result.tickActivityProfile.highActivityNodes, []);
+  assert.deepStrictEqual(result.tickActivityProfile.lowActivityNodes, []);
+  console.log("Test 152 passed");
+}
+
+// TEST 153: PROFILE BIN INDEXES MUST MATCH THEIR ARRAY POSITIONS
+
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+
+  result.tickActivityProfile.bins.forEach((bin, index) => {
+    assert.strictEqual(bin.index, index);
+  });
+  console.log("Test 153 passed");
+}
+
+// TEST 154: PARTIAL-RANGE CANDLE ACTIVITY MUST BE ALLOCATED ONLY TO OVERLAPPED BINS
+
+{
+  const baselineCandles = createCandles();
+  baselineCandles[0].low = 95;
+  baselineCandles[0].high = 105;
+  baselineCandles[0].open = 100;
+  baselineCandles[0].close = 101;
+  baselineCandles[0].tickVolume = 1;
+
+  const increasedCandles = baselineCandles.map(candle => ({ ...candle }));
+  increasedCandles[0].tickVolume = 1201;
+
+  const baseline = analyzeTickActivityProfile(baselineCandles);
+  const increased = analyzeTickActivityProfile(increasedCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(increased.success, true);
+
+  for (let i = 0; i < 24; i++) {
+    const difference =
+      increased.tickActivityProfile.bins[i].tickActivity -
+      baseline.tickActivityProfile.bins[i].tickActivity;
+
+    if (i >= 6 && i < 18) {
+      assert.ok(Math.abs(difference - 100) < 1e-8);
+    } else {
+      assert.ok(Math.abs(difference) < 1e-8);
+    }
+  }
+  console.log("Test 154 passed");
+}
+
+// TEST 155: HIGH- AND LOW-ACTIVITY NODE LISTS MUST BE SORTED BY BIN INDEX
+
+{
+  const candles = createCandles();
+  for (let i = 2; i < candles.length; i++) {
+    candles[i].low = 100;
+    candles[i].high = 100;
+    candles[i].open = 100;
+    candles[i].close = 100;
+  }
+
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, true);
+
+  for (const nodes of [
+    result.tickActivityProfile.highActivityNodes,
+    result.tickActivityProfile.lowActivityNodes
+  ]) {
+    for (let i = 1; i < nodes.length; i++) {
+      assert.ok(nodes[i - 1].index < nodes[i].index);
+    }
+  }
+  console.log("Test 155 passed");
+}
+
+console.log("Tick Activity Profile tests 1-155 completed.");
