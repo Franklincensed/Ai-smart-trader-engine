@@ -3703,4 +3703,54 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 180 passed");
 }
 
-console.log("Tick Activity Profile tests 1-180 completed.");
+// TEST 181: NAN NUMERIC TICK ACTIVITY MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = NaN;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Non-finite OHLC or tick activity data");
+  console.log("Test 181 passed");
+}
+
+// TEST 182: INFINITE NUMERIC TICK ACTIVITY MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = Infinity;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Non-finite OHLC or tick activity data");
+  console.log("Test 182 passed");
+}
+
+// TEST 183: OVERFLOWING EXPONENT TICK ACTIVITY STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1e309";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Non-finite OHLC or tick activity data");
+  console.log("Test 183 passed");
+}
+
+// TEST 184: NAN OHLC PRICE MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].high = NaN;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Non-finite OHLC or tick activity data");
+  console.log("Test 184 passed");
+}
+
+// TEST 185: INFINITE OHLC PRICE MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].low = Infinity;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Non-finite OHLC or tick activity data");
+  console.log("Test 185 passed");
+}
+
+console.log("Tick Activity Profile tests 1-185 completed.");
