@@ -9715,6 +9715,236 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 434: XAU/USD Biquote market supports a successful genuine Volume Profile
+  await runTest("XAU/USD returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "XAU/USD");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 435: EUR/USD Biquote market supports a successful genuine Volume Profile
+  await runTest("EUR/USD returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "EUR/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "EUR/USD");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 436: GBP/USD Biquote market supports a successful genuine Volume Profile
+  await runTest("GBP/USD returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "GBP/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "GBP/USD");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 437: USD/JPY Biquote market supports a successful genuine Volume Profile
+  await runTest("USD/JPY returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "USD/JPY", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "USD/JPY");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 438: AUD/USD Biquote market supports a successful genuine Volume Profile
+  await runTest("AUD/USD returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "AUD/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "AUD/USD");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 439: USD/CAD Biquote market supports a successful genuine Volume Profile
+  await runTest("USD/CAD returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "USD/CAD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "USD/CAD");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 440: USD/CHF Biquote market supports a successful genuine Volume Profile
+  await runTest("USD/CHF returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "USD/CHF", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "USD/CHF");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 441: NZD/USD Biquote market supports a successful genuine Volume Profile
+  await runTest("NZD/USD returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "NZD/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "NZD/USD");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 442: EUR/JPY Biquote market supports a successful genuine Volume Profile
+  await runTest("EUR/JPY returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "EUR/JPY", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "EUR/JPY");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+
+  // TEST 443: GBP/JPY Biquote market supports a successful genuine Volume Profile
+  await runTest("GBP/JPY returns a valid genuine-volume profile from Biquote", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "GBP/JPY", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Biquote");
+      assert.strictEqual(res.body.symbol, "GBP/JPY");
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
