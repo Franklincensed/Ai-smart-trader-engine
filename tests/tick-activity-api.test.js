@@ -6077,6 +6077,187 @@ await runTest("Activity node values match their profile bins", async () => {
     assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
   });
 
+
+
+  // TEST 272: Exactly 20 completed Binance candles plus one live candle are sufficient
+  await runTest("Exactly 20 completed Binance candles are sufficient when one live candle is present", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const allCandles = createBinanceKlines(intervalMs);
+    const currentInterval = Math.floor(fixedNow / intervalMs) * intervalMs;
+
+    for (const candle of allCandles) {
+      candle[0] += intervalMs;
+      candle[6] += intervalMs;
+    }
+
+    const mockCandles = allCandles.slice(-21);
+    assert.strictEqual(mockCandles.length, 21);
+    assert.strictEqual(mockCandles[19][0], currentInterval - intervalMs);
+    assert.strictEqual(mockCandles[20][0], currentInterval);
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 20);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 20);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 273: Fewer than 20 completed Binance candles are insufficient even when raw history has 21 rows
+  await runTest("Binance rejects 19 completed candles even when two unfinished candles bring history to 21 rows", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const allCandles = createBinanceKlines(intervalMs);
+    const currentInterval = Math.floor(fixedNow / intervalMs) * intervalMs;
+
+    for (const candle of allCandles) {
+      candle[0] += intervalMs;
+      candle[6] += intervalMs;
+    }
+
+    const mockCandles = allCandles.slice(-20);
+    const nextLiveCandle = mockCandles[mockCandles.length - 1].slice();
+    nextLiveCandle[0] += intervalMs;
+    nextLiveCandle[6] += intervalMs;
+    mockCandles.push(nextLiveCandle);
+
+    assert.strictEqual(mockCandles.length, 21);
+    assert.strictEqual(mockCandles[18][0], currentInterval - intervalMs);
+    assert.strictEqual(mockCandles[19][0], currentInterval);
+    assert.strictEqual(mockCandles[20][0], currentInterval + intervalMs);
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Insufficient completed Binance candles");
+      assert.strictEqual(res.body.completedCandles, 19);
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 274: Zero volume in any completed Binance candle invalidates genuine volume history
+  await runTest("Binance rejects zero volume in an earlier completed candle", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+    const currentInterval = Math.floor(fixedNow / intervalMs) * intervalMs;
+
+    for (const candle of mockCandles) {
+      candle[0] += intervalMs;
+      candle[6] += intervalMs;
+    }
+
+    assert.strictEqual(mockCandles[mockCandles.length - 1][0], currentInterval);
+    mockCandles[2][5] = "0";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Genuine Binance volume unavailable");
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 275: Negative volume in a completed Binance candle is rejected
+  await runTest("Binance rejects negative volume in a completed candle", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    for (const candle of mockCandles) {
+      candle[0] += intervalMs;
+      candle[6] += intervalMs;
+    }
+
+    mockCandles[5][5] = "-1";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Genuine Binance volume unavailable");
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 276: A very small positive volume remains valid genuine Binance volume
+  await runTest("Binance accepts a very small positive volume in completed history", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    for (const candle of mockCandles) {
+      candle[0] += intervalMs;
+      candle[6] += intervalMs;
+    }
+
+    mockCandles[0][5] = "0.00000001";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
