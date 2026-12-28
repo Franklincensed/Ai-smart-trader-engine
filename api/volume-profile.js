@@ -160,6 +160,9 @@ async function getBinanceCandles(symbol, interval) {
 
     if (
       candle.open <= 0 ||
+      candle.high <= 0 ||
+      candle.low <= 0 ||
+      candle.close <= 0 ||
       candle.high < candle.low ||
       candle.open > candle.high ||
       candle.open < candle.low ||
