@@ -4724,11 +4724,19 @@ function createPreciseValueAreaCandles() {
 // TEST 244: A CLOSE JUST BELOW VALUE AREA LOW MUST BE BELOW
 {
   const candles = createPreciseValueAreaCandles();
+
+  // Give the low-volume latest candle room below the Value Area
+  // without making its adjusted close fall outside its own range.
+  candles[19].low = 80;
+  candles[19].open = 80;
+
   const initial = analyzeTickActivityProfile(candles);
   assert.strictEqual(initial.success, true);
   const low = initial.tickActivityProfile.valueArea.low;
   const delta = Number.EPSILON * Math.max(1, Math.abs(low)) * 4;
-  candles[19].close = low - delta;
+  const adjustedClose = low - delta;
+  assert.ok(adjustedClose >= candles[19].low);
+  candles[19].close = adjustedClose;
 
   const result = analyzeTickActivityProfile(candles);
   assert.strictEqual(result.success, true);
