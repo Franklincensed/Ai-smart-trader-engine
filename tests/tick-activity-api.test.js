@@ -5919,6 +5919,53 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+  // TEST 262: Numeric market symbols are rejected before provider access
+  await runTest("Numeric market symbols are rejected", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: 12345, interval: "5min", profileType: "volume" } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.error, "Invalid market symbol");
+  });
+
+  // TEST 263: Numeric timeframes are rejected before provider access
+  await runTest("Numeric timeframes are rejected", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: 5, profileType: "tick-activity" } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.error, "Invalid timeframe");
+  });
+
+  // TEST 264: Whitespace-only market symbols are rejected
+  await runTest("Whitespace-only market symbols are rejected", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "   ", interval: "5min", profileType: "volume" } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.error, "Invalid market symbol");
+  });
+
+  // TEST 265: Whitespace-only timeframes are rejected
+  await runTest("Whitespace-only timeframes are rejected", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "   ", profileType: "volume" } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.error, "Invalid timeframe");
+  });
+
+  // TEST 266: Padded uppercase Volume profile type is normalized
+  await runTest("Padded uppercase Volume profile type is normalized", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "  VOLUME  " } }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.volumeField, "volume");
+    assert.strictEqual(res.body.tickVolumeUsed, false);
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
