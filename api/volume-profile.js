@@ -122,6 +122,31 @@ async function getBinanceCandles(symbol, interval) {
     };
   }
 
+  // Validate the raw kline structure before reading array positions or
+  // converting values. Malformed provider rows must fail closed as data
+  // errors instead of throwing an unexpected runtime exception.
+  const requiredKlineIndexes = [0, 1, 2, 3, 4, 5, 6];
+
+  if (
+    data.some(candle =>
+      !Array.isArray(candle) ||
+      candle.length < 7 ||
+      requiredKlineIndexes.some(index =>
+        candle[index] === null ||
+        candle[index] === undefined ||
+        (typeof candle[index] !== "number" &&
+          typeof candle[index] !== "string") ||
+        (typeof candle[index] === "string" &&
+          candle[index].trim() === "")
+      )
+    )
+  ) {
+    return {
+      success: false,
+      error: "Invalid Binance candle values"
+    };
+  }
+
   const now = Date.now();
 
   const candles = data.map(candle => ({
