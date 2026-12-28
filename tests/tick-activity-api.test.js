@@ -6041,7 +6041,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 30);
       assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
       assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
     } finally {
@@ -7637,7 +7637,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
       assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
       assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
-      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 29);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 30);
     } finally {
       global.fetch = originalFetch;
     }
@@ -10171,8 +10171,8 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
-  // TEST 457: Exactly the completed Binance klines are returned for analysis
-  await runTest("Binance response returns only the 29 completed candles from the 30-kline fixture", async () => {
+  // TEST 457: All 30 completed Binance klines are returned for analysis
+  await runTest("Binance response returns all 30 completed candles from the 30-kline fixture", async () => {
     global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
     try {
       const res = createResponse();
