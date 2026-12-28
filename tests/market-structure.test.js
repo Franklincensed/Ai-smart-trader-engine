@@ -787,10 +787,11 @@ function bearishCandles() {
 // TEST 58: A bullish BOS must identify the exact latest confirmed swing-high price as its broken level.
 {
   const candles = bullishCandles();
-  candles[12].high = 22;
+  // Keep the wick-only candle from becoming a confirmed swing high.
+  candles[12].high = 26;
   candles[12].open = 15;
   candles[12].close = 21;
-  candles[13].high = 24;
+  candles[13].high = 27;
   candles[13].low = 13;
   candles[13].open = 18;
   candles[13].close = 23;
@@ -1147,11 +1148,16 @@ function bearishCandles() {
 // TEST 84: A fresh confirmed swing high can produce a new break after an older level was consumed.
 {
   const candles = bullishConsumedLevelCandles();
-  // Make candle 11 a new confirmed swing high at 24.
+  // Confirm the new high at index 11 with two lower candles, then break it later.
   candles[12].high = 21;
-  candles[13].high = 26;
-  candles[13].open = 22;
-  candles[13].close = 25;
+  candles[13].high = 23;
+  candles[13].low = 13;
+  candles[13].open = 20;
+  candles[13].close = 22;
+  candles.push(
+    { open: 20, high: 22, low: 13, close: 20 },
+    { open: 23, high: 26, low: 19, close: 25 }
+  );
   const result = analyzeMarketStructure(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 11);
