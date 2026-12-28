@@ -3428,4 +3428,77 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 165 passed");
 }
 
-console.log("Tick Activity Profile tests 1-165 completed.");
+
+
+// TEST 166: NEGATIVE-ZERO NUMERIC TICK ACTIVITY MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = -0;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+  console.log("Test 166 passed");
+}
+
+// TEST 167: NEGATIVE-ZERO NUMERIC-STRING TICK ACTIVITY MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "-0";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Positive tick activity data is unavailable"
+  );
+  console.log("Test 167 passed");
+}
+
+// TEST 168: NEGATIVE-ZERO OHLC PRICE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].open = -0;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+  console.log("Test 168 passed");
+}
+
+// TEST 169: NUMERIC ISOPEN FLAG MUST NOT EXCLUDE A CANDLE
+
+{
+  const candles = createCandles();
+  candles[5].isOpen = 1;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.completedCandlesAnalyzed, 20);
+  console.log("Test 169 passed");
+}
+
+// TEST 170: STRING FALSE ISOPEN FLAG MUST NOT EXCLUDE A CANDLE
+
+{
+  const candles = createCandles();
+  candles[5].isOpen = "false";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.completedCandlesAnalyzed, 20);
+  console.log("Test 170 passed");
+}
+
+console.log("Tick Activity Profile tests 1-170 completed.");
