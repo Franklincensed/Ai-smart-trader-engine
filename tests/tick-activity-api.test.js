@@ -5968,9 +5968,12 @@ await runTest("Activity node values match their profile bins", async () => {
 
   // TEST 267: A zero-volume unfinished Binance candle does not invalidate completed history
   await runTest("A zero-volume unfinished Binance candle is excluded from volume validation", async () => {
-    const mockCandles = createBinanceKlines();
+    const originalDateNow = Date.now;
     const intervalMs = 5 * 60 * 1000;
-    const currentInterval = Math.floor(Date.now() / intervalMs) * intervalMs;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+    const currentInterval = Math.floor(fixedNow / intervalMs) * intervalMs;
     const liveCandle = mockCandles[mockCandles.length - 1];
     liveCandle[0] = currentInterval;
     liveCandle[6] = currentInterval + intervalMs - 1;
@@ -5990,14 +5993,18 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
     } finally {
       global.fetch = originalFetch;
+      Date.now = originalDateNow;
     }
   });
 
   // TEST 268: Binance profile analysis excludes the unfinished current candle
   await runTest("Binance excludes the unfinished current candle from profile analysis", async () => {
-    const mockCandles = createBinanceKlines();
+    const originalDateNow = Date.now;
     const intervalMs = 5 * 60 * 1000;
-    const currentInterval = Math.floor(Date.now() / intervalMs) * intervalMs;
+    const fixedNow = 1766920313000;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+    const currentInterval = Math.floor(fixedNow / intervalMs) * intervalMs;
     const liveCandle = mockCandles[mockCandles.length - 1];
     liveCandle[0] = currentInterval;
     liveCandle[6] = currentInterval + intervalMs - 1;
@@ -6017,6 +6024,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
     } finally {
       global.fetch = originalFetch;
+      Date.now = originalDateNow;
     }
   });
 
