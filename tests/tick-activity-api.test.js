@@ -10224,6 +10224,103 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 461: BTC/USD cannot use the Biquote-only Tick Activity Profile
+  await runTest("BTC/USD Tick Activity requests are rejected before Binance is called", async () => {
+    let fetchCalls = 0;
+    global.fetch = async () => {
+      fetchCalls++;
+      throw new Error("Binance must not be called for crypto Tick Activity");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "UNSUPPORTED_PROFILE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(fetchCalls, 0);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 462: BTCUSDT alias cannot bypass the crypto Tick Activity restriction
+  await runTest("BTCUSDT Tick Activity requests cannot bypass the crypto profile restriction", async () => {
+    let fetchCalls = 0;
+    global.fetch = async () => {
+      fetchCalls++;
+      throw new Error("Binance must not be called for crypto Tick Activity");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTCUSDT", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.status, "UNSUPPORTED_PROFILE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(fetchCalls, 0);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 463: ETH/USD cannot use the Biquote-only Tick Activity Profile
+  await runTest("ETH/USD Tick Activity requests are rejected before Binance is called", async () => {
+    let fetchCalls = 0;
+    global.fetch = async () => {
+      fetchCalls++;
+      throw new Error("Binance must not be called for crypto Tick Activity");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ETH/USD", interval: "15min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.status, "UNSUPPORTED_PROFILE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(fetchCalls, 0);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 464: ETHUSDT alias cannot bypass the crypto Tick Activity restriction
+  await runTest("ETHUSDT Tick Activity requests cannot bypass the crypto profile restriction", async () => {
+    let fetchCalls = 0;
+    global.fetch = async () => {
+      fetchCalls++;
+      throw new Error("Binance must not be called for crypto Tick Activity");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ETHUSDT", interval: "1h", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.status, "UNSUPPORTED_PROFILE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(fetchCalls, 0);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 465: Tick Activity profile names are normalized before crypto restriction checks
+  await runTest("Whitespace-padded uppercase Tick Activity profile is rejected for crypto", async () => {
+    let fetchCalls = 0;
+    global.fetch = async () => {
+      fetchCalls++;
+      throw new Error("Binance must not be called for crypto Tick Activity");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: " TICK-ACTIVITY " } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.status, "UNSUPPORTED_PROFILE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+      assert.strictEqual(fetchCalls, 0);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
