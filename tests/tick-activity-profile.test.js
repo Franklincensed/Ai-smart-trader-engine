@@ -2564,3 +2564,228 @@ console.log("Tick Activity Profile tests 1-125 completed.");
 }
 
 console.log("Tick Activity Profile tests 1-130 completed.");
+
+// TEST 131: REORDERING COMPLETED CANDLES MUST NOT CHANGE AGGREGATED PROFILE
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+
+  const reordered = [
+    ...candles.slice(0, 19).reverse(),
+    candles[19]
+  ];
+  const result = analyzeTickActivityProfile(reordered);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.tickActivityProfile.poc.index,
+    baseline.tickActivityProfile.poc.index
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.valueArea.lowerIndex,
+    baseline.tickActivityProfile.valueArea.lowerIndex
+  );
+  assert.strictEqual(
+    result.tickActivityProfile.valueArea.upperIndex,
+    baseline.tickActivityProfile.valueArea.upperIndex
+  );
+
+  for (let i = 0; i < 24; i++) {
+    assert.ok(
+      Math.abs(
+        result.tickActivityProfile.bins[i].tickActivity -
+        baseline.tickActivityProfile.bins[i].tickActivity
+      ) < 1e-8
+    );
+  }
+
+  assert.strictEqual(
+    result.tickActivityProfile.latestClose,
+    baseline.tickActivityProfile.latestClose
+  );
+
+  console.log("Test 131 passed");
+}
+
+// TEST 132: TRANSLATING ALL PRICES MUST PRESERVE ACTIVITY ALLOCATION
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+
+  const shiftedCandles = candles.map(candle => ({
+    ...candle,
+    open: candle.open + 500,
+    high: candle.high + 500,
+    low: candle.low + 500,
+    close: candle.close + 500
+  }));
+
+  const shifted = analyzeTickActivityProfile(shiftedCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(shifted.success, true);
+  assert.strictEqual(
+    shifted.tickActivityProfile.poc.index,
+    baseline.tickActivityProfile.poc.index
+  );
+  assert.strictEqual(
+    shifted.tickActivityProfile.valueArea.lowerIndex,
+    baseline.tickActivityProfile.valueArea.lowerIndex
+  );
+  assert.strictEqual(
+    shifted.tickActivityProfile.valueArea.upperIndex,
+    baseline.tickActivityProfile.valueArea.upperIndex
+  );
+
+  for (let i = 0; i < 24; i++) {
+    assert.ok(
+      Math.abs(
+        shifted.tickActivityProfile.bins[i].tickActivity -
+        baseline.tickActivityProfile.bins[i].tickActivity
+      ) < 1e-8
+    );
+    assert.ok(
+      Math.abs(
+        shifted.tickActivityProfile.bins[i].low -
+        baseline.tickActivityProfile.bins[i].low - 500
+      ) < 1e-8
+    );
+    assert.ok(
+      Math.abs(
+        shifted.tickActivityProfile.bins[i].high -
+        baseline.tickActivityProfile.bins[i].high - 500
+      ) < 1e-8
+    );
+  }
+
+  console.log("Test 132 passed");
+}
+
+// TEST 133: SCALING ALL PRICES MUST PRESERVE ACTIVITY ALLOCATION
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+
+  const scaledCandles = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 10,
+    high: candle.high * 10,
+    low: candle.low * 10,
+    close: candle.close * 10
+  }));
+
+  const scaled = analyzeTickActivityProfile(scaledCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(scaled.success, true);
+  assert.strictEqual(
+    scaled.tickActivityProfile.poc.index,
+    baseline.tickActivityProfile.poc.index
+  );
+  assert.strictEqual(
+    scaled.tickActivityProfile.valueArea.lowerIndex,
+    baseline.tickActivityProfile.valueArea.lowerIndex
+  );
+  assert.strictEqual(
+    scaled.tickActivityProfile.valueArea.upperIndex,
+    baseline.tickActivityProfile.valueArea.upperIndex
+  );
+
+  for (let i = 0; i < 24; i++) {
+    assert.ok(
+      Math.abs(
+        scaled.tickActivityProfile.bins[i].tickActivity -
+        baseline.tickActivityProfile.bins[i].tickActivity
+      ) < 1e-8
+    );
+    assert.ok(
+      Math.abs(
+        scaled.tickActivityProfile.bins[i].low -
+        baseline.tickActivityProfile.bins[i].low * 10
+      ) < 1e-8
+    );
+    assert.ok(
+      Math.abs(
+        scaled.tickActivityProfile.bins[i].high -
+        baseline.tickActivityProfile.bins[i].high * 10
+      ) < 1e-8
+    );
+  }
+
+  console.log("Test 133 passed");
+}
+
+// TEST 134: SPLITTING ONE CANDLE'S ACTIVITY MUST PRESERVE THE PROFILE
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+
+  const splitCandles = candles.map(candle => ({ ...candle }));
+  const splitCandle = { ...splitCandles[5] };
+  splitCandle.tickVolume /= 2;
+  splitCandles[5].tickVolume /= 2;
+  splitCandles.splice(6, 0, splitCandle);
+
+  const result = analyzeTickActivityProfile(splitCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.statistics.completedCandlesAnalyzed,
+    21
+  );
+  assert.ok(
+    Math.abs(
+      result.statistics.totalTickActivity -
+      baseline.statistics.totalTickActivity
+    ) < 1e-8
+  );
+
+  for (let i = 0; i < 24; i++) {
+    assert.ok(
+      Math.abs(
+        result.tickActivityProfile.bins[i].tickActivity -
+        baseline.tickActivityProfile.bins[i].tickActivity
+      ) < 1e-8
+    );
+  }
+
+  console.log("Test 134 passed");
+}
+
+// TEST 135: TRADED-VOLUME FIELD MUST NOT CHANGE TICK-ACTIVITY PROFILE
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+
+  const changedVolumeCandles = candles.map((candle, index) => ({
+    ...candle,
+    volume: (index + 1) * 1000000
+  }));
+
+  const changed = analyzeTickActivityProfile(changedVolumeCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(changed.success, true);
+  assert.strictEqual(
+    changed.statistics.totalTickActivity,
+    baseline.statistics.totalTickActivity
+  );
+
+  for (let i = 0; i < 24; i++) {
+    assert.strictEqual(
+      changed.tickActivityProfile.bins[i].tickActivity,
+      baseline.tickActivityProfile.bins[i].tickActivity
+    );
+  }
+
+  console.log("Test 135 passed");
+}
+
+console.log("Tick Activity Profile tests 1-135 completed.");
