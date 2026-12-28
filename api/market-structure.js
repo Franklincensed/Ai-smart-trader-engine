@@ -57,7 +57,7 @@ module.exports = async (req, res) => {
 
     // Use completed candles only.
     const completedCandles = (market.values || []).filter(
-      candle => candle.isOpen !== true
+      candle => candle == null || candle.isOpen !== true
     );
 
     if (completedCandles.length < 12) {
