@@ -3274,4 +3274,149 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 160 passed");
 }
 
-console.log("Tick Activity Profile tests 1-160 completed.");
+
+
+// TEST 161: REORDERING COMPLETED CANDLES MUST NOT CHANGE BIN ACTIVITY
+
+{
+  const candles = createCandles();
+  candles[0].low = 94;
+  candles[0].high = 106;
+  candles[1].low = 97;
+  candles[1].high = 103;
+
+  const original = analyzeTickActivityProfile(candles);
+  const reordered = analyzeTickActivityProfile([...candles].reverse());
+
+  assert.strictEqual(original.success, true);
+  assert.strictEqual(reordered.success, true);
+  assert.deepStrictEqual(
+    reordered.tickActivityProfile.bins,
+    original.tickActivityProfile.bins
+  );
+  assert.strictEqual(
+    reordered.statistics.totalTickActivity,
+    original.statistics.totalTickActivity
+  );
+  console.log("Test 161 passed");
+}
+
+// TEST 162: EXTREME UNFINISHED CANDLE MUST NOT EXPAND THE PROFILE PRICE RANGE
+
+{
+  const candles = createCandles();
+  const baseline = analyzeTickActivityProfile(candles);
+
+  const withOpenCandle = [...candles, {
+    open: 500,
+    high: 1000,
+    low: 1,
+    close: 900,
+    tickVolume: 999999,
+    isOpen: true
+  }];
+  const result = analyzeTickActivityProfile(withOpenCandle);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(
+    result.tickActivityProfile.bins,
+    baseline.tickActivityProfile.bins
+  );
+  assert.deepStrictEqual(
+    result.tickActivityProfile.valueArea,
+    baseline.tickActivityProfile.valueArea
+  );
+  assert.deepStrictEqual(
+    result.tickActivityProfile.poc,
+    baseline.tickActivityProfile.poc
+  );
+  console.log("Test 162 passed");
+}
+
+// TEST 163: NUMERIC-STRING OHLC VALUES MUST PRESERVE THE PROFILE
+
+{
+  const numericCandles = createCandles();
+  const stringCandles = numericCandles.map(candle => ({
+    ...candle,
+    open: String(candle.open),
+    high: String(candle.high),
+    low: String(candle.low),
+    close: String(candle.close)
+  }));
+
+  const numeric = analyzeTickActivityProfile(numericCandles);
+  const strings = analyzeTickActivityProfile(stringCandles);
+
+  assert.strictEqual(numeric.success, true);
+  assert.strictEqual(strings.success, true);
+  assert.deepStrictEqual(
+    strings.tickActivityProfile.bins,
+    numeric.tickActivityProfile.bins
+  );
+  assert.strictEqual(
+    strings.statistics.totalTickActivity,
+    numeric.statistics.totalTickActivity
+  );
+  console.log("Test 163 passed");
+}
+
+// TEST 164: NUMERIC-STRING TICK VOLUMES MUST PRESERVE THE PROFILE
+
+{
+  const numericCandles = createCandles();
+  const stringCandles = numericCandles.map(candle => ({
+    ...candle,
+    tickVolume: String(candle.tickVolume)
+  }));
+
+  const numeric = analyzeTickActivityProfile(numericCandles);
+  const strings = analyzeTickActivityProfile(stringCandles);
+
+  assert.strictEqual(numeric.success, true);
+  assert.strictEqual(strings.success, true);
+  assert.deepStrictEqual(
+    strings.tickActivityProfile.bins,
+    numeric.tickActivityProfile.bins
+  );
+  assert.strictEqual(
+    strings.statistics.totalTickActivity,
+    numeric.statistics.totalTickActivity
+  );
+  console.log("Test 164 passed");
+}
+
+// TEST 165: FRACTIONAL TICK ACTIVITY MUST BE CONSERVED ACROSS PROFILE BINS
+
+{
+  const candles = createCandles();
+  candles.forEach((candle, index) => {
+    candle.tickVolume = 0.125 + index * 0.0375;
+    candle.low = 91 + (index % 4);
+    candle.high = 109 - (index % 3);
+    candle.open = candle.low + (candle.high - candle.low) * 0.25;
+    candle.close = candle.low + (candle.high - candle.low) * 0.75;
+  });
+
+  const expectedTotal = candles.reduce(
+    (sum, candle) => sum + candle.tickVolume,
+    0
+  );
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  const actualTotal = result.tickActivityProfile.bins.reduce(
+    (sum, bin) => sum + bin.tickActivity,
+    0
+  );
+  assert.ok(Math.abs(actualTotal - expectedTotal) < 1e-8);
+  assert.ok(
+    result.tickActivityProfile.bins.every(
+      bin => Number.isFinite(bin.tickActivity) && bin.tickActivity >= 0
+    )
+  );
+  console.log("Test 165 passed");
+}
+
+console.log("Tick Activity Profile tests 1-165 completed.");
