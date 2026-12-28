@@ -26,6 +26,25 @@ function bullishCandles() {
   );
 }
 
+
+function bullishConsumedLevelCandles() {
+  const candles = bullishCandles();
+  // The confirmed swing high remains 22 at index 8.
+  // Price closes above it at index 11, returns below, then crosses again.
+  candles[11].high = 24;
+  candles[11].open = 22;
+  candles[11].close = 23;
+  candles[12].high = 21;
+  candles[12].low = 13;
+  candles[12].open = 18;
+  candles[12].close = 20;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 20;
+  candles[13].close = 23;
+  return candles;
+}
+
 function bearishCandles() {
   return buildCandles(
     [10, 11, 12, 22, 12, 11, 13, 14, 20, 14, 13, 12, 11, 10],
@@ -1083,4 +1102,84 @@ function bearishCandles() {
   console.log("Test 80 passed");
 }
 
-console.log("Market Structure tests 1-80 completed.");
+// TEST 81: A previously broken swing high must not generate a second break after a retest.
+{
+  const result = analyzeMarketStructure(bullishConsumedLevelCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.price, 22);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 81 passed");
+}
+
+// TEST 82: A prior wick above a swing high does not consume the level when its candle closes below.
+{
+  const candles = bullishCandles();
+  candles[11].high = 25;
+  candles[11].open = 15;
+  candles[11].close = 21;
+  candles[12].high = 22;
+  candles[12].open = 15;
+  candles[12].close = 21;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 18;
+  candles[13].close = 23;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 22);
+  console.log("Test 82 passed");
+}
+
+// TEST 83: A prior gap-close above the swing high consumes that level.
+{
+  const candles = bullishConsumedLevelCandles();
+  candles[11].open = 23;
+  candles[11].high = 25;
+  candles[11].close = 24;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 83 passed");
+}
+
+// TEST 84: A fresh confirmed swing high can produce a new break after an older level was consumed.
+{
+  const candles = bullishConsumedLevelCandles();
+  // Make candle 11 a new confirmed swing high at 24.
+  candles[12].high = 21;
+  candles[13].high = 26;
+  candles[13].open = 22;
+  candles[13].close = 25;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 11);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.price, 24);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 24);
+  console.log("Test 84 passed");
+}
+
+// TEST 85: A close exactly at the swing-high level does not count as a prior break.
+{
+  const candles = bullishCandles();
+  candles[11].high = 24;
+  candles[11].open = 20;
+  candles[11].close = 22;
+  candles[12].high = 21;
+  candles[12].low = 13;
+  candles[12].open = 18;
+  candles[12].close = 20;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 20;
+  candles[13].close = 23;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 22);
+  console.log("Test 85 passed");
+}
+
+console.log("Market Structure tests 1-85 completed.");
