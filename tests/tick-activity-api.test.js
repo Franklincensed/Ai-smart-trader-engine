@@ -7664,100 +7664,94 @@ await runTest("Activity node values match their profile bins", async () => {
 
 
 
-  // TEST 339: Binance maps the one-minute timeframe to its native interval
-  await runTest("Binance maps the one-minute profile timeframe to 1m", async () => {
-    const intervalMs = 60 * 1000;
-    global.fetch = async url => {
-      assert.ok(url.includes("interval=1m"));
-      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
-    };
-    try {
-      const res = createResponse();
-      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1min", profileType: "volume" } }, res);
-      assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.interval, "1m");
-      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
 
-  // TEST 340: Binance maps the fifteen-minute timeframe to its native interval
-  await runTest("Binance maps the fifteen-minute profile timeframe to 15m", async () => {
-    const intervalMs = 15 * 60 * 1000;
-    global.fetch = async url => {
-      assert.ok(url.includes("interval=15m"));
-      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
-    };
-    try {
-      const res = createResponse();
-      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "15min", profileType: "volume" } }, res);
-      assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.interval, "15m");
-      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-
-  // TEST 341: Binance maps the one-hour timeframe to its native interval
-  await runTest("Binance maps the one-hour profile timeframe to 1h", async () => {
-    const intervalMs = 60 * 60 * 1000;
-    global.fetch = async url => {
-      assert.ok(url.includes("interval=1h"));
-      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
-    };
-    try {
-      const res = createResponse();
-      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1h", profileType: "volume" } }, res);
-      assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.interval, "1h");
-      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-
-  // TEST 342: Binance maps the four-hour timeframe to its native interval
-  await runTest("Binance maps the four-hour profile timeframe to 4h", async () => {
-    const intervalMs = 4 * 60 * 60 * 1000;
-    global.fetch = async url => {
-      assert.ok(url.includes("interval=4h"));
-      return { ok: true, status: 200, json: async () => createBinanceKlines(intervalMs) };
-    };
-    try {
-      const res = createResponse();
-      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "4h", profileType: "volume" } }, res);
-      assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.interval, "4h");
-      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-
-  // TEST 343: Zero volume on an excluded live candle does not invalidate completed candles
-  await runTest("Binance ignores zero traded volume on the excluded live candle", async () => {
-    const intervalMs = 5 * 60 * 1000;
-    const mockCandles = createBinanceKlines(intervalMs).map(candle => {
-      const shifted = [...candle];
-      shifted[0] += intervalMs;
-      shifted[6] += intervalMs;
-      return shifted;
-    });
-    mockCandles[mockCandles.length - 1][5] = "0";
+  // TEST 339: Binance rejects a top-level object instead of a kline array
+  await runTest("Binance rejects a non-array top-level market-data response", async () => {
     global.fetch = async () => ({
       ok: true,
       status: 200,
-      json: async () => mockCandles
+      json: async () => ({ data: createBinanceKlines() })
     });
     try {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
-      assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
-      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
-      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "CRYPTO_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Insufficient Binance candle history");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 340: Binance rejects a null top-level market-data response
+  await runTest("Binance rejects a null top-level market-data response", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => null
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "CRYPTO_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Insufficient Binance candle history");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 341: Binance rate limiting is reported as unavailable market data
+  await runTest("Binance HTTP 429 rate limiting is handled as unavailable market data", async () => {
+    global.fetch = async () => ({
+      ok: false,
+      status: 429,
+      json: async () => ({})
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "CRYPTO_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Binance market data unavailable");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 342: A rejected Binance network request is contained by the API handler
+  await runTest("Binance network request failures are returned as a controlled API error", async () => {
+    global.fetch = async () => {
+      throw new Error("Simulated Binance network failure");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 500);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+      assert.strictEqual(res.body.details, "Simulated Binance network failure");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 343: Binance JSON parsing failures are contained by the API handler
+  await runTest("Binance JSON parsing failures are returned as a controlled API error", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new Error("Simulated invalid Binance JSON");
+      }
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 500);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+      assert.strictEqual(res.body.details, "Simulated invalid Binance JSON");
     } finally {
       global.fetch = originalFetch;
     }
