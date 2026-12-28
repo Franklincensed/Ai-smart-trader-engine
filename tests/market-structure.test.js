@@ -981,6 +981,106 @@ function bearishCandles() {
   console.log("Test 70 passed");
 }
 
-console.log("Market Structure tests 1-70 completed.");
 
 
+// TEST 71: A null candle entry must be rejected safely instead of throwing.
+{
+  const candles = bullishCandles();
+  candles[5] = null;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 71 passed");
+}
+
+// TEST 72: An undefined candle entry must be rejected safely.
+{
+  const candles = bullishCandles();
+  candles[5] = undefined;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 72 passed");
+}
+
+// TEST 73: A sparse candle array must be rejected rather than skipping its missing slot.
+{
+  const candles = bullishCandles();
+  delete candles[5];
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 73 passed");
+}
+
+// TEST 74: An array used as a candle record must be rejected.
+{
+  const candles = bullishCandles();
+  candles[5] = [15, 16, 14, 15];
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 74 passed");
+}
+
+// TEST 75: A string used as a candle record must be rejected.
+{
+  const candles = bullishCandles();
+  candles[5] = "not-a-candle";
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 75 passed");
+}
+
+// TEST 76: A numeric primitive used as a candle record must be rejected.
+{
+  const candles = bullishCandles();
+  candles[5] = 123;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 76 passed");
+}
+
+// TEST 77: A boolean used as a candle record must be rejected.
+{
+  const candles = bullishCandles();
+  candles[5] = false;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 77 passed");
+}
+
+// TEST 78: A Date object without OHLC fields must be rejected as a candle.
+{
+  const candles = bullishCandles();
+  candles[5] = new Date("2026-12-28T00:00:00Z");
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 78 passed");
+}
+
+// TEST 79: An object with missing OHLC fields must be rejected.
+{
+  const candles = bullishCandles();
+  candles[5] = { open: 10, high: 12, low: 9 };
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 79 passed");
+}
+
+// TEST 80: A candle entry with a non-finite OHLC value must be rejected.
+{
+  const candles = bullishCandles();
+  candles[5] = { ...candles[5], close: NaN };
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 80 passed");
+}
+
+console.log("Market Structure tests 1-80 completed.");
