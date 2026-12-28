@@ -3853,4 +3853,56 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 195 passed");
 }
 
-console.log("Tick Activity Profile tests 1-195 completed.");
+
+
+// TEST 196: MALFORMED EXPONENT OHLC PRICE STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].open = "1e";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 196 passed");
+}
+
+// TEST 197: HEXADECIMAL OHLC PRICE STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].high = "0x6e";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 197 passed");
+}
+
+// TEST 198: COMMA-FORMATTED OHLC PRICE STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].low = "90,0";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 198 passed");
+}
+
+// TEST 199: UNDERFLOWING OHLC PRICE STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].open = "1e-9999";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC price data");
+  console.log("Test 199 passed");
+}
+
+// TEST 200: UNDERFLOWING TICK ACTIVITY STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1e-9999";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Positive tick activity data is unavailable");
+  console.log("Test 200 passed");
+}
+
+console.log("Tick Activity Profile tests 1-200 completed.");
