@@ -1315,4 +1315,28 @@ function bearishCandles() {
   console.log("Test 93 passed");
 }
 
-console.log("Market Structure tests 1-93 completed.");
+
+
+// TEST 94: Equality with the first candle to the right invalidates a swing high.
+{
+  const candles = bullishCandles();
+  candles[9].high = 22;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingHighsFound, 1);
+  console.log("Test 94 passed");
+}
+
+// TEST 95: Equality with the first candle to the right invalidates a swing low.
+{
+  const candles = bullishCandles();
+  candles[10].low = 8;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingLowsFound, 1);
+  console.log("Test 95 passed");
+}
+
+console.log("Market Structure tests 1-95 completed.");
