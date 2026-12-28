@@ -5456,6 +5456,87 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 237: Binance rejects an opening price below the candle low
+  await runTest("Binance rejects an opening price below the candle low", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = String(Number(mockCandles[10][3]) - 1);
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 238: Binance rejects a closing price above the candle high
+  await runTest("Binance rejects a closing price above the candle high", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][4] = String(Number(mockCandles[10][2]) + 1);
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance OHLC data");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 239: Binance accepts a flat candle with identical positive OHLC prices
+  await runTest("Binance accepts a flat candle with identical positive OHLC prices", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = "100";
+    mockCandles[10][2] = "100";
+    mockCandles[10][3] = "100";
+    mockCandles[10][4] = "100";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 240: Binance accepts numeric OHLC values without string conversion
+  await runTest("Binance accepts numeric OHLC values", async () => {
+    const mockCandles = createBinanceKlines();
+    for (const index of [1, 2, 3, 4]) {
+      mockCandles[10][index] = Number(mockCandles[10][index]);
+    }
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 241: Binance accepts whitespace-padded numeric OHLC strings
+  await runTest("Binance accepts whitespace-padded numeric OHLC strings", async () => {
+    const mockCandles = createBinanceKlines();
+    for (const index of [1, 2, 3, 4]) {
+      mockCandles[10][index] = " " + mockCandles[10][index] + " ";
+    }
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
