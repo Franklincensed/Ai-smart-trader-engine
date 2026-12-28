@@ -84,7 +84,8 @@ let mockMarketData = {
       freshness: "FRESH"
     },
     dataQuality: {
-      hasMissingCandles: false
+      hasMissingCandles: false,
+      allCandlesValid: true
     }
   }
 };
