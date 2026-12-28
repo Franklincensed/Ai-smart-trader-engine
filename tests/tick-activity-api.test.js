@@ -8886,6 +8886,114 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 399: A profile bin cannot be classified as both an HVN and an LVN
+  await runTest("Biquote Volume Profile keeps high and low volume node categories disjoint", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      const highPrices = new Set(profile.highVolumeNodes.map(node => node.price));
+      for (const node of profile.lowVolumeNodes) {
+        assert.ok(!highPrices.has(node.price), "A node cannot be both high-volume and low-volume");
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 400: Uniformly distributed volume does not create false HVNs
+  await runTest("Biquote Volume Profile reports no HVNs for a uniform volume distribution", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map(candle => ({
+      ...candle,
+      open: 100,
+      high: 110,
+      low: 90,
+      close: 100,
+      volume: candle.isOpen === true ? 0 : 10
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.ok(res.body.analysis.volumeProfile.bins.every(bin => Math.abs(bin.volume - res.body.analysis.volumeProfile.bins[0].volume) <= 1e-9));
+      assert.deepStrictEqual(res.body.analysis.volumeProfile.highVolumeNodes, []);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 401: Uniformly distributed volume does not create false LVNs
+  await runTest("Biquote Volume Profile reports no LVNs for a uniform volume distribution", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map(candle => ({
+      ...candle,
+      open: 100,
+      high: 110,
+      low: 90,
+      close: 100,
+      volume: candle.isOpen === true ? 0 : 10
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.ok(res.body.analysis.volumeProfile.bins.every(bin => Math.abs(bin.volume - res.body.analysis.volumeProfile.bins[0].volume) <= 1e-9));
+      assert.deepStrictEqual(res.body.analysis.volumeProfile.lowVolumeNodes, []);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 402: Every HVN entry exposes exactly the documented price and volume fields
+  await runTest("Biquote Volume Profile high volume node entries expose the expected fields", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      for (const node of res.body.analysis.volumeProfile.highVolumeNodes) {
+        assert.deepStrictEqual(Object.keys(node).sort(), ["price", "volume"]);
+        assert.ok(Number.isFinite(node.price));
+        assert.ok(Number.isFinite(node.volume));
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 403: Every LVN entry exposes exactly the documented price and volume fields
+  await runTest("Biquote Volume Profile low volume node entries expose the expected fields", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      for (const node of res.body.analysis.volumeProfile.lowVolumeNodes) {
+        assert.deepStrictEqual(Object.keys(node).sort(), ["price", "volume"]);
+        assert.ok(Number.isFinite(node.price));
+        assert.ok(Number.isFinite(node.volume));
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
