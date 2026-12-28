@@ -1701,15 +1701,15 @@ function bearishCandles() {
   // Index 5 is a candidate swing low at 7, but index 7 is its second
   // right-hand confirmation candle. The bullish break occurs at index 6,
   // before that swing low is confirmed.
-  candles[6].high = 22;
+  candles[6].high = 21;
   candles[6].open = 15;
   candles[6].close = 21;
   candles.push({ open: 7, high: 9, low: 5, close: 6 });
 
   const result = analyzeMarketStructure(candles);
   assert.strictEqual(result.success, true, JSON.stringify(result));
-  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_CHOCH");
-  assert.strictEqual(result.marketStructure.brokenLevel, 8);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
   console.log("Test 118 passed");
 }
 
