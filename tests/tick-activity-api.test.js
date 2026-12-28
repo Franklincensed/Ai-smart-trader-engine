@@ -9098,6 +9098,177 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 409: Point candles at separated prices populate only their corresponding bins
+  await runTest("Biquote Volume Profile allocates separated point-candle activity to only two bins", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const sparseValues = completed.map((candle, index) => {
+      const price = index < Math.ceil(completed.length / 2) ? 95 : 105;
+      return {
+        ...candle,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 10,
+        isOpen: false
+      };
+    });
+    mockMarketData.body.values = [
+      ...sparseValues,
+      ...originalValues.filter(candle => candle.isOpen === true)
+    ];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      assert.strictEqual(bins.filter(bin => bin.volume > 0).length, 2);
+      assert.strictEqual(bins[0].volume, 10 * Math.ceil(completed.length / 2));
+      assert.strictEqual(bins[bins.length - 1].volume, 10 * Math.floor(completed.length / 2));
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 410: Empty bins remain excluded from Low Volume Nodes
+  await runTest("Biquote Volume Profile excludes zero-volume bins from low volume nodes", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const sparseValues = completed.map((candle, index) => {
+      const price = index < Math.ceil(completed.length / 2) ? 95 : 105;
+      return {
+        ...candle,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 10,
+        isOpen: false
+      };
+    });
+    mockMarketData.body.values = [
+      ...sparseValues,
+      ...originalValues.filter(candle => candle.isOpen === true)
+    ];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      const zeroVolumeMidpoints = new Set(profile.bins.filter(bin => bin.volume === 0).map(bin => bin.midpoint));
+      assert.ok(zeroVolumeMidpoints.size > 0);
+      for (const node of profile.lowVolumeNodes) {
+        assert.ok(!zeroVolumeMidpoints.has(node.price));
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 411: Empty bins remain excluded from High Volume Nodes
+  await runTest("Biquote Volume Profile excludes zero-volume bins from high volume nodes", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const sparseValues = completed.map((candle, index) => {
+      const price = index < Math.ceil(completed.length / 2) ? 95 : 105;
+      return {
+        ...candle,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 10,
+        isOpen: false
+      };
+    });
+    mockMarketData.body.values = [
+      ...sparseValues,
+      ...originalValues.filter(candle => candle.isOpen === true)
+    ];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      const zeroVolumeMidpoints = new Set(profile.bins.filter(bin => bin.volume === 0).map(bin => bin.midpoint));
+      assert.ok(zeroVolumeMidpoints.size > 0);
+      for (const node of profile.highVolumeNodes) {
+        assert.ok(!zeroVolumeMidpoints.has(node.price));
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 412: Sparse profile volume totals equal the sum of all completed candle volumes
+  await runTest("Biquote Volume Profile conserves volume in a sparse two-price distribution", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const sparseValues = completed.map((candle, index) => {
+      const price = index < Math.ceil(completed.length / 2) ? 95 : 105;
+      return {
+        ...candle,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 10,
+        isOpen: false
+      };
+    });
+    mockMarketData.body.values = [
+      ...sparseValues,
+      ...originalValues.filter(candle => candle.isOpen === true)
+    ];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const expectedTotal = sparseValues.reduce((sum, candle) => sum + candle.volume, 0);
+      assert.ok(Math.abs(res.body.analysis.statistics.totalVolume - expectedTotal) <= 1e-9);
+      const binTotal = res.body.analysis.volumeProfile.bins.reduce((sum, bin) => sum + bin.volume, 0);
+      assert.ok(Math.abs(binTotal - expectedTotal) <= 1e-9);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 413: The POC must be one of the bins that actually received volume
+  await runTest("Biquote Volume Profile places POC inside an occupied bin for sparse activity", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const sparseValues = completed.map((candle, index) => {
+      const price = index < Math.ceil(completed.length / 2) ? 95 : 105;
+      return {
+        ...candle,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 10,
+        isOpen: false
+      };
+    });
+    mockMarketData.body.values = [
+      ...sparseValues,
+      ...originalValues.filter(candle => candle.isOpen === true)
+    ];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      const pocBin = profile.bins[res.body.analysis.statistics.pocIndex];
+      assert.ok(pocBin.volume > 0);
+      assert.strictEqual(profile.poc.price, pocBin.midpoint);
+      assert.strictEqual(profile.poc.volume, pocBin.volume);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
