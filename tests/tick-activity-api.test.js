@@ -5966,6 +5966,87 @@ await runTest("Activity node values match their profile bins", async () => {
     assert.strictEqual(res.body.tickVolumeUsed, false);
   });
 
+  // TEST 267: A zero-volume unfinished Binance candle does not invalidate completed history
+  await runTest("A zero-volume unfinished Binance candle is excluded from volume validation", async () => {
+    const mockCandles = createBinanceKlines();
+    const intervalMs = 5 * 60 * 1000;
+    const currentInterval = Math.floor(Date.now() / intervalMs) * intervalMs;
+    const liveCandle = mockCandles[mockCandles.length - 1];
+    liveCandle[0] = currentInterval;
+    liveCandle[6] = currentInterval + intervalMs - 1;
+    liveCandle[5] = "0";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 268: Binance profile analysis excludes the unfinished current candle
+  await runTest("Binance excludes the unfinished current candle from profile analysis", async () => {
+    const mockCandles = createBinanceKlines();
+    const intervalMs = 5 * 60 * 1000;
+    const currentInterval = Math.floor(Date.now() / intervalMs) * intervalMs;
+    const liveCandle = mockCandles[mockCandles.length - 1];
+    liveCandle[0] = currentInterval;
+    liveCandle[6] = currentInterval + intervalMs - 1;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 269: The API applies both default query parameters when query is absent
+  await runTest("Absent query parameters use the default market and timeframe", async () => {
+    const res = createResponse();
+    await handler({ method: "GET" }, res);
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
+    assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+  });
+
+  // TEST 270: An explicitly undefined query object safely uses defaults
+  await runTest("An undefined query object safely uses API defaults", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: undefined }, res);
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
+    assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+  });
+
+  // TEST 271: A null query object safely uses defaults
+  await runTest("A null query object safely uses API defaults", async () => {
+    const res = createResponse();
+    await handler({ method: "GET", query: null }, res);
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
+    assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
