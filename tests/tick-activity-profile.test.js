@@ -899,7 +899,7 @@ console.log("First 5 Tick Activity Profile tests completed.");
   console.log("Test 48 passed");
 }
 
-// TEST 49: VERY SMALL POSITIVE TICK ACTIVITY
+// TEST 49: SUBNORMAL TICK ACTIVITY MUST BE REJECTED WHEN BIN ALLOCATION UNDERFLOWS
 
 {
   const candles = createCandles();
@@ -910,9 +910,10 @@ console.log("First 5 Tick Activity Profile tests completed.");
 
   const result = analyzeTickActivityProfile(candles);
 
-  assert.strictEqual(result.success, true);
-  assert.ok(
-    result.statistics.totalTickActivity > 0
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Tick activity allocation precision loss"
   );
 
   console.log("Test 49 passed");
