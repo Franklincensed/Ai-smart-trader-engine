@@ -7560,6 +7560,100 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 334: Binance requests market data without using a cached response
+  await runTest("Binance market-data requests explicitly disable caching", async () => {
+    global.fetch = async (url, options) => {
+      assert.ok(url.includes("/api/v3/klines"));
+      assert.strictEqual(options.cache, "no-store");
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 335: Binance requests a bounded set of 30 klines
+  await runTest("Binance requests exactly 30 candles for profile analysis", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("limit=30"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 30);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 336: Returned Binance candle timestamps are normalized to ISO strings
+  await runTest("Binance response candles expose ISO-formatted timestamps", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const candle = res.body.analysis && res.body.analysis.candles
+        ? res.body.analysis.candles[0]
+        : null;
+      assert.ok(candle, "Expected analyzed candle data to be available");
+      assert.ok(Number.isNaN(Date.parse(candle.openTime)) === false);
+      assert.ok(Number.isNaN(Date.parse(candle.closeTime)) === false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 337: Binance response candle objects are marked as completed
+  await runTest("All candles passed to the volume profile are marked completed", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, res.body.dataIntegrity.candlesReceived);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 338: Binance volume profile response identifies its volume methodology
+  await runTest("Binance volume profile response identifies genuine base-asset volume", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => createBinanceKlines()
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.volumeType, "Genuine traded base-asset volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
