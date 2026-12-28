@@ -1271,4 +1271,48 @@ function bearishCandles() {
   console.log("Test 89 passed");
 }
 
-console.log("Market Structure tests 1-89 completed.");
+// TEST 90: Equality with the first candle to the left invalidates a swing high.
+{
+  const candles = bullishCandles();
+  candles[7].high = 22;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingHighsFound, 1);
+  console.log("Test 90 passed");
+}
+
+// TEST 91: Equality with the second candle to the left invalidates a swing high.
+{
+  const candles = bullishCandles();
+  candles[6].high = 22;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingHighsFound, 1);
+  console.log("Test 91 passed");
+}
+
+// TEST 92: Equality with the first candle to the left invalidates a swing low.
+{
+  const candles = bullishCandles();
+  candles[8].low = 8;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingLowsFound, 1);
+  console.log("Test 92 passed");
+}
+
+// TEST 93: Equality with the second candle to the left invalidates a swing low.
+{
+  const candles = bullishCandles();
+  candles[7].low = 8;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_SWINGS");
+  assert.strictEqual(result.swingLowsFound, 1);
+  console.log("Test 93 passed");
+}
+
+console.log("Market Structure tests 1-93 completed.");
