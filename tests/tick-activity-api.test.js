@@ -10416,6 +10416,114 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+  // TEST 471: Provider-declared invalid candles are rejected
+  await runTest("Provider-declared invalid candles are rejected before profile analysis", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        dataQuality: {
+          ...previousMarketData.body.dataQuality,
+          allCandlesValid: false
+        }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 472: Missing provider candle-integrity confirmation is rejected
+  await runTest("Missing allCandlesValid confirmation is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    const dataQuality = { ...previousMarketData.body.dataQuality };
+    delete dataQuality.allCandlesValid;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, dataQuality }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 473: Candle-integrity confirmation must be a strict boolean
+  await runTest("String allCandlesValid confirmation is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        dataQuality: {
+          ...previousMarketData.body.dataQuality,
+          allCandlesValid: "true"
+        }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 474: Non-array provider candle values are rejected safely
+  await runTest("Non-array provider candle values return DATA_UNRELIABLE instead of throwing", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, values: { malformed: true } }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.reason, "Provider candle values are malformed");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 475: Null provider candle values are rejected safely
+  await runTest("Null provider candle values return DATA_UNRELIABLE", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, values: null }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
