@@ -10178,7 +10178,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 29);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 30);
     } finally {
       global.fetch = originalFetch;
     }
@@ -10191,7 +10191,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 30);
     } finally {
       global.fetch = originalFetch;
     }
