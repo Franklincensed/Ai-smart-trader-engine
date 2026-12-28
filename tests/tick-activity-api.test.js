@@ -5835,6 +5835,91 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 257: Binance normalizes a lowercase BTCUSDT symbol
+  await runTest("Binance normalizes a lowercase BTCUSDT symbol", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=BTCUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "btcusdt", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "BTCUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 258: Binance normalizes a lowercase ETHUSD symbol
+  await runTest("Binance normalizes a lowercase ETHUSD symbol", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=ETHUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ethusd", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "ETHUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 259: Binance normalizes a mixed-case BTC-USDT symbol
+  await runTest("Binance normalizes a mixed-case BTC-USDT symbol", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=BTCUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BtC-uSdT", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "BTCUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 260: Binance public API rejects the non-canonical one-hour word alias
+  await runTest("Binance rejects the non-canonical one-hour word alias", async () => {
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1hour", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Unsupported timeframe");
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 261: Binance normalizes uppercase one-hour timeframe input
+  await runTest("Binance normalizes uppercase one-hour timeframe input", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=1h"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1H", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "1h");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
