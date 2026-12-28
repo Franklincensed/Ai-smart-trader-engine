@@ -28,7 +28,6 @@ module.exports = async (req, res) => {
     if (
       result == null ||
       typeof result !== "object" ||
-      result.status !== 200 ||
       result.body == null ||
       typeof result.body !== "object" ||
       Array.isArray(result.body)
@@ -45,7 +44,7 @@ module.exports = async (req, res) => {
 
     const market = result.body;
 
-    if (market.success !== true) {
+    if (result.status !== 200 || market.success !== true) {
       return res.status(200).json({
         success: false,
         status: "DATA_UNAVAILABLE",
