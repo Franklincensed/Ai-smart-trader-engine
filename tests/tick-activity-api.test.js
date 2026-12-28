@@ -6577,6 +6577,112 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 289: A null opening timestamp in Binance history is rejected
+  await runTest("Binance rejects a null opening timestamp inside a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][0] = null;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 290: A null opening price in Binance history is rejected
+  await runTest("Binance rejects a null opening price inside a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][1] = null;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 291: A null high price in Binance history is rejected
+  await runTest("Binance rejects a null high price inside a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][2] = null;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 292: A null low price in Binance history is rejected
+  await runTest("Binance rejects a null low price inside a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][3] = null;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 293: A null traded volume in Binance history is rejected
+  await runTest("Binance rejects a null traded volume inside a candle row", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][5] = null;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
