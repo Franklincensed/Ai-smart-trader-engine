@@ -1,5 +1,7 @@
 const {
-  getBiquoteMarketData
+  getBiquoteMarketData,
+  allowedSymbols,
+  allowedIntervals
 } = require("../lib/biquote-market-data");
 
 const {
@@ -14,8 +16,27 @@ module.exports = async (req, res) => {
     });
   }
 
-  const symbol = req.query.symbol || "XAU/USD";
-  const interval = req.query.interval || "5min";
+  const query = req.query && typeof req.query === "object"
+    ? req.query
+    : {};
+
+  const symbol = query.symbol || "XAU/USD";
+  const interval = query.interval || "5min";
+
+  // Reject malformed or unsupported requests before calling the data provider.
+  if (
+    typeof symbol !== "string" ||
+    typeof interval !== "string" ||
+    !allowedSymbols.includes(symbol) ||
+    !allowedIntervals.includes(interval)
+  ) {
+    return res.status(400).json({
+      success: false,
+      status: "INVALID_REQUEST",
+      signal: "NO TRADE",
+      error: "Unsupported or invalid market symbol or timeframe"
+    });
+  }
 
   try {
     // Retrieve market data directly from Biquote.
