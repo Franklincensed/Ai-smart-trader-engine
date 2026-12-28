@@ -7335,6 +7335,116 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 324: Binance rejects an overflowing exponent numeric string in the traded volume field
+  await runTest("Binance rejects an overflowing exponent numeric string in the traded volume field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][5] = "1e309";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 325: Binance rejects an overflowing exponent numeric string in the closing timestamp field
+  await runTest("Binance rejects an overflowing exponent numeric string in the closing timestamp field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][6] = "1e309";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 326: Binance rejects an unsafe-integer numeric string in the opening timestamp field
+  await runTest("Binance rejects an unsafe-integer numeric string in the opening timestamp field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][0] = "9007199254740992";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle timestamps");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 327: Binance rejects an unsafe-integer numeric string in the closing timestamp field
+  await runTest("Binance rejects an unsafe-integer numeric string in the closing timestamp field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][6] = "9007199254740992";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle timestamps");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 328: Binance rejects an underflowing exponent numeric string in the traded volume field
+  await runTest("Binance rejects an underflowing exponent numeric string in the traded volume field", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][5] = "1e-9999";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Genuine Binance volume unavailable");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
