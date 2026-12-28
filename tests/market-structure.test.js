@@ -1695,4 +1695,22 @@ function bearishCandles() {
   console.log("Test 117 passed");
 }
 
-console.log("Market Structure tests 1-117 completed.");
+// TEST 118: A swing low confirmed by the historical bullish-break candle cannot become its protected low.
+{
+  const candles = bullishCandles();
+  // Index 5 is a candidate swing low at 7, but index 7 is its second
+  // right-hand confirmation candle. The bullish break occurs at index 6,
+  // before that swing low is confirmed.
+  candles[6].high = 22;
+  candles[6].open = 15;
+  candles[6].close = 21;
+  candles.push({ open: 7, high: 9, low: 5, close: 6 });
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true, JSON.stringify(result));
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 8);
+  console.log("Test 118 passed");
+}
+
+console.log("Market Structure tests 1-118 completed.");
