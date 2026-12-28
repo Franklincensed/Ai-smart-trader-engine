@@ -3595,7 +3595,7 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   const result = analyzeTickActivityProfile(candles);
 
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.totalTickActivity, 390);
+  assert.strictEqual(result.statistics.totalTickActivity, 210);
   assert.strictEqual(result.tickActivityProfile.latestClose, 101);
   console.log("Test 174 passed");
 }
@@ -4241,7 +4241,7 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   });
   const result = analyzeTickActivityProfile(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.totalTickActivity, 210);
+  assert.strictEqual(result.statistics.totalTickActivity, 390);
   assert.ok(result.tickActivityProfile.bins.every(
     bin => Number.isFinite(bin.low) && Number.isFinite(bin.high)
   ));
