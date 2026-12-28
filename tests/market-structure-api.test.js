@@ -46,7 +46,13 @@ Module._load = function(request, parent, isMain) {
         providerCalls.push({ symbol, interval });
         if (providerError) throw providerError;
         return mockResult;
-      }
+      },
+      allowedSymbols: [
+        "XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY",
+        "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD",
+        "EUR/JPY", "GBP/JPY", "BTC/USD", "ETH/USD"
+      ],
+      allowedIntervals: ["1min", "5min", "15min", "1h", "4h"]
     };
   }
   return originalLoad.call(this, request, parent, isMain);
@@ -661,6 +667,57 @@ async function runTests() {
     await handler({ method: "GET", query: { symbol: "", interval: "" } }, res);
     assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
     assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
+  });
+
+
+  await runTest("Unsupported symbol is rejected before calling Biquote", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "FAKE/USD", interval: "5min" } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.status, "INVALID_REQUEST");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(providerCalls.length, 0);
+  });
+
+  await runTest("Unsupported timeframe is rejected before calling Biquote", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "30min" } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.status, "INVALID_REQUEST");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(providerCalls.length, 0);
+  });
+
+  await runTest("Array symbol query is rejected as malformed input", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: ["XAU/USD", "BTC/USD"] } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.status, "INVALID_REQUEST");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(providerCalls.length, 0);
+  });
+
+  await runTest("Array timeframe query is rejected as malformed input", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET", query: { interval: ["5min", "1h"] } }, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.status, "INVALID_REQUEST");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(providerCalls.length, 0);
+  });
+
+  await runTest("Missing query object safely uses default market parameters", async () => {
+    resetProvider();
+    const res = createResponse();
+    await handler({ method: "GET" }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.deepStrictEqual(providerCalls, [{ symbol: "XAU/USD", interval: "5min" }]);
     assert.strictEqual(res.body.symbol, "XAU/USD");
     assert.strictEqual(res.body.interval, "5min");
   });
