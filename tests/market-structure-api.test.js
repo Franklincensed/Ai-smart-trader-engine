@@ -412,6 +412,62 @@ async function runTests() {
     assert.strictEqual(res.body.interval, "5min");
   });
 
+
+  await runTest("An explicit undefined candle is passed to engine validation without an API crash", async () => {
+    resetProvider();
+    mockResult.body.values[5] = undefined;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A string candle is rejected by engine validation without an API crash", async () => {
+    resetProvider();
+    mockResult.body.values[5] = "invalid candle";
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("An array used as a candle is rejected by engine validation", async () => {
+    resetProvider();
+    mockResult.body.values[5] = [1, 2, 3, 4];
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A candle with a non-finite OHLC value is rejected by engine validation", async () => {
+    resetProvider();
+    mockResult.body.values[5].close = NaN;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A candle with a zero OHLC price is rejected by engine validation", async () => {
+    resetProvider();
+    mockResult.body.values[5].open = 0;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
 }
 
 runTests().catch(error => {
