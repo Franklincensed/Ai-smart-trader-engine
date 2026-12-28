@@ -8324,6 +8324,112 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 374: Every HVN satisfies the configured threshold and local-maximum rule
+  await runTest("Biquote Volume Profile high volume nodes satisfy HVN criteria", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      const average = res.body.analysis.statistics.averageVolumePerBin;
+      for (const node of res.body.analysis.volumeProfile.highVolumeNodes) {
+        const index = bins.findIndex(bin => bin.midpoint === node.price);
+        assert.ok(index >= 0);
+        assert.ok(node.volume >= average * 1.5);
+        const left = index > 0 ? bins[index - 1].volume : -Infinity;
+        const right = index < bins.length - 1 ? bins[index + 1].volume : -Infinity;
+        assert.ok(node.volume > left);
+        assert.ok(node.volume > right);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 375: Every LVN satisfies the configured threshold and local-minimum rule
+  await runTest("Biquote Volume Profile low volume nodes satisfy LVN criteria", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      const average = res.body.analysis.statistics.averageVolumePerBin;
+      for (const node of res.body.analysis.volumeProfile.lowVolumeNodes) {
+        const index = bins.findIndex(bin => bin.midpoint === node.price);
+        assert.ok(index >= 0);
+        assert.ok(node.volume > 0);
+        assert.ok(node.volume <= average * 0.5);
+        if (index > 0) assert.ok(node.volume < bins[index - 1].volume);
+        if (index < bins.length - 1) assert.ok(node.volume < bins[index + 1].volume);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 376: HVN and LVN node values correspond exactly to their source bins
+  await runTest("Biquote Volume Profile HVN and LVN nodes map to their source bins", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      for (const node of [...res.body.analysis.volumeProfile.highVolumeNodes, ...res.body.analysis.volumeProfile.lowVolumeNodes]) {
+        const sourceBin = bins.find(bin => bin.midpoint === node.price);
+        assert.ok(sourceBin);
+        assert.strictEqual(node.volume, sourceBin.volume);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 377: Profile bins span the full low-to-high price range of completed candles
+  await runTest("Biquote Volume Profile bins cover the full completed-candle price range", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const completed = mockMarketData.body.values.filter(candle => candle.isOpen !== true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      const expectedLow = Math.min(...completed.map(candle => Number(candle.low)));
+      const expectedHigh = Math.max(...completed.map(candle => Number(candle.high)));
+      assert.strictEqual(bins[0].low, expectedLow);
+      assert.strictEqual(bins[bins.length - 1].high, expectedHigh);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 378: Value Area percentage reconciles with the volume inside its reported boundaries
+  await runTest("Biquote Volume Profile Value Area percentage matches included bin volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      const total = res.body.analysis.statistics.totalVolume;
+      const includedVolume = profile.bins
+        .filter(bin => bin.low >= profile.valueArea.val - 1e-9 && bin.high <= profile.valueArea.vah + 1e-9)
+        .reduce((sum, bin) => sum + bin.volume, 0);
+      const expectedPercentage = (includedVolume / total) * 100;
+      assert.ok(Math.abs(profile.valueArea.volumePercentage - expectedPercentage) <= 1e-9);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
