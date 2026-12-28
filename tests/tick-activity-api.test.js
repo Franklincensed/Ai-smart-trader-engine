@@ -9269,6 +9269,275 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 414: Explicitly classify a latest close above the Value Area
+  await runTest("Biquote Volume Profile identifies price closing above the Value Area", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const synthetic = [
+      ...Array.from({ length: completed.length - 2 }, () => ({ price: 100, volume: 100 })),
+      { price: 90, volume: 1 },
+      { price: 110, volume: 1 }
+    ].map((item, index) => ({
+      ...completed[index],
+      open: item.price,
+      high: item.price,
+      low: item.price,
+      close: item.price,
+      volume: item.volume,
+      isOpen: false
+    }));
+    mockMarketData.body.values = [...synthetic, ...originalValues.filter(candle => candle.isOpen === true)];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      assert.ok(profile.latestClose > profile.valueArea.vah);
+      assert.strictEqual(profile.marketLocation, "ABOVE_VALUE_AREA");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 415: Explicitly classify a latest close below the Value Area
+  await runTest("Biquote Volume Profile identifies price closing below the Value Area", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const synthetic = [
+      ...Array.from({ length: completed.length - 2 }, () => ({ price: 100, volume: 100 })),
+      { price: 110, volume: 1 },
+      { price: 90, volume: 1 }
+    ].map((item, index) => ({
+      ...completed[index],
+      open: item.price,
+      high: item.price,
+      low: item.price,
+      close: item.price,
+      volume: item.volume,
+      isOpen: false
+    }));
+    mockMarketData.body.values = [...synthetic, ...originalValues.filter(candle => candle.isOpen === true)];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      assert.ok(profile.latestClose < profile.valueArea.val);
+      assert.strictEqual(profile.marketLocation, "BELOW_VALUE_AREA");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 416: Explicitly classify a latest close inside the Value Area
+  await runTest("Biquote Volume Profile identifies price closing inside the Value Area", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true);
+    const synthetic = [
+      ...Array.from({ length: completed.length - 2 }, () => ({ price: 100, volume: 100 })),
+      { price: 90, volume: 1 },
+      { price: 100, volume: 1 }
+    ].map((item, index) => ({
+      ...completed[index],
+      open: item.price,
+      high: item.price,
+      low: item.price,
+      close: item.price,
+      volume: item.volume,
+      isOpen: false
+    }));
+    mockMarketData.body.values = [...synthetic, ...originalValues.filter(candle => candle.isOpen === true)];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      assert.ok(profile.latestClose >= profile.valueArea.val);
+      assert.ok(profile.latestClose <= profile.valueArea.vah);
+      assert.strictEqual(profile.marketLocation, "INSIDE_VALUE_AREA");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 417: Extreme live-candle prices and volume cannot alter the completed-candle profile
+  await runTest("Biquote Volume Profile remains unchanged when live-candle prices and volume change", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: candle.isOpen === true ? 1 : 10 + index }));
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, baseline);
+      assert.strictEqual(baseline.body.success, true);
+      const liveIndex = mockMarketData.body.values.findIndex(candle => candle.isOpen === true);
+      assert.ok(liveIndex >= 0);
+      mockMarketData.body.values = mockMarketData.body.values.map((candle, index) => index === liveIndex
+        ? { ...candle, open: 500000, high: 900000, low: 100000, close: 800000, volume: 1e100 }
+        : candle);
+      const changed = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, changed);
+      assert.strictEqual(changed.body.success, true);
+      assert.deepStrictEqual(changed.body.analysis, baseline.body.analysis);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 418: Tick-volume changes cannot contaminate a genuine-volume profile
+  await runTest("Biquote genuine Volume Profile is invariant to tickVolume-only changes", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: candle.isOpen === true ? 1 : 10 + index, tickVolume: 5 + index }));
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, baseline);
+      assert.strictEqual(baseline.body.success, true);
+      mockMarketData.body.values = mockMarketData.body.values.map((candle, index) => ({
+        ...candle,
+        tickVolume: candle.isOpen === true ? 999999999 : 1000000 + index
+      }));
+      const changed = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, changed);
+      assert.strictEqual(changed.body.success, true);
+      assert.deepStrictEqual(changed.body.analysis, baseline.body.analysis);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 419: Uniformly scaling genuine volume preserves price-based profile structure
+  await runTest("Biquote Volume Profile preserves POC, Value Area, and node prices when volume is scaled", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: candle.isOpen === true ? 1 : 10 + index }));
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, baseline);
+      assert.strictEqual(baseline.body.success, true);
+      mockMarketData.body.values = mockMarketData.body.values.map(candle => ({
+        ...candle,
+        volume: candle.isOpen === true ? candle.volume : candle.volume * 7
+      }));
+      const scaled = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, scaled);
+      assert.strictEqual(scaled.body.success, true);
+      const before = baseline.body.analysis.volumeProfile;
+      const after = scaled.body.analysis.volumeProfile;
+      assert.strictEqual(after.poc.price, before.poc.price);
+      assert.strictEqual(after.valueArea.val, before.valueArea.val);
+      assert.strictEqual(after.valueArea.vah, before.valueArea.vah);
+      assert.deepStrictEqual(after.highVolumeNodes.map(node => node.price), before.highVolumeNodes.map(node => node.price));
+      assert.deepStrictEqual(after.lowVolumeNodes.map(node => node.price), before.lowVolumeNodes.map(node => node.price));
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 420: Uniformly scaling genuine volume scales reported totals and every bin
+  await runTest("Biquote Volume Profile scales total and per-bin volume proportionally", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: candle.isOpen === true ? 1 : 10 + index }));
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, baseline);
+      assert.strictEqual(baseline.body.success, true);
+      const factor = 3.5;
+      mockMarketData.body.values = mockMarketData.body.values.map(candle => ({
+        ...candle,
+        volume: candle.isOpen === true ? candle.volume : candle.volume * factor
+      }));
+      const scaled = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, scaled);
+      assert.strictEqual(scaled.body.success, true);
+      const before = baseline.body.analysis;
+      const after = scaled.body.analysis;
+      assert.ok(Math.abs(after.statistics.totalVolume - before.statistics.totalVolume * factor) <= 1e-8);
+      for (let i = 0; i < before.volumeProfile.bins.length; i++) {
+        assert.ok(Math.abs(after.volumeProfile.bins[i].volume - before.volumeProfile.bins[i].volume * factor) <= 1e-8);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 421: Candle body direction does not distort the documented full-range allocation
+  await runTest("Biquote Volume Profile distribution depends on candle range rather than candle body direction", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: candle.isOpen === true ? 1 : 10 + index }));
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, baseline);
+      assert.strictEqual(baseline.body.success, true);
+      mockMarketData.body.values = mockMarketData.body.values.map(candle => candle.isOpen === true
+        ? candle
+        : { ...candle, open: candle.low, close: candle.high });
+      const reversedBodies = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, reversedBodies);
+      assert.strictEqual(reversedBodies.body.success, true);
+      assert.deepStrictEqual(
+        reversedBodies.body.analysis.volumeProfile.bins,
+        baseline.body.analysis.volumeProfile.bins
+      );
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 422: Reordering older completed candles does not change the aggregated profile
+  await runTest("Biquote Volume Profile aggregation is invariant to older candle ordering", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues.filter(candle => candle.isOpen !== true).map((candle, index) => ({
+      ...candle,
+      volume: 10 + index
+    }));
+    const live = originalValues.filter(candle => candle.isOpen === true);
+    mockMarketData.body.values = [...completed, ...live];
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, baseline);
+      assert.strictEqual(baseline.body.success, true);
+      const reordered = [...completed.slice(0, -1).reverse(), completed[completed.length - 1]];
+      mockMarketData.body.values = [...reordered, ...live];
+      const changed = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, changed);
+      assert.strictEqual(changed.body.success, true);
+      const before = baseline.body.analysis;
+      const after = changed.body.analysis;
+      assert.strictEqual(after.volumeProfile.poc.price, before.volumeProfile.poc.price);
+      assert.strictEqual(after.volumeProfile.valueArea.val, before.volumeProfile.valueArea.val);
+      assert.strictEqual(after.volumeProfile.valueArea.vah, before.volumeProfile.valueArea.vah);
+      assert.ok(Math.abs(after.statistics.totalVolume - before.statistics.totalVolume) <= 1e-9);
+      for (let i = 0; i < before.volumeProfile.bins.length; i++) {
+        assert.ok(Math.abs(after.volumeProfile.bins[i].volume - before.volumeProfile.bins[i].volume) <= 1e-9);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 423: Changing only the latest candle close updates market location without changing volume distribution
+  await runTest("Biquote Volume Profile separates latest-close location from volume allocation", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 1 : 10 + index
+    }));
+    try {
+      const baseline = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, baseline);
+      assert.strictEqual(baseline.body.success, true);
+      const lastCompletedIndex = mockMarketData.body.values.reduce((last, candle, index) => candle.isOpen === true ? last : index, -1);
+      mockMarketData.body.values = mockMarketData.body.values.map((candle, index) => index === lastCompletedIndex
+        ? { ...candle, close: candle.low }
+        : candle);
+      const changed = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, changed);
+      assert.strictEqual(changed.body.success, true);
+      assert.deepStrictEqual(changed.body.analysis.volumeProfile.bins, baseline.body.analysis.volumeProfile.bins);
+      assert.strictEqual(changed.body.analysis.volumeProfile.latestClose, mockMarketData.body.values[lastCompletedIndex].close);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
