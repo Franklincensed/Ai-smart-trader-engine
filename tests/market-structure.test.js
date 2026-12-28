@@ -577,6 +577,125 @@ function bearishCandles() {
   console.log("Test 40 passed");
 }
 
-console.log("Market Structure tests 1-40 completed.");
+// TEST 41: Bullish structure must report the expected higher-high and higher-low flags only.
+{
+  const result = analyzeMarketStructure(bullishCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.patterns.higherHigh, true);
+  assert.strictEqual(result.marketStructure.patterns.higherLow, true);
+  assert.strictEqual(result.marketStructure.patterns.lowerHigh, false);
+  assert.strictEqual(result.marketStructure.patterns.lowerLow, false);
+  console.log("Test 41 passed");
+}
+
+// TEST 42: Bearish structure must report the expected lower-high and lower-low flags only.
+{
+  const result = analyzeMarketStructure(bearishCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.patterns.lowerHigh, true);
+  assert.strictEqual(result.marketStructure.patterns.lowerLow, true);
+  assert.strictEqual(result.marketStructure.patterns.higherHigh, false);
+  assert.strictEqual(result.marketStructure.patterns.higherLow, false);
+  console.log("Test 42 passed");
+}
+
+// TEST 43: A mixed structure must not incorrectly set all four directional pattern flags.
+{
+  const candles = buildCandles(
+    [10, 11, 12, 20, 12, 11, 13, 14, 22, 14, 13, 15, 16, 17],
+    [8, 9, 10, 11, 9, 7, 9, 10, 11, 6, 10, 9, 8, 7]
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "RANGING");
+  assert.strictEqual(result.marketStructure.patterns.higherHigh, true);
+  assert.strictEqual(result.marketStructure.patterns.lowerLow, true);
+  assert.strictEqual(result.marketStructure.patterns.higherLow, false);
+  assert.strictEqual(result.marketStructure.patterns.lowerHigh, false);
+  console.log("Test 43 passed");
+}
+
+// TEST 44: The latest confirmed swing-high record must match its source candle.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+  const swing = result.marketStructure.lastConfirmedSwingHigh;
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(swing.index, 8);
+  assert.strictEqual(swing.price, candles[swing.index].high);
+  assert.strictEqual(swing.datetime, candles[swing.index].datetime);
+  console.log("Test 44 passed");
+}
+
+// TEST 45: The latest confirmed swing-low record must match its source candle.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+  const swing = result.marketStructure.lastConfirmedSwingLow;
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(swing.index, 9);
+  assert.strictEqual(swing.price, candles[swing.index].low);
+  assert.strictEqual(swing.datetime, candles[swing.index].datetime);
+  console.log("Test 45 passed");
+}
+
+// TEST 46: The confirmed swing-high index must have the required two candles on each side.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+  const index = result.marketStructure.lastConfirmedSwingHigh.index;
+  assert.strictEqual(result.success, true);
+  assert.ok(index >= 2);
+  assert.ok(index + 2 < candles.length);
+  console.log("Test 46 passed");
+}
+
+// TEST 47: The confirmed swing-low index must have the required two candles on each side.
+{
+  const candles = bullishCandles();
+  const result = analyzeMarketStructure(candles);
+  const index = result.marketStructure.lastConfirmedSwingLow.index;
+  assert.strictEqual(result.success, true);
+  assert.ok(index >= 2);
+  assert.ok(index + 2 < candles.length);
+  console.log("Test 47 passed");
+}
+
+// TEST 48: Market-structure analysis must not mutate the supplied candle data.
+{
+  const candles = bullishCandles();
+  const original = JSON.stringify(candles);
+  analyzeMarketStructure(candles);
+  assert.strictEqual(JSON.stringify(candles), original);
+  console.log("Test 48 passed");
+}
+
+// TEST 49: Statistics must count every supplied candle, including the latest completed candle.
+{
+  const candles = bearishCandles();
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.candlesAnalyzed, candles.length);
+  assert.strictEqual(result.marketStructure.latestCompletedClose, candles[candles.length - 1].close);
+  console.log("Test 49 passed");
+}
+
+// TEST 50: The reported previous and latest swing levels must agree with the corresponding swing records.
+{
+  const candles = bearishCandles();
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.marketStructure.swingPoints.latestHigh,
+    result.marketStructure.lastConfirmedSwingHigh.price
+  );
+  assert.strictEqual(
+    result.marketStructure.swingPoints.latestLow,
+    result.marketStructure.lastConfirmedSwingLow.price
+  );
+  console.log("Test 50 passed");
+}
+
+console.log("Market Structure tests 1-50 completed.");
 
 
