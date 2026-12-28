@@ -7637,7 +7637,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
       assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
       assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
-      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 30);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 29);
     } finally {
       global.fetch = originalFetch;
     }
