@@ -10623,6 +10623,95 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+  // TEST 481: Missing market validity flag is rejected
+  await runTest("Missing market validity flag is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    const marketData = { ...previousMarketData.body.marketData };
+    delete marketData.isValid;
+    mockMarketData = { status: 200, body: { ...previousMarketData.body, marketData } };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 482: Null market validity flag is rejected
+  await runTest("Null market validity flag is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, marketData: { ...previousMarketData.body.marketData, isValid: null } }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 483: Whitespace-padded freshness label is rejected
+  await runTest("Whitespace-padded freshness label is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, marketData: { ...previousMarketData.body.marketData, freshness: " FRESH " } }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 484: Numeric missing-candles flag is rejected
+  await runTest("Numeric missing-candles flag is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, dataQuality: { ...previousMarketData.body.dataQuality, hasMissingCandles: 0 } }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 485: Null all-candles-valid confirmation is rejected
+  await runTest("Null all-candles-valid confirmation is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, dataQuality: { ...previousMarketData.body.dataQuality, allCandlesValid: null } }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
