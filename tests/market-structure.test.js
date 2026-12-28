@@ -1574,7 +1574,7 @@ function bearishCandles() {
     { open: 14, high: 16, low: 12, close: 13 },
     { open: 14, high: 17, low: 14, close: 15 },
     { open: 15, high: 18, low: 15, close: 16 },
-    { open: 16, high: 17, low: 9, close: 8 },
+    { open: 16, high: 17, low: 8, close: 8 },
     { open: 8, high: 9, low: 6, close: 7 }
   );
   const result = analyzeMarketStructure(candles);
