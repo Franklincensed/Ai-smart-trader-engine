@@ -10527,6 +10527,102 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+  // TEST 476: Null marketData metadata container is rejected
+  await runTest("Null marketData metadata container is rejected safely", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, marketData: null }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 477: Array marketData metadata container is rejected
+  await runTest("Array marketData metadata container is rejected safely", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, marketData: [] }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 478: Null dataQuality metadata container is rejected
+  await runTest("Null dataQuality metadata container is rejected safely", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, dataQuality: null }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 479: Array dataQuality metadata container is rejected
+  await runTest("Array dataQuality metadata container is rejected safely", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: { ...previousMarketData.body, dataQuality: [] }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
+  // TEST 480: Numeric allCandlesValid values are rejected
+  await runTest("Numeric allCandlesValid confirmation is rejected", async () => {
+    const previousMarketData = mockMarketData;
+    mockMarketData = {
+      status: 200,
+      body: {
+        ...previousMarketData.body,
+        dataQuality: {
+          ...previousMarketData.body.dataQuality,
+          allCandlesValid: 1
+        }
+      }
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData = previousMarketData;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
