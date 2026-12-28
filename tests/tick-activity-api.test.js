@@ -8430,6 +8430,106 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 379: A zero-width overall price range is rejected safely
+  await runTest("Biquote Volume Profile rejects a zero overall price range", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map(candle => ({
+      ...candle, open: 100, high: 100, low: 100, close: 100, volume: 10
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid price range");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 380: Invalid open price outside the candle range is rejected
+  await runTest("Biquote Volume Profile rejects an open price outside its candle range", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      open: index === 0 ? Number(candle.high) + 1 : candle.open,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 381: A candle whose high is below its low is rejected
+  await runTest("Biquote Volume Profile rejects an inverted candle price range", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      high: index === 0 ? Number(candle.low) - 1 : candle.high,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 382: The live candle cannot make up for a missing completed candle
+  await runTest("Biquote Volume Profile requires 20 completed candles even when a live candle exists", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues
+      .filter((candle, index) => index !== 0)
+      .map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+      assert.strictEqual(res.body.completedCandles, 19);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 383: An overflowing finite price range is rejected without producing invalid bins
+  await runTest("Biquote Volume Profile rejects a price range that overflows numeric limits", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map(candle => ({
+      ...candle,
+      open: 0,
+      high: 1e308,
+      low: -1e308,
+      close: 0,
+      volume: 10
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid price range");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
