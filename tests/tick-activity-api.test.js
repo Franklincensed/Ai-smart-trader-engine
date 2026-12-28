@@ -6414,6 +6414,37 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+  // TEST 282: A candle closing one millisecond before now is completed
+  await runTest("Binance includes a candle whose close timestamp is one millisecond before the current time", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = Math.floor(1766920313000 / intervalMs) * intervalMs;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    assert.strictEqual(
+      mockCandles[mockCandles.length - 1][6],
+      fixedNow - 1
+    );
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
