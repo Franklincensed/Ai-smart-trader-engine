@@ -5149,6 +5149,81 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 217: Binance rejects candles that are out of chronological order
+  await runTest("Binance rejects candles that are out of chronological order", async () => {
+    const mockCandles = createBinanceKlines();
+    [mockCandles[10], mockCandles[11]] = [mockCandles[11], mockCandles[10]];
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Duplicate or incorrectly ordered candles");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 218: Binance rejects a non-array response payload
+  await runTest("Binance rejects a non-array response payload", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ data: createBinanceKlines() }) });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Insufficient Binance candle history");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 219: Binance rejects zero volume in the latest completed candle
+  await runTest("Binance rejects zero volume in the latest completed candle", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[mockCandles.length - 1][5] = "0";
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Genuine Binance volume unavailable");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 220: Binance rejects infinite traded volume
+  await runTest("Binance rejects infinite traded volume", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][5] = Infinity;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 221: Binance rejects NaN traded volume
+  await runTest("Binance rejects NaN traded volume", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][5] = NaN;
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Invalid Binance candle values");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
