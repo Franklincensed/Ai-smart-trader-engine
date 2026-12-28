@@ -5738,6 +5738,103 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 252: Binance rejects the non-canonical five-minute alias
+  await runTest("Binance rejects the non-canonical five-minute alias", async () => {
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5m", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Unsupported timeframe");
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 253: Binance rejects the non-canonical fifteen-minute alias
+  await runTest("Binance rejects the non-canonical fifteen-minute alias", async () => {
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "15m", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Unsupported timeframe");
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 254: Binance rejects the non-canonical one-hour alias
+  await runTest("Binance rejects the non-canonical one-hour alias", async () => {
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "1hr", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Unsupported timeframe");
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 255: Binance rejects the non-canonical four-hour abbreviation
+  await runTest("Binance rejects the non-canonical four-hour abbreviation", async () => {
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "4hr", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Unsupported timeframe");
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 256: Binance rejects the non-canonical four-hour word alias
+  await runTest("Binance rejects the non-canonical four-hour word alias", async () => {
+    let fetchCalled = false;
+    global.fetch = async () => {
+      fetchCalled = true;
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "4hour", profileType: "volume" } }, res);
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Unsupported timeframe");
+      assert.strictEqual(fetchCalled, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
