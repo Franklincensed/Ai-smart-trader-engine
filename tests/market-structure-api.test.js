@@ -294,6 +294,66 @@ async function runTests() {
     assert.strictEqual(res.body.error, "Market structure analysis failed");
   });
 
+
+  await runTest("An open candle cannot satisfy the 12-completed-candle minimum", async () => {
+    resetProvider();
+    mockResult.body.values = validCandles().slice(0, 11);
+    mockResult.body.values.push({
+      open: 18, high: 30, low: 17, close: 29, isOpen: true
+    });
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.completedCandles, 11);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A market response containing only open candles is rejected", async () => {
+    resetProvider();
+    mockResult.body.values = validCandles().map(candle => ({
+      ...candle,
+      isOpen: true
+    }));
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.completedCandles, 0);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Missing freshness status is rejected instead of assumed fresh", async () => {
+    resetProvider();
+    delete mockResult.body.marketData.freshness;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A string value of true is not accepted as valid market data", async () => {
+    resetProvider();
+    mockResult.body.marketData.isValid = "true";
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("A string value of false is not accepted as a clean missing-candle check", async () => {
+    resetProvider();
+    mockResult.body.dataQuality.hasMissingCandles = "false";
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
 }
 
 runTests().catch(error => {
