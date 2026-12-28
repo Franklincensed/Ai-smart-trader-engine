@@ -5225,6 +5225,82 @@ await runTest("Activity node values match their profile bins", async () => {
   });
 
 
+
+  // TEST 222: Binance network request failures are handled safely
+  await runTest("Binance network request failures are handled safely", async () => {
+    global.fetch = async () => {
+      throw new Error("Binance network unavailable");
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+      assert.strictEqual(res.body.details, "Binance network unavailable");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 223: Binance JSON parsing failures are handled safely
+  await runTest("Binance JSON parsing failures are handled safely", async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new Error("Invalid Binance JSON payload");
+      }
+    });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+      assert.strictEqual(res.body.details, "Invalid Binance JSON payload");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 224: A null Binance HTTP response is handled safely
+  await runTest("A null Binance HTTP response is handled safely", async () => {
+    global.fetch = async () => null;
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 225: A Binance response without a JSON parser is handled safely
+  await runTest("A Binance response without a JSON parser is handled safely", async () => {
+    global.fetch = async () => ({ ok: true, status: 200 });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Profile analysis failed");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 226: A null Binance JSON payload is rejected as insufficient history
+  await runTest("A null Binance JSON payload is rejected as insufficient history", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => null });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Insufficient Binance candle history");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
