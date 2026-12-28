@@ -3616,4 +3616,91 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 175 passed");
 }
 
-console.log("Tick Activity Profile tests 1-175 completed.");
+
+
+// TEST 176: EXPONENT-FORM NUMERIC STRINGS MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = "1e2";
+    candle.high = "1.1e2";
+    candle.low = "9e1";
+    candle.close = "1.01e2";
+    candle.tickVolume = "1e1";
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 200);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+  console.log("Test 176 passed");
+}
+
+// TEST 177: SIGNED AND LEADING-DECIMAL NUMERIC STRINGS MUST BE ACCEPTED
+
+{
+  const candles = createCandles();
+  candles.forEach(candle => {
+    candle.open = "+1e2";
+    candle.high = "1.1e2";
+    candle.low = "9e1";
+    candle.close = "1.01e2";
+    candle.tickVolume = ".5e1";
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.totalTickActivity, 100);
+  assert.strictEqual(result.tickActivityProfile.latestClose, 101);
+  console.log("Test 177 passed");
+}
+
+// TEST 178: INFINITY NUMERIC STRING MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "Infinity";
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 178 passed");
+}
+
+// TEST 179: BOOLEAN TICK ACTIVITY MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].tickVolume = true;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Invalid OHLC or tick activity data"
+  );
+  console.log("Test 179 passed");
+}
+
+// TEST 180: NULL OHLC VALUE MUST BE REJECTED
+
+{
+  const candles = createCandles();
+  candles[5].close = null;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(
+    result.error,
+    "Invalid OHLC or tick activity data"
+  );
+  console.log("Test 180 passed");
+}
+
+console.log("Tick Activity Profile tests 1-180 completed.");
