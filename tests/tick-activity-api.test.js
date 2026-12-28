@@ -3348,8 +3348,9 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
       assert.strictEqual(res.body.success, false);
-      assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
-      assert.strictEqual(res.body.completedCandles, 0);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.reason, "Provider candle values are malformed");
+      assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
       mockMarketData = previousMarketData;
     }
@@ -4379,8 +4380,8 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
-  // TEST 171: Null Biquote candle values produce an insufficient-data response
-  await runTest("Null Biquote candle values produce an insufficient-data response", async () => {
+  // TEST 171: Null Biquote candle values are rejected as malformed provider data
+  await runTest("Null Biquote candle values are rejected as malformed provider data", async () => {
     const previousMarketData = mockMarketData;
     mockMarketData = { status: 200, body: { ...previousMarketData.body, values: null } };
     try {
@@ -4394,17 +4395,17 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
-  // TEST 172: Non-array Biquote candle values are caught safely
-  await runTest("Non-array Biquote candle values are caught safely", async () => {
+  // TEST 172: Non-array Biquote candle values are rejected safely
+  await runTest("Non-array Biquote candle values are rejected as malformed provider data", async () => {
     const previousMarketData = mockMarketData;
     mockMarketData = { status: 200, body: { ...previousMarketData.body, values: { malformed: true } } };
     try {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "tick-activity" } }, res);
-      assert.strictEqual(res.statusCode, 500);
       assert.strictEqual(res.body.success, false);
-      assert.strictEqual(res.body.error, "Profile analysis failed");
-      assert.match(res.body.details, /filter is not a function/);
+      assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+      assert.strictEqual(res.body.reason, "Provider candle values are malformed");
+      assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
       mockMarketData = previousMarketData;
     }
