@@ -3753,4 +3753,54 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 185 passed");
 }
 
-console.log("Tick Activity Profile tests 1-185 completed.");
+// TEST 186: BOOLEAN OHLC PRICE MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].open = true;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+  console.log("Test 186 passed");
+}
+
+// TEST 187: INFINITY NUMERIC-STRING OHLC PRICE MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].high = "Infinity";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 187 passed");
+}
+
+// TEST 188: MALFORMED EXPONENT TICK ACTIVITY STRING MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = "1e";
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid numeric string format");
+  console.log("Test 188 passed");
+}
+
+// TEST 189: NULL TICK ACTIVITY MUST BE REJECTED
+{
+  const candles = createCandles();
+  candles[5].tickVolume = null;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+  console.log("Test 189 passed");
+}
+
+// TEST 190: MISSING CLOSE PRICE MUST BE REJECTED
+{
+  const candles = createCandles();
+  delete candles[5].close;
+  const result = analyzeTickActivityProfile(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC or tick activity data");
+  console.log("Test 190 passed");
+}
+
+console.log("Tick Activity Profile tests 1-190 completed.");
