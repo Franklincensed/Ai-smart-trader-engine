@@ -6250,6 +6250,166 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 277: A candle whose close time equals now is still unfinished
+  await runTest("Binance excludes a candle whose close timestamp equals the current time", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const currentInterval = Math.floor(1766920313000 / intervalMs) * intervalMs;
+    const fixedNow = currentInterval - 1;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    assert.strictEqual(mockCandles[mockCandles.length - 1][6], fixedNow);
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
+      assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 278: Binance accepts data exactly at its two-interval staleness limit
+  await runTest("Binance accepts completed market data exactly at the two-interval age limit", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = Math.floor(1766920313000 / intervalMs) * intervalMs;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    for (const candle of mockCandles) {
+      candle[0] -= intervalMs * 2;
+      candle[6] -= intervalMs * 2;
+    }
+
+    assert.strictEqual(
+      fixedNow - (mockCandles[mockCandles.length - 1][6] + 1),
+      intervalMs * 2
+    );
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 30);
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 279: Binance rejects data one millisecond beyond its staleness limit
+  await runTest("Binance rejects completed market data one millisecond beyond the two-interval age limit", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = Math.floor(1766920313000 / intervalMs) * intervalMs;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    for (const candle of mockCandles) {
+      candle[0] -= (intervalMs * 2) + 1;
+      candle[6] -= (intervalMs * 2) + 1;
+    }
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Binance market data is stale");
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 280: Binance accepts a candle opening exactly 60 seconds ahead
+  await runTest("Binance accepts a candle opening exactly 60 seconds ahead of the local clock", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = Math.floor(1766920313000 / intervalMs) * intervalMs;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    for (const candle of mockCandles) {
+      candle[0] += intervalMs + 60000;
+      candle[6] += intervalMs + 60000;
+    }
+
+    assert.strictEqual(
+      mockCandles[mockCandles.length - 1][0],
+      fixedNow + 60000
+    );
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
+  // TEST 281: Binance rejects a candle opening 60,001 milliseconds ahead
+  await runTest("Binance rejects a candle opening 60,001 milliseconds ahead of the local clock", async () => {
+    const originalDateNow = Date.now;
+    const intervalMs = 5 * 60 * 1000;
+    const fixedNow = Math.floor(1766920313000 / intervalMs) * intervalMs;
+    Date.now = () => fixedNow;
+    const mockCandles = createBinanceKlines(intervalMs);
+
+    for (const candle of mockCandles) {
+      candle[0] += intervalMs + 60001;
+      candle[6] += intervalMs + 60001;
+    }
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.error, "Future candle timestamp detected");
+    } finally {
+      global.fetch = originalFetch;
+      Date.now = originalDateNow;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
