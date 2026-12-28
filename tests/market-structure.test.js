@@ -45,6 +45,25 @@ function bullishConsumedLevelCandles() {
   return candles;
 }
 
+function bearishConsumedLevelCandles() {
+  const candles = bearishCandles();
+  // The confirmed swing low remains 6 at index 9.
+  // Price closes below it at index 12, retests above, then crosses again.
+  candles[12].high = 10;
+  candles[12].low = 4;
+  candles[12].open = 8;
+  candles[12].close = 5;
+  candles[13].high = 10;
+  candles[13].low = 7;
+  candles[13].open = 8;
+  candles[13].close = 8;
+  candles.push(
+    { open: 8, high: 10, low: 3, close: 8 },
+    { open: 8, high: 9, low: 5, close: 5.5 }
+  );
+  return candles;
+}
+
 function bearishCandles() {
   return buildCandles(
     [10, 11, 12, 22, 12, 11, 13, 14, 20, 14, 13, 12, 11, 10],
@@ -1189,4 +1208,67 @@ function bearishCandles() {
   console.log("Test 85 passed");
 }
 
-console.log("Market Structure tests 1-85 completed.");
+// TEST 86: A prior wick below a swing low does not consume the level when its candle closes above.
+{
+  const candles = bearishCandles();
+  candles[12].high = 10;
+  candles[12].low = 5;
+  candles[12].open = 8;
+  candles[12].close = 8;
+  candles[13].high = 9;
+  candles[13].low = 5;
+  candles[13].open = 8;
+  candles[13].close = 5.5;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 6);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 6);
+  console.log("Test 86 passed");
+}
+
+// TEST 87: A close exactly at the swing-low level does not count as a prior bearish break.
+{
+  const candles = bearishCandles();
+  candles[12].high = 10;
+  candles[12].low = 5;
+  candles[12].open = 8;
+  candles[12].close = 6;
+  candles[13].high = 9;
+  candles[13].low = 5;
+  candles[13].open = 8;
+  candles[13].close = 5.5;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 6);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 6);
+  console.log("Test 87 passed");
+}
+
+// TEST 88: A previously broken swing low must not generate a second break after a retest.
+{
+  const result = analyzeMarketStructure(bearishConsumedLevelCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 6);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 88 passed");
+}
+
+// TEST 89: A prior gap-down close below the swing low also consumes that level.
+{
+  const candles = bearishConsumedLevelCandles();
+  candles[12].open = 5;
+  candles[12].high = 9;
+  candles[12].low = 4;
+  candles[12].close = 5;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 6);
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.strictEqual(result.marketStructure.brokenLevel, null);
+  console.log("Test 89 passed");
+}
+
+console.log("Market Structure tests 1-89 completed.");
