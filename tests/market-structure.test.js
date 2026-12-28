@@ -451,5 +451,132 @@ function bearishCandles() {
   console.log("Test 30 passed");
 }
 
-console.log("Market Structure tests 1-30 completed.");
+// TEST 31: Exactly 12 valid candles are sufficient when they contain enough confirmed swings.
+{
+  const candles = bullishCandles().slice(0, 12);
+  const result = analyzeMarketStructure(candles);
+
+  assert.strictEqual(candles.length, 12);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.candlesAnalyzed, 12);
+  console.log("Test 31 passed");
+}
+
+// TEST 32: NaN in an OHLC field must be rejected.
+{
+  const candles = bullishCandles();
+  candles[0].open = NaN;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 32 passed");
+}
+
+// TEST 33: Positive Infinity in an OHLC field must be rejected.
+{
+  const candles = bullishCandles();
+  candles[0].high = Infinity;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 33 passed");
+}
+
+// TEST 34: Negative Infinity in an OHLC field must be rejected.
+{
+  const candles = bullishCandles();
+  candles[0].low = -Infinity;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 34 passed");
+}
+
+// TEST 35: A candle closing above its reported high must be rejected.
+{
+  const candles = bullishCandles();
+  candles[1].close = candles[1].high + 0.1;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 35 passed");
+}
+
+// TEST 36: A candle with its low above its close must be rejected.
+{
+  const candles = bullishCandles();
+  candles[1].low = candles[1].close + 0.1;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 36 passed");
+}
+
+// TEST 37: An open exactly equal to the candle high is valid OHLC data.
+{
+  const candles = bullishCandles();
+  candles[0].open = candles[0].high;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  console.log("Test 37 passed");
+}
+
+// TEST 38: A close exactly equal to the candle low is valid OHLC data.
+{
+  const candles = bullishCandles();
+  candles[0].close = candles[0].low;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  console.log("Test 38 passed");
+}
+
+// TEST 39: A bullish break is detected when the previous close equals the swing-high level.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].open = 15;
+  candles[12].close = 22;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 18;
+  candles[13].close = 23;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 22);
+  console.log("Test 39 passed");
+}
+
+// TEST 40: A bearish break is detected when the previous close equals the swing-low level.
+{
+  const candles = bearishCandles();
+  candles[12].high = 11;
+  candles[12].low = 6;
+  candles[12].open = 7;
+  candles[12].close = 6;
+  candles[13].high = 10;
+  candles[13].low = 5;
+  candles[13].open = 7;
+  candles[13].close = 5.5;
+
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 6);
+  console.log("Test 40 passed");
+}
+
+console.log("Market Structure tests 1-40 completed.");
+
 
