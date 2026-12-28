@@ -7445,6 +7445,121 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 329: Optional Binance metadata does not invalidate required candle data
+  await runTest("Binance accepts valid required candle data with missing optional Binance metadata fields", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles.forEach(candle => { candle.length = 7; });
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Binance Spot");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 330: Optional Binance metadata does not invalidate required candle data
+  await runTest("Binance accepts valid required candle data with null optional quote-asset volume metadata", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][7] = null;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Binance Spot");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 331: Optional Binance metadata does not invalidate required candle data
+  await runTest("Binance accepts valid required candle data with non-numeric optional trade-count metadata", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][8] = "not-a-trade-count";
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Binance Spot");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 332: Optional Binance metadata does not invalidate required candle data
+  await runTest("Binance accepts valid required candle data with negative optional taker-buy base-volume metadata", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][9] = -1;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Binance Spot");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+
+  // TEST 333: Optional Binance metadata does not invalidate required candle data
+  await runTest("Binance accepts valid required candle data with infinite optional taker-buy quote-volume metadata", async () => {
+    const mockCandles = createBinanceKlines();
+    mockCandles[10][10] = Infinity;
+
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockCandles
+    });
+
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.source, "Binance Spot");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
