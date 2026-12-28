@@ -7941,6 +7941,98 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 354: Biquote Volume Profile rejects zero genuine volume
+  await runTest("Biquote Volume Profile rejects zero genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Genuine positive volume data is unavailable");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 355: Biquote Volume Profile rejects NaN genuine volume
+  await runTest("Biquote Volume Profile rejects NaN genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? NaN : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 356: Biquote Volume Profile rejects infinite genuine volume
+  await runTest("Biquote Volume Profile rejects infinite genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? Infinity : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 357: Biquote Volume Profile rejects null genuine volume
+  await runTest("Biquote Volume Profile rejects null genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? null : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 358: Biquote Volume Profile rejects boolean genuine volume
+  await runTest("Biquote Volume Profile rejects boolean genuine volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: index === 0 ? true : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, false);
+      assert.strictEqual(res.body.status, "VOLUME_DATA_UNAVAILABLE");
+      assert.strictEqual(res.body.error, "Invalid OHLC or volume data");
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
