@@ -5153,7 +5153,8 @@ await runTest("Activity node values match their profile bins", async () => {
   // TEST 217: Binance rejects candles that are out of chronological order
   await runTest("Binance rejects candles that are out of chronological order", async () => {
     const mockCandles = createBinanceKlines();
-    [mockCandles[10], mockCandles[11]] = [mockCandles[11], mockCandles[10]];
+    mockCandles[10][0] = mockCandles[9][0] - (5 * 60 * 1000);
+    mockCandles[10][6] = mockCandles[10][0] + (5 * 60 * 1000) - 1;
     global.fetch = async () => ({ ok: true, status: 200, json: async () => mockCandles });
     try {
       const res = createResponse();
