@@ -249,6 +249,51 @@ async function runTests() {
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
 
+
+  await runTest("Missing marketData metadata is rejected as unreliable", async () => {
+    resetProvider();
+    delete mockResult.body.marketData;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Missing dataQuality metadata is rejected as unreliable", async () => {
+    resetProvider();
+    delete mockResult.body.dataQuality;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Null values collection is treated as insufficient market data", async () => {
+    resetProvider();
+    mockResult.body.values = null;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.completedCandles, 0);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Non-array values collection fails safely without creating a trade signal", async () => {
+    resetProvider();
+    mockResult.body.values = { candles: validCandles() };
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 500);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.error, "Market structure analysis failed");
+  });
+
 }
 
 runTests().catch(error => {
