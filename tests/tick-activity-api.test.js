@@ -8994,6 +8994,110 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 404: Every bin exposes finite numeric lower and upper price boundaries
+  await runTest("Biquote Volume Profile bin price boundaries are finite numbers", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      for (const bin of res.body.analysis.volumeProfile.bins) {
+        assert.strictEqual(typeof bin.low, "number");
+        assert.strictEqual(typeof bin.high, "number");
+        assert.ok(Number.isFinite(bin.low));
+        assert.ok(Number.isFinite(bin.high));
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 405: All profile bins use a consistent price width
+  await runTest("Biquote Volume Profile uses equal-width price bins", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      const expectedWidth = bins[0].high - bins[0].low;
+      for (const bin of bins) {
+        assert.ok(Math.abs((bin.high - bin.low) - expectedWidth) <= 1e-9);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 406: Profile bins are ordered by strictly increasing lower boundaries
+  await runTest("Biquote Volume Profile bin lower boundaries increase strictly by price", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      for (let i = 1; i < bins.length; i++) {
+        assert.ok(bins[i].low > bins[i - 1].low);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 407: The first and last bins exactly cover the completed-candle price extremes
+  await runTest("Biquote Volume Profile outer bin boundaries match completed-candle price extremes", async () => {
+    const originalValues = mockMarketData.body.values;
+    const completed = originalValues
+      .filter(candle => candle.isOpen !== true)
+      .map((candle, index) => ({ ...candle, volume: 10 + index }));
+    mockMarketData.body.values = [...completed, ...originalValues.filter(candle => candle.isOpen === true)];
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      const expectedLow = Math.min(...completed.map(candle => candle.low));
+      const expectedHigh = Math.max(...completed.map(candle => candle.high));
+      assert.ok(Math.abs(bins[0].low - expectedLow) <= 1e-9);
+      assert.ok(Math.abs(bins[bins.length - 1].high - expectedHigh) <= 1e-9);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 408: Each profile bin exposes exactly the documented geometry and volume fields
+  await runTest("Biquote Volume Profile bins expose the expected field structure", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      for (const bin of res.body.analysis.volumeProfile.bins) {
+        assert.deepStrictEqual(Object.keys(bin).sort(), ["high", "index", "low", "midpoint", "volume"]);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
