@@ -10143,6 +10143,152 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+
+  // TEST 455: Binance success response returns the normalized BTCUSDT market symbol
+  await runTest("Binance success response returns normalized BTCUSDT market symbol", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "BTCUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 456: Binance success response returns the normalized five-minute interval
+  await runTest("Binance success response returns normalized five-minute interval", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "5m");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 457: Exactly the completed Binance klines are returned for analysis
+  await runTest("Binance response returns only the 29 completed candles from the 30-kline fixture", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 29);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 458: The API reports the exact number of returned Binance candles
+  await runTest("Binance candlesReceived matches the completed candle count", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 459: The API reports the exact number of candles analyzed
+  await runTest("Binance completedCandlesAnalyzed matches the profile input count", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, res.body.analysis.statistics.candlesAnalyzed);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 460: Returned Binance opening timestamps are normalized ISO strings
+  await runTest("Binance response normalizes opening timestamps to ISO strings", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.ok(res.body.analysis.candles.every(candle => typeof candle.openTime === "string" && !Number.isNaN(Date.parse(candle.openTime))));
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 461: Returned Binance closing timestamps are normalized ISO strings
+  await runTest("Binance response normalizes closing timestamps to ISO strings", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.ok(res.body.analysis.candles.every(candle => typeof candle.closeTime === "string" && !Number.isNaN(Date.parse(candle.closeTime))));
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 462: All candles passed into the volume profile are marked completed
+  await runTest("Binance profile input contains no candle marked as open", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.ok(res.body.analysis.candles.every(candle => candle.isOpen === false));
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 463: Binance candle OHLC values remain numeric in the analysis input
+  await runTest("Binance profile input contains finite numeric OHLC values", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.ok(res.body.analysis.candles.every(candle => [candle.open, candle.high, candle.low, candle.close].every(value => typeof value === "number" && Number.isFinite(value))));
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 464: Genuine Binance base-asset volume remains numeric and positive
+  await runTest("Binance profile input preserves positive numeric base-asset volume", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.ok(res.body.analysis.candles.every(candle => typeof candle.volume === "number" && Number.isFinite(candle.volume) && candle.volume > 0));
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 465: The volume profile's candle count agrees with API integrity metadata
+  await runTest("Binance profile candle count agrees with API integrity metadata", async () => {
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => createBinanceKlines() });
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, res.body.dataIntegrity.candlesReceived);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, res.body.dataIntegrity.completedCandlesAnalyzed);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
