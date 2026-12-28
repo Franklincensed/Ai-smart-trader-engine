@@ -131,6 +131,9 @@ async function runTests() {
     assert.strictEqual(res.body.success, false);
     assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
     assert.strictEqual(res.body.error, "Provider unavailable");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
   });
 
   await runTest("Provider success false is rejected as DATA_UNAVAILABLE", async () => {
@@ -213,6 +216,9 @@ async function runTests() {
     assert.strictEqual(res.body.success, false);
     assert.strictEqual(res.body.error, "Market structure analysis failed");
     assert.strictEqual(res.body.details, "Network connection failed");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
   });
 
   await runTest("An empty candle list is rejected before Market Structure analysis", async () => {
@@ -599,6 +605,66 @@ async function runTests() {
     assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
+
+  await runTest("Provider failure fallback message includes a safe NO TRADE response", async () => {
+    resetProvider();
+    mockResult = { status: 502, body: { success: false } };
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "EUR/USD", interval: "15min" } }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.error, "Market data unavailable");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "EUR/USD");
+    assert.strictEqual(res.body.interval, "15min");
+  });
+
+  await runTest("Provider-declared failure includes symbol, interval, and NO TRADE", async () => {
+    resetProvider();
+    mockResult.body.success = false;
+    mockResult.body.error = "Market closed";
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "1h" } }, res);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.error, "Market closed");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "1h");
+  });
+
+  await runTest("Malformed provider envelope includes symbol, interval, and NO TRADE", async () => {
+    resetProvider();
+    mockResult = null;
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min" } }, res);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "BTC/USD");
+    assert.strictEqual(res.body.interval, "5min");
+  });
+
+  await runTest("Thrown provider error includes the requested symbol and interval", async () => {
+    resetProvider();
+    providerError = new Error("Temporary provider outage");
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "GBP/USD", interval: "4h" } }, res);
+    assert.strictEqual(res.statusCode, 500);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "GBP/USD");
+    assert.strictEqual(res.body.interval, "4h");
+  });
+
+  await runTest("Failure metadata uses defaults when query values are empty", async () => {
+    resetProvider();
+    mockResult = { status: 503, body: { success: false } };
+    const res = createResponse();
+    await handler({ method: "GET", query: { symbol: "", interval: "" } }, res);
+    assert.strictEqual(res.body.status, "DATA_UNAVAILABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+    assert.strictEqual(res.body.symbol, "XAU/USD");
+    assert.strictEqual(res.body.interval, "5min");
+  });
+
 }
 
 runTests().catch(error => {
