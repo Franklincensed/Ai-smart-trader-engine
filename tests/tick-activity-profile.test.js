@@ -2768,4 +2768,73 @@ console.log("Tick Activity Profile tests 1-130 completed.");
   console.log("Test 135 passed");
 }
 
-console.log("Tick Activity Profile tests 1-135 completed.");
+// TEST 136: PROFILE METHODOLOGY MUST REPORT ITS CONFIGURATION
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.methodology.profileBins, 24);
+  assert.strictEqual(result.methodology.valueAreaPercentage, 0.70);
+  assert.strictEqual(result.methodology.highActivityFactor, 1.5);
+  assert.strictEqual(result.methodology.lowActivityFactor, 0.5);
+  assert.strictEqual(result.methodology.unfinishedCandlesExcluded, true);
+  console.log("Test 136 passed");
+}
+
+// TEST 137: VALUE AREA ACTIVITY MUST MATCH ITS INCLUDED BINS
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  const profile = result.tickActivityProfile;
+  const includedActivity = profile.bins.slice(
+    profile.valueArea.lowerIndex,
+    profile.valueArea.upperIndex + 1
+  ).reduce((sum, bin) => sum + bin.tickActivity, 0);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(includedActivity - profile.valueArea.tickActivity) < 1e-8);
+  assert.ok(profile.valueArea.tickActivity + 1e-8 >= profile.valueArea.targetTickActivity);
+  console.log("Test 137 passed");
+}
+
+// TEST 138: POC PRICE MUST BE THE MIDPOINT OF THE SELECTED BIN
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  const profile = result.tickActivityProfile;
+  const pocBin = profile.bins[profile.poc.index];
+  const expectedMidpoint = (pocBin.low + pocBin.high) / 2;
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(profile.poc.price - expectedMidpoint) < 1e-10);
+  assert.strictEqual(profile.poc.tickActivity, pocBin.tickActivity);
+  console.log("Test 138 passed");
+}
+
+// TEST 139: NODE DETAILS MUST MATCH THEIR SOURCE PROFILE BINS
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  const profile = result.tickActivityProfile;
+  const nodes = [...profile.highActivityNodes, ...profile.lowActivityNodes];
+  assert.strictEqual(result.success, true);
+  for (const node of nodes) {
+    const sourceBin = profile.bins[node.index];
+    assert.ok(sourceBin);
+    assert.strictEqual(node.low, sourceBin.low);
+    assert.strictEqual(node.high, sourceBin.high);
+    assert.strictEqual(node.tickActivity, sourceBin.tickActivity);
+  }
+  console.log("Test 139 passed");
+}
+
+// TEST 140: REPORTED PROFILE STATISTICS MUST MATCH THE BIN DATA
+{
+  const result = analyzeTickActivityProfile(createCandles());
+  const bins = result.tickActivityProfile.bins;
+  const total = bins.reduce((sum, bin) => sum + bin.tickActivity, 0);
+  const maximum = Math.max(...bins.map(bin => bin.tickActivity));
+  const minimum = Math.min(...bins.map(bin => bin.tickActivity));
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.totalTickActivity - total) < 1e-8);
+  assert.strictEqual(result.statistics.maximumTickActivity, maximum);
+  assert.strictEqual(result.statistics.minimumTickActivity, minimum);
+  assert.strictEqual(result.statistics.profileBins, bins.length);
+  console.log("Test 140 passed");
+}
+
+console.log("Tick Activity Profile tests 1-140 completed.");
