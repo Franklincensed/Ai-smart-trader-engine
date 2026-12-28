@@ -1455,6 +1455,8 @@ function bearishCandles() {
 {
   const candles = bearishCandles();
   candles.push(
+    // Confirm a bearish BOS below the original swing low of 6.
+    { open: 8, high: 9, low: 4, close: 5 },
     { open: 5, high: 15, low: 4, close: 14 },
     { open: 14, high: 16, low: 10, close: 13 },
     { open: 13, high: 14, low: 9, close: 10 },
@@ -1472,6 +1474,8 @@ function bearishCandles() {
 {
   const candles = bearishCandles();
   candles.push(
+    // Confirm a bearish BOS below the original swing low of 6.
+    { open: 8, high: 9, low: 4, close: 5 },
     { open: 5, high: 15, low: 4, close: 14 },
     { open: 14, high: 16, low: 10, close: 13 },
     { open: 13, high: 14, low: 9, close: 10 },
