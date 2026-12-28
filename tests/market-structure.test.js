@@ -1732,4 +1732,144 @@ function bearishCandles() {
   assert.strictEqual(result.marketStructure.brokenLevel, null);
   console.log("Test 119 passed");
 }
-console.log("Market Structure tests 1-119 completed.");
+// TEST 120: Frozen candle arrays and records must be analyzable without attempted mutation.
+{
+  const candles = bullishCandles().map(candle => Object.freeze({ ...candle }));
+  Object.freeze(candles);
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 120 passed");
+}
+
+// TEST 121: Unrelated provider metadata must not alter OHLC market-structure analysis.
+{
+  const baseline = analyzeMarketStructure(bullishCandles());
+  const candles = bullishCandles().map((candle, index) => ({
+    ...candle,
+    volume: index % 2 === 0 ? 0 : 12345,
+    spread: 0.7,
+    provider: "fixture",
+    metadata: { sourceIndex: index }
+  }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, baseline.marketStructure.trend);
+  assert.strictEqual(result.marketStructure.structureEvent, baseline.marketStructure.structureEvent);
+  assert.deepStrictEqual(result.marketStructure.swingPoints, baseline.marketStructure.swingPoints);
+  console.log("Test 121 passed");
+}
+
+// TEST 122: Zero-volume metadata must not invalidate otherwise valid OHLC candles.
+{
+  const candles = bullishCandles().map(candle => ({ ...candle, volume: 0 }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  console.log("Test 122 passed");
+}
+
+// TEST 123: Non-finite volume metadata must not contaminate OHLC-only structure calculations.
+{
+  const candles = bullishCandles().map(candle => ({ ...candle, volume: NaN }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 123 passed");
+}
+
+// TEST 124: Duplicate timestamps must not collapse distinct swing points or their candle indices.
+{
+  const candles = bullishCandles().map(candle => ({ ...candle, datetime: "2026-12-28T00:00:00Z" }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.index, 8);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 9);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.datetime, "2026-12-28T00:00:00Z");
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.datetime, "2026-12-28T00:00:00Z");
+  console.log("Test 124 passed");
+}
+
+// TEST 125: Null timestamps must be represented as null in confirmed swing metadata.
+{
+  const candles = bullishCandles();
+  candles[8].datetime = null;
+  candles[9].datetime = null;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingHigh.datetime, null);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.datetime, null);
+  console.log("Test 125 passed");
+}
+
+// TEST 126: Valid candle records with null prototypes must be accepted.
+{
+  const candles = bullishCandles().map(candle => Object.assign(Object.create(null), candle));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.swingPoints.latestHigh, 22);
+  console.log("Test 126 passed");
+}
+
+// TEST 127: Repeated analysis of unchanged candles must return deterministic structure results.
+{
+  const candles = bullishCandles();
+  const first = analyzeMarketStructure(candles);
+  const second = analyzeMarketStructure(candles);
+  assert.strictEqual(first.success, true);
+  assert.strictEqual(second.success, true);
+  assert.deepStrictEqual(second.marketStructure, first.marketStructure);
+  assert.deepStrictEqual(second.statistics, first.statistics);
+  console.log("Test 127 passed");
+}
+
+// TEST 128: Fractional price scaling must preserve bullish BOS classification and scale its broken level.
+{
+  const candles = bullishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * 0.1,
+    high: candle.high * 0.1,
+    low: candle.low * 0.1,
+    close: candle.close * 0.1
+  }));
+  candles[12].high = 2.2;
+  candles[12].open = 1.5;
+  candles[12].close = 2.1;
+  candles[13].high = 2.4;
+  candles[13].low = 1.3;
+  candles[13].open = 1.8;
+  candles[13].close = 2.3;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 2.2);
+  console.log("Test 128 passed");
+}
+
+// TEST 129: A fractional positive price offset must preserve bullish BOS classification.
+{
+  const candles = bullishCandles().map(candle => ({
+    ...candle,
+    open: candle.open + 0.25,
+    high: candle.high + 0.25,
+    low: candle.low + 0.25,
+    close: candle.close + 0.25
+  }));
+  candles[12].high = 22.25;
+  candles[12].open = 15.25;
+  candles[12].close = 22.25;
+  candles[13].high = 24.25;
+  candles[13].low = 13.25;
+  candles[13].open = 18.25;
+  candles[13].close = 23.25;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.brokenLevel, 22.25);
+  console.log("Test 129 passed");
+}
+console.log("Market Structure tests 1-129 completed.");
+
