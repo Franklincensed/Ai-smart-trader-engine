@@ -10383,7 +10383,7 @@ await runTest("Activity node values match their profile bins", async () => {
   await runTest("ETH/USD requests default to genuine Volume Profile when profileType is omitted", async () => {
     global.fetch = async url => {
       assert.ok(url.includes("symbol=ETHUSDT"));
-      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+      return { ok: true, status: 200, json: async () => createBinanceKlines(60 * 60 * 1000) };
     };
     try {
       const res = createResponse();
@@ -10401,7 +10401,7 @@ await runTest("Activity node values match their profile bins", async () => {
   await runTest("ETH/USD accepts whitespace-padded uppercase Volume profile names", async () => {
     global.fetch = async url => {
       assert.ok(url.includes("symbol=ETHUSDT"));
-      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+      return { ok: true, status: 200, json: async () => createBinanceKlines(4 * 60 * 60 * 1000) };
     };
     try {
       const res = createResponse();
