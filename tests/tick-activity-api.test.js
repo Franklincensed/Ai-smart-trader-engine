@@ -8227,6 +8227,103 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 369: Volume Profile methodology accurately describes candle-volume allocation
+  await runTest("Biquote Volume Profile discloses its candle-volume methodology and limitations", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const methodology = res.body.analysis.methodology;
+      assert.strictEqual(methodology.source, "Candle OHLCV volume");
+      assert.strictEqual(methodology.exactVolumeAtPrice, false);
+      assert.strictEqual(methodology.tickVolumeUsed, false);
+      assert.strictEqual(methodology.valueAreaPercentage, 70);
+      assert.ok(/proportionally/i.test(methodology.distribution));
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 370: Latest close is taken from the final completed candle
+  await runTest("Biquote Volume Profile latest close matches the last completed candle", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      close: candle.isOpen === true ? 999999 : 100 + index,
+      volume: 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const lastCompleted = mockMarketData.body.values.filter(candle => candle.isOpen !== true).slice(-1)[0];
+      assert.strictEqual(res.body.analysis.volumeProfile.latestClose, Number(lastCompleted.close));
+      assert.notStrictEqual(res.body.analysis.volumeProfile.latestClose, 999999);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 371: Market location is consistent with latest close and Value Area
+  await runTest("Biquote Volume Profile market location agrees with latest close and Value Area", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      if (profile.latestClose > profile.valueArea.vah) {
+        assert.strictEqual(profile.marketLocation, "ABOVE_VALUE_AREA");
+      } else if (profile.latestClose < profile.valueArea.val) {
+        assert.strictEqual(profile.marketLocation, "BELOW_VALUE_AREA");
+      } else {
+        assert.strictEqual(profile.marketLocation, "INSIDE_VALUE_AREA");
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 372: Average volume per bin equals total volume divided by 24
+  await runTest("Biquote Volume Profile average volume per bin is mathematically correct", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const stats = res.body.analysis.statistics;
+      assert.strictEqual(stats.profileBins, 24);
+      assert.ok(Math.abs(stats.averageVolumePerBin - stats.totalVolume / 24) <= 1e-12);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 373: High and low volume nodes expose valid finite price and volume values
+  await runTest("Biquote Volume Profile high and low volume nodes contain valid finite values", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      for (const node of [...profile.highVolumeNodes, ...profile.lowVolumeNodes]) {
+        assert.ok(Number.isFinite(node.price));
+        assert.ok(Number.isFinite(node.volume));
+        assert.ok(node.price > 0);
+        assert.ok(node.volume > 0);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
