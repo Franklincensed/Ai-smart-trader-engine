@@ -1716,9 +1716,10 @@ function bearishCandles() {
 // TEST 119: A swing high confirmed by the historical bearish-break candle cannot become its protected high.
 {
   const candles = bearishCandles();
-  // Index 5 becomes a candidate swing high at 19, but index 7 is its
-  // second right-hand confirmation candle. The bearish break occurs at index 6.
-  candles[5].high = 19;
+  // Index 5 is a candidate swing high at 23, but index 7 is its second
+  // right-hand confirmation candle. The bearish break occurs at index 6.
+  candles[5].high = 23;
+  candles[6].low = 5;
   candles[6].open = 8;
   candles[6].close = 6.5;
   candles[13].open = 8.5;
@@ -1731,5 +1732,4 @@ function bearishCandles() {
   assert.strictEqual(result.marketStructure.brokenLevel, null);
   console.log("Test 119 passed");
 }
-
 console.log("Market Structure tests 1-119 completed.");
