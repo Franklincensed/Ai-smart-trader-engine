@@ -10321,6 +10321,100 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 466: ETH/USD routes to Binance ETHUSDT and returns genuine volume
+  await runTest("ETH/USD Volume Profile uses Binance ETHUSDT genuine traded volume", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=ETHUSDT"));
+      assert.ok(url.includes("interval=5m"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ETH/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "ETHUSDT");
+      assert.strictEqual(res.body.source, "Binance Spot");
+      assert.strictEqual(res.body.volumeType, "Genuine traded base-asset volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 467: ETHUSD is normalized to the Binance ETHUSDT market
+  await runTest("ETHUSD alias is normalized and analysed as Binance ETHUSDT", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=ETHUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ETHUSD", interval: "15min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "ETHUSDT");
+      assert.strictEqual(res.body.interval, "15m");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 468: Omitting profileType defaults BTC crypto requests to Volume Profile
+  await runTest("BTC/USD requests default to genuine Volume Profile when profileType is omitted", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=BTCUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 469: Omitting profileType defaults ETH crypto requests to Volume Profile
+  await runTest("ETH/USD requests default to genuine Volume Profile when profileType is omitted", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=ETHUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ETH/USD", interval: "1h" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.source, "Binance Spot");
+      assert.strictEqual(res.body.signal, "NO TRADE");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 470: Whitespace-padded Volume profile names remain valid for ETH
+  await runTest("ETH/USD accepts whitespace-padded uppercase Volume profile names", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=ETHUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ETH/USD", interval: "4h", profileType: "  VOLUME  " } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.profileType, "volume");
+      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
