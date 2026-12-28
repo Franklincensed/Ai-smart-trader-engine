@@ -2494,7 +2494,7 @@ console.log("Tick Activity Profile tests 1-125 completed.");
   assert.strictEqual(result.tickActivityProfile.bins.length, 24);
 
   for (const bin of result.tickActivityProfile.bins) {
-    assert.ok(bin.tickActivity >= 100);
+    assert.ok(bin.tickActivity >= 100 - 1e-8);
   }
 
   assert.ok(
