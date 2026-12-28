@@ -83,7 +83,8 @@ module.exports = async (req, res) => {
     if (
       marketData.isValid !== true ||
       marketData.freshness !== "FRESH" ||
-      dataQuality.hasMissingCandles !== false
+      dataQuality.hasMissingCandles !== false ||
+      dataQuality.allCandlesValid !== true
     ) {
       return res.status(200).json({
         success: false,
