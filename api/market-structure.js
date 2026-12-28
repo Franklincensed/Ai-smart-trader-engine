@@ -55,8 +55,21 @@ module.exports = async (req, res) => {
       });
     }
 
+    // A missing collection is empty; a non-array collection is malformed.
+    const receivedCandles = market.values == null ? [] : market.values;
+
+    if (!Array.isArray(receivedCandles)) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNRELIABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        reason: "Market data values must be an array of candles"
+      });
+    }
+
     // Use completed candles only.
-    const receivedCandles = market.values || [];
     const liveCandleExcluded = receivedCandles.some(
       candle => candle != null && candle.isOpen === true
     );
