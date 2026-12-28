@@ -6256,9 +6256,13 @@ await runTest("Activity node values match their profile bins", async () => {
     const originalDateNow = Date.now;
     const intervalMs = 5 * 60 * 1000;
     const currentInterval = Math.floor(1766920313000 / intervalMs) * intervalMs;
-    const fixedNow = currentInterval - intervalMs - 1;
-    Date.now = () => fixedNow;
+    const fixedNow = currentInterval - 1;
+
+    // Build the candle series at the interval boundary so its final close
+    // naturally equals fixedNow, then move the API clock back to that close.
+    Date.now = () => currentInterval;
     const mockCandles = createBinanceKlines(intervalMs);
+    Date.now = () => fixedNow;
 
     assert.strictEqual(mockCandles[mockCandles.length - 1][6], fixedNow);
 
