@@ -284,14 +284,15 @@ async function runTests() {
     assert.strictEqual(res.body.signal, "NO TRADE");
   });
 
-  await runTest("Non-array values collection fails safely without creating a trade signal", async () => {
+  await runTest("Object values collection is rejected as unreliable market data", async () => {
     resetProvider();
     mockResult.body.values = { candles: validCandles() };
     const res = createResponse();
     await handler({ method: "GET", query: {} }, res);
-    assert.strictEqual(res.statusCode, 500);
+    assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body.success, false);
-    assert.strictEqual(res.body.error, "Market structure analysis failed");
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
   });
 
 
@@ -505,6 +506,47 @@ async function runTests() {
     assert.strictEqual(res.body.dataIntegrity.candlesReceived, 14);
     assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 14);
     assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, false);
+  });
+
+  await runTest("String values collection is rejected as unreliable market data", async () => {
+    resetProvider();
+    mockResult.body.values = "not candle data";
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Numeric values collection is rejected as unreliable market data", async () => {
+    resetProvider();
+    mockResult.body.values = 123;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Boolean values collection is rejected as unreliable market data", async () => {
+    resetProvider();
+    mockResult.body.values = true;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "DATA_UNRELIABLE");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Missing values collection is treated as insufficient data without crashing", async () => {
+    resetProvider();
+    delete mockResult.body.values;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.completedCandles, 0);
+    assert.strictEqual(res.body.signal, "NO TRADE");
   });
 }
 
