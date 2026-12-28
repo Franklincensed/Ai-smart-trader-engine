@@ -5657,6 +5657,87 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 247: Binance accepts the direct BTCUSDT symbol alias
+  await runTest("Binance accepts the direct BTCUSDT symbol alias", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=BTCUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTCUSDT", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "BTCUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 248: Binance accepts the direct ETHUSDT symbol alias
+  await runTest("Binance accepts the direct ETHUSDT symbol alias", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=ETHUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "ETHUSDT", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "ETHUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 249: Binance symbol normalization ignores separators
+  await runTest("Binance normalizes a hyphenated BTC-USDT symbol", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=BTCUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC-USDT", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "BTCUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 250: Binance symbol input is trimmed before normalization
+  await runTest("Binance trims whitespace around the market symbol", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("symbol=BTCUSDT"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "  BTC/USD  ", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.symbol, "BTCUSDT");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  // TEST 251: Binance timeframe input is trimmed and case-normalized
+  await runTest("Binance normalizes uppercase whitespace-padded timeframe input", async () => {
+    global.fetch = async url => {
+      assert.ok(url.includes("interval=5m"));
+      return { ok: true, status: 200, json: async () => createBinanceKlines() };
+    };
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "BTC/USD", interval: " 5MIN ", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      assert.strictEqual(res.body.interval, "5m");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
