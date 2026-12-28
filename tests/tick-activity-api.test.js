@@ -8607,8 +8607,8 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.ok(Number.isInteger(profile.pocIndex));
       const pocBin = profile.bins[profile.pocIndex];
       assert.ok(pocBin);
-      assert.strictEqual(profile.pocPrice, pocBin.midpoint);
-      assert.strictEqual(profile.pocVolume, pocBin.volume);
+      assert.strictEqual(profile.poc.price, pocBin.midpoint);
+      assert.strictEqual(profile.poc.volume, pocBin.volume);
     } finally {
       mockMarketData.body.values = originalValues;
     }
