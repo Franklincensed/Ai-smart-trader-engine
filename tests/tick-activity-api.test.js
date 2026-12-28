@@ -7595,8 +7595,8 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
-  // TEST 336: Returned Binance candle timestamps are normalized to ISO strings
-  await runTest("Binance response candles expose ISO-formatted timestamps", async () => {
+  // TEST 336: Binance volume profile exposes valid POC and Value Area results
+  await runTest("Binance volume profile exposes finite POC and Value Area prices", async () => {
     global.fetch = async () => ({
       ok: true,
       status: 200,
@@ -7606,30 +7606,38 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      const candle = res.body.analysis && res.body.analysis.candles
-        ? res.body.analysis.candles[0]
-        : null;
-      assert.ok(candle, "Expected analyzed candle data to be available");
-      assert.ok(Number.isNaN(Date.parse(candle.openTime)) === false);
-      assert.ok(Number.isNaN(Date.parse(candle.closeTime)) === false);
+      const profile = res.body.analysis.volumeProfile;
+      assert.ok(Number.isFinite(profile.poc.price));
+      assert.ok(Number.isFinite(profile.valueArea.vah));
+      assert.ok(Number.isFinite(profile.valueArea.val));
+      assert.ok(profile.valueArea.vah >= profile.valueArea.val);
     } finally {
       global.fetch = originalFetch;
     }
   });
 
-  // TEST 337: Binance response candle objects are marked as completed
-  await runTest("All candles passed to the volume profile are marked completed", async () => {
+  // TEST 337: An unfinished latest Binance candle is excluded from analysis
+  await runTest("Binance excludes the currently forming candle from profile analysis", async () => {
+    const intervalMs = 5 * 60 * 1000;
+    const mockCandles = createBinanceKlines(intervalMs).map(candle => {
+      const shifted = [...candle];
+      shifted[0] += intervalMs;
+      shifted[6] += intervalMs;
+      return shifted;
+    });
     global.fetch = async () => ({
       ok: true,
       status: 200,
-      json: async () => createBinanceKlines()
+      json: async () => mockCandles
     });
     try {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "BTC/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
       assert.strictEqual(res.body.dataIntegrity.liveCandleExcluded, true);
-      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, res.body.dataIntegrity.candlesReceived);
+      assert.strictEqual(res.body.dataIntegrity.candlesReceived, 29);
+      assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 29);
+      assert.strictEqual(res.body.analysis.statistics.candlesAnalyzed, 29);
     } finally {
       global.fetch = originalFetch;
     }
