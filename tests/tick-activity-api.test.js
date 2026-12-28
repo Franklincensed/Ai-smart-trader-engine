@@ -8128,6 +8128,105 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 364: Volume Profile exposes exactly 24 valid price bins
+  await runTest("Biquote Volume Profile returns 24 finite ordered price bins", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      assert.strictEqual(bins.length, 24);
+      bins.forEach((bin, index) => {
+        assert.strictEqual(bin.index, index);
+        assert.ok(Number.isFinite(bin.low) && Number.isFinite(bin.high) && Number.isFinite(bin.midpoint));
+        assert.ok(bin.high > bin.low);
+        assert.ok(bin.midpoint > bin.low && bin.midpoint < bin.high);
+        if (index > 0) assert.ok(Math.abs(bin.low - bins[index - 1].high) <= 1e-9);
+      });
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 365: Every profile bin has finite non-negative volume
+  await runTest("Biquote Volume Profile bins contain only finite non-negative volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      for (const bin of res.body.analysis.volumeProfile.bins) {
+        assert.ok(Number.isFinite(bin.volume));
+        assert.ok(bin.volume >= 0);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 366: POC index identifies a maximum-volume bin and matching POC data
+  await runTest("Biquote Volume Profile POC matches a maximum-volume profile bin", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const analysis = res.body.analysis;
+      const bins = analysis.volumeProfile.bins;
+      const pocIndex = analysis.statistics.pocIndex;
+      assert.ok(Number.isInteger(pocIndex) && pocIndex >= 0 && pocIndex < bins.length);
+      const pocBin = bins[pocIndex];
+      assert.strictEqual(analysis.volumeProfile.poc.price, pocBin.midpoint);
+      assert.strictEqual(analysis.volumeProfile.poc.volume, pocBin.volume);
+      assert.ok(pocBin.volume >= Math.max(...bins.map(bin => bin.volume)));
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 367: Value Area boundaries are ordered and include the POC
+  await runTest("Biquote Volume Profile Value Area is ordered and contains the POC", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      assert.ok(Number.isFinite(profile.valueArea.val));
+      assert.ok(Number.isFinite(profile.valueArea.vah));
+      assert.ok(profile.valueArea.val < profile.valueArea.vah);
+      assert.ok(profile.poc.price >= profile.valueArea.val);
+      assert.ok(profile.poc.price <= profile.valueArea.vah);
+      assert.ok(profile.valueArea.volumePercentage >= 70);
+      assert.ok(profile.valueArea.volumePercentage <= 100);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 368: Profile-bin allocation conserves the completed-candle total
+  await runTest("Biquote Volume Profile bin volumes sum to reported total volume", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({ ...candle, volume: 10 + index }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const binsTotal = res.body.analysis.volumeProfile.bins.reduce((sum, bin) => sum + bin.volume, 0);
+      const reportedTotal = res.body.analysis.statistics.totalVolume;
+      assert.ok(Number.isFinite(binsTotal));
+      assert.ok(Math.abs(binsTotal - reportedTotal) <= 1e-9);
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
