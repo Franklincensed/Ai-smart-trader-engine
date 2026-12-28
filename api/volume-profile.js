@@ -559,7 +559,8 @@ module.exports = async (req, res) => {
     if (
       marketData.isValid !== true ||
       marketData.freshness !== "FRESH" ||
-      dataQuality.hasMissingCandles !== false
+      dataQuality.hasMissingCandles !== false ||
+      dataQuality.allCandlesValid !== true
     ) {
       return res.status(200).json({
         success: false,
@@ -573,9 +574,19 @@ module.exports = async (req, res) => {
       });
     }
 
-    const completedCandles = (
-      market.values || []
-    ).filter(
+    if (!Array.isArray(market.values)) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNRELIABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        reason: "Provider candle values are malformed",
+        dataQuality
+      });
+    }
+
+    const completedCandles = market.values.filter(
       candle => candle.isOpen !== true
     );
 
