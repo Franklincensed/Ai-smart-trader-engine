@@ -7806,7 +7806,8 @@ await runTest("Activity node values match their profile bins", async () => {
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
-      assert.strictEqual(res.body.analysis.methodology.genuineTradedVolume, true);
+      assert.strictEqual(res.body.analysis.methodology.tickVolumeUsed, false);
+      assert.strictEqual(res.body.analysis.methodology.source, "Candle OHLCV volume");
     } finally {
       mockMarketData.body.values = originalValues;
     }
