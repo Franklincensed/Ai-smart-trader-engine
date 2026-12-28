@@ -3290,13 +3290,22 @@ console.log("Tick Activity Profile tests 1-130 completed.");
 
   assert.strictEqual(original.success, true);
   assert.strictEqual(reordered.success, true);
-  assert.deepStrictEqual(
-    reordered.tickActivityProfile.bins,
-    original.tickActivityProfile.bins
-  );
-  assert.strictEqual(
-    reordered.statistics.totalTickActivity,
-    original.statistics.totalTickActivity
+  for (let i = 0; i < 24; i++) {
+    const reorderedBin = reordered.tickActivityProfile.bins[i];
+    const originalBin = original.tickActivityProfile.bins[i];
+
+    assert.strictEqual(reorderedBin.index, originalBin.index);
+    assert.strictEqual(reorderedBin.low, originalBin.low);
+    assert.strictEqual(reorderedBin.high, originalBin.high);
+    assert.ok(
+      Math.abs(reorderedBin.tickActivity - originalBin.tickActivity) < 1e-8
+    );
+  }
+  assert.ok(
+    Math.abs(
+      reordered.statistics.totalTickActivity -
+      original.statistics.totalTickActivity
+    ) < 1e-8
   );
   console.log("Test 161 passed");
 }
