@@ -8783,6 +8783,109 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
+
+  // TEST 394: Every profile bin carries its correct sequential index
+  await runTest("Biquote Volume Profile bin indices match their array positions", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const bins = res.body.analysis.volumeProfile.bins;
+      assert.strictEqual(bins.length, 24);
+      bins.forEach((bin, index) => assert.strictEqual(bin.index, index));
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 395: Every profile-bin midpoint lies strictly inside its own boundaries
+  await runTest("Biquote Volume Profile bin midpoints lie inside their price boundaries", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      for (const bin of res.body.analysis.volumeProfile.bins) {
+        assert.ok(Number.isFinite(bin.midpoint));
+        assert.ok(bin.midpoint > bin.low);
+        assert.ok(bin.midpoint < bin.high);
+        assert.ok(Math.abs(bin.midpoint - (bin.low + (bin.high - bin.low) / 2)) <= 1e-9);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 396: High Volume Nodes are returned in ascending price order
+  await runTest("Biquote Volume Profile high volume nodes are ordered by ascending price", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const nodes = res.body.analysis.volumeProfile.highVolumeNodes;
+      for (let i = 1; i < nodes.length; i++) {
+        assert.ok(nodes[i - 1].price < nodes[i].price);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 397: Low Volume Nodes are returned in ascending price order
+  await runTest("Biquote Volume Profile low volume nodes are ordered by ascending price", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const nodes = res.body.analysis.volumeProfile.lowVolumeNodes;
+      for (let i = 1; i < nodes.length; i++) {
+        assert.ok(nodes[i - 1].price < nodes[i].price);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
+  // TEST 398: A price bin cannot appear more than once in either node list
+  await runTest("Biquote Volume Profile node lists contain no duplicate price bins", async () => {
+    const originalValues = mockMarketData.body.values;
+    mockMarketData.body.values = originalValues.map((candle, index) => ({
+      ...candle,
+      volume: candle.isOpen === true ? 0 : 10 + index
+    }));
+    try {
+      const res = createResponse();
+      await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
+      assert.strictEqual(res.body.success, true);
+      const profile = res.body.analysis.volumeProfile;
+      for (const nodes of [profile.highVolumeNodes, profile.lowVolumeNodes]) {
+        const prices = nodes.map(node => node.price);
+        assert.strictEqual(new Set(prices).size, prices.length);
+      }
+    } finally {
+      mockMarketData.body.values = originalValues;
+    }
+  });
+
   console.log("\nAll Tick Activity API tests passed.");
 }
 
