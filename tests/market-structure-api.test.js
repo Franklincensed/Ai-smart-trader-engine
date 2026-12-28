@@ -37,12 +37,14 @@ let mockResult = {
   }
 };
 let providerCalls = [];
+let providerError = null;
 
 Module._load = function(request, parent, isMain) {
   if (request === "../lib/biquote-market-data" && parent && parent.filename === apiPath) {
     return {
       getBiquoteMarketData: async (symbol, interval) => {
         providerCalls.push({ symbol, interval });
+        if (providerError) throw providerError;
         return mockResult;
       }
     };
@@ -65,6 +67,7 @@ function createResponse() {
 
 function resetProvider() {
   providerCalls = [];
+  providerError = null;
   mockResult = {
     status: 200,
     body: {
@@ -200,6 +203,51 @@ async function runTests() {
     assert.strictEqual(res.body.dataIntegrity.passed, true);
     assert.strictEqual(res.body.dataIntegrity.missingCandles, false);
   });
+
+  await runTest("A rejected Biquote request returns a controlled server error", async () => {
+    resetProvider();
+    providerError = new Error("Network connection failed");
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 500);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.error, "Market structure analysis failed");
+    assert.strictEqual(res.body.details, "Network connection failed");
+  });
+
+  await runTest("An empty candle list is rejected before Market Structure analysis", async () => {
+    resetProvider();
+    mockResult.body.values = [];
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.completedCandles, 0);
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Exactly 12 completed candles pass the API candle-count gate", async () => {
+    resetProvider();
+    mockResult.body.values = validCandles().slice(0, 12);
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.dataIntegrity.completedCandlesAnalyzed, 12);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_SWINGS");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
+  await runTest("Malformed OHLC candles are rejected by the engine and never become a trade signal", async () => {
+    resetProvider();
+    mockResult.body.values[5].high = 1;
+    const res = createResponse();
+    await handler({ method: "GET", query: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.analysis.status, "INSUFFICIENT_DATA");
+    assert.strictEqual(res.body.signal, "NO TRADE");
+  });
+
 }
 
 runTests().catch(error => {
