@@ -2400,3 +2400,167 @@ console.log("Tick Activity Profile tests 1-115 completed.");
 
 console.log("Tick Activity Profile tests 1-125 completed.");
 
+
+// TEST 126: ZERO-RANGE CANDLE AT THE HIGHEST PROFILE PRICE MUST USE THE LAST BIN
+
+{
+  const baselineCandles = createCandles();
+  baselineCandles[0].open = 110;
+  baselineCandles[0].high = 110;
+  baselineCandles[0].low = 110;
+  baselineCandles[0].close = 110;
+  baselineCandles[0].tickVolume = 1;
+
+  const increasedCandles = baselineCandles.map(candle => ({ ...candle }));
+  increasedCandles[0].tickVolume = 10001;
+
+  const baseline = analyzeTickActivityProfile(baselineCandles);
+  const increased = analyzeTickActivityProfile(increasedCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(increased.success, true);
+
+  for (let i = 0; i < 24; i++) {
+    const difference =
+      increased.tickActivityProfile.bins[i].tickActivity -
+      baseline.tickActivityProfile.bins[i].tickActivity;
+
+    if (i === 23) {
+      assert.ok(Math.abs(difference - 10000) < 1e-8);
+    } else {
+      assert.ok(Math.abs(difference) < 1e-8);
+    }
+  }
+
+  console.log("Test 126 passed");
+}
+
+// TEST 127: ZERO-RANGE CANDLE AT THE LOWEST PROFILE PRICE MUST USE THE FIRST BIN
+
+{
+  const baselineCandles = createCandles();
+  baselineCandles[0].open = 90;
+  baselineCandles[0].high = 90;
+  baselineCandles[0].low = 90;
+  baselineCandles[0].close = 90;
+  baselineCandles[0].tickVolume = 1;
+
+  const increasedCandles = baselineCandles.map(candle => ({ ...candle }));
+  increasedCandles[0].tickVolume = 10001;
+
+  const baseline = analyzeTickActivityProfile(baselineCandles);
+  const increased = analyzeTickActivityProfile(increasedCandles);
+
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(increased.success, true);
+
+  for (let i = 0; i < 24; i++) {
+    const difference =
+      increased.tickActivityProfile.bins[i].tickActivity -
+      baseline.tickActivityProfile.bins[i].tickActivity;
+
+    if (i === 0) {
+      assert.ok(Math.abs(difference - 10000) < 1e-8);
+    } else {
+      assert.ok(Math.abs(difference) < 1e-8);
+    }
+  }
+
+  console.log("Test 127 passed");
+}
+
+// TEST 128: A CANDLE SPANNING THE ENTIRE PROFILE MUST ALLOCATE ACTIVITY ACROSS ALL BINS
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.open = 99;
+    candle.high = 101;
+    candle.low = 99;
+    candle.close = 100;
+    candle.tickVolume = 1;
+  });
+
+  candles[0].open = 90;
+  candles[0].high = 110;
+  candles[0].low = 90;
+  candles[0].close = 110;
+  candles[0].tickVolume = 2400;
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.tickActivityProfile.bins.length, 24);
+
+  for (const bin of result.tickActivityProfile.bins) {
+    assert.ok(bin.tickActivity >= 100);
+  }
+
+  assert.ok(
+    Math.abs(
+      result.statistics.totalTickActivity -
+      result.tickActivityProfile.bins.reduce(
+        (sum, bin) => sum + bin.tickActivity,
+        0
+      )
+    ) < 1e-8
+  );
+
+  console.log("Test 128 passed");
+}
+
+// TEST 129: NUMERIC-STRING INPUT MUST NOT BE MUTATED
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.open = "100";
+    candle.high = "110";
+    candle.low = "90";
+    candle.close = "101";
+    candle.tickVolume = "12.5";
+  });
+
+  const original = JSON.parse(JSON.stringify(candles));
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(candles, original);
+
+  console.log("Test 129 passed");
+}
+
+// TEST 130: LARGE BUT FINITE PRICE VALUES MUST PRODUCE A VALID PROFILE
+
+{
+  const candles = createCandles();
+
+  candles.forEach(candle => {
+    candle.open = 1e150;
+    candle.high = 1.000000000000001e150;
+    candle.low = 1e150;
+    candle.close = 1.0000000000000005e150;
+  });
+
+  const result = analyzeTickActivityProfile(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(Number.isFinite(result.tickActivityProfile.poc.price));
+  assert.ok(Number.isFinite(result.tickActivityProfile.valueArea.low));
+  assert.ok(Number.isFinite(result.tickActivityProfile.valueArea.high));
+
+  const binTotal = result.tickActivityProfile.bins.reduce(
+    (sum, bin) => sum + bin.tickActivity,
+    0
+  );
+
+  assert.ok(
+    Math.abs(binTotal - result.statistics.totalTickActivity) < 1e-8
+  );
+
+  console.log("Test 130 passed");
+}
+
+console.log("Tick Activity Profile tests 1-130 completed.");
