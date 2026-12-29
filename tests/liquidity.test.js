@@ -4389,3 +4389,102 @@ console.log("Liquidity tests 224-233 completed.");
 }
 
 console.log("Liquidity tests 234-236 completed.");
+
+
+// TEST 237: One completed candle can sweep two separate equal-high pools independently.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[5].high = 25;
+  candles[9].high = 25;
+  candles[17].high = 30;
+  candles[21].high = 30;
+  candles[39] = { open: 20, high: 33, low: 20, close: 20 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 2);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  ).length, 2);
+  assert.ok(result.liquidity.sweeps.some(sweep => sweep.liquidityLevel === 25));
+  assert.ok(result.liquidity.sweeps.some(sweep => sweep.liquidityLevel === 30));
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 237 passed");
+}
+
+// TEST 238: Sweeping the lower of two equal-high pools does not sweep the higher pool.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[5].high = 25;
+  candles[9].high = 25;
+  candles[17].high = 30;
+  candles[21].high = 30;
+  candles[39] = { open: 20, high: 27, low: 15, close: 20 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 2);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  ).length, 1);
+  assert.ok(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ));
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 30
+  ), false);
+  assert.strictEqual(result.statistics.sweepsDetected, 1);
+  console.log("Test 238 passed");
+}
+
+// TEST 239: One completed candle can sweep two separate equal-low pools independently.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[5].low = 5;
+  candles[9].low = 5;
+  candles[17].low = 2;
+  candles[21].low = 2;
+  candles[39] = { open: 10, high: 12, low: 0.5, close: 10 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 2);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  ).length, 2);
+  assert.ok(result.liquidity.sweeps.some(sweep => sweep.liquidityLevel === 5));
+  assert.ok(result.liquidity.sweeps.some(sweep => sweep.liquidityLevel === 2));
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 239 passed");
+}
+
+// TEST 240: Sweeping the higher of two equal-low pools does not sweep the lower pool.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[5].low = 5;
+  candles[9].low = 5;
+  candles[17].low = 2;
+  candles[21].low = 2;
+  candles[39] = { open: 10, high: 15, low: 3, close: 10 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 2);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  ).length, 1);
+  assert.ok(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ));
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2
+  ), false);
+  assert.strictEqual(result.statistics.sweepsDetected, 1);
+  console.log("Test 240 passed");
+}
+
+console.log("Liquidity tests 237-240 completed.");
