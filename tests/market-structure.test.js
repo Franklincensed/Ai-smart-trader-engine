@@ -2033,6 +2033,94 @@ function bearishCandles() {
   console.log("Test 139 passed");
 }
 
-console.log("Market Structure tests 1-139 completed.");
+console.log("// TEST 140: A zero-range doji at a confirmed swing low is valid market data.
+{
+  const candles = bullishCandles();
+  candles[5] = {
+    open: 7,
+    high: 7,
+    low: 7,
+    close: 7,
+    datetime: candles[5].datetime
+  };
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 7);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 5);
+  console.log("Test 140 passed");
+}
+
+// TEST 141: A bullish marubozu candle with open=low and close=high is valid.
+{
+  const candles = bullishCandles();
+  candles[0] = {
+    open: 8,
+    high: 10,
+    low: 8,
+    close: 10,
+    datetime: candles[0].datetime
+  };
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 141 passed");
+}
+
+// TEST 142: A bearish marubozu candle with open=high and close=low is valid.
+{
+  const candles = bullishCandles();
+  candles[0] = {
+    open: 10,
+    high: 10,
+    low: 8,
+    close: 8,
+    datetime: candles[0].datetime
+  };
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  console.log("Test 142 passed");
+}
+
+// TEST 143: Valid prices close to Number.MAX_VALUE remain analyzable.
+{
+  const scale = Number.MAX_VALUE / 24;
+  const candles = bullishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * scale,
+    high: candle.high * scale,
+    low: candle.low * scale,
+    close: candle.close * scale
+  }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.ok(Number.isFinite(result.marketStructure.swingPoints.latestHigh));
+  console.log("Test 143 passed");
+}
+
+// TEST 144: Distinct positive subnormal prices remain analyzable.
+{
+  const scale = Number.MIN_VALUE * 1000;
+  const candles = bullishCandles().map(candle => ({
+    ...candle,
+    open: candle.open * scale,
+    high: candle.high * scale,
+    low: candle.low * scale,
+    close: candle.close * scale
+  }));
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "NONE");
+  assert.ok(result.marketStructure.swingPoints.latestHigh > 0);
+  console.log("Test 144 passed");
+}
+
+console.log("Market Structure tests 1-144 completed.");");
 
 
