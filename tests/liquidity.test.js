@@ -4001,4 +4001,55 @@ console.log("Liquidity tests 198-207 completed.");
   console.log("Test 217 passed");
 }
 
-console.log("Liquidity tests 208-217 completed.");
+
+// TEST 218: A drifting equal-high pool does not produce a duplicate sweep for an early member swing.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].high = 15;
+  candles[8].high = 15.39;
+  candles[12].high = 15.58;
+  candles[16].high = 15.70;
+  for (let index = 26; index <= 38; index++) {
+    candles[index] = { open: 14, high: 14, low: 10, close: 14 };
+  }
+  candles[39] = { open: 14, high: 16, low: 12, close: 14 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.4);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 4);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.4175) < 1e-12);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  ).length, 1);
+  console.log("Test 218 passed");
+}
+
+// TEST 219: A drifting equal-low pool does not produce a duplicate sweep for an early member swing.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].low = 5;
+  candles[8].low = 4.61;
+  candles[12].low = 4.42;
+  candles[16].low = 4.30;
+  for (let index = 26; index <= 38; index++) {
+    candles[index] = { open: 8, high: 10, low: 6, close: 8 };
+  }
+  candles[39] = { open: 8, high: 8, low: 4, close: 5.1 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.4);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 4);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.5825) < 1e-12);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  ).length, 1);
+  console.log("Test 219 passed");
+}
+
+console.log("Liquidity tests 218-219 completed.");
