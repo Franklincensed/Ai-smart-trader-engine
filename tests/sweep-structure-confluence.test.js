@@ -4,8 +4,10 @@ const path = require("path");
 
 const {
   analyzeSweepStructureConfluence,
-  evaluateSweepStructureConfluence
+  evaluateSweepStructureConfluence,
+  evaluateSweepStructureFVGConfluence
 } = require("../lib/sweep-structure-confluence");
+const { analyzeFVG } = require("../lib/fvg");
 
 function flatCandles(length = 20) {
   return Array.from({ length }, () => ({
@@ -221,4 +223,218 @@ const bullishSweep = { type: "BULLISH_SSL_SWEEP", liquidityLevel: 10 };
       console.error(error);
       process.exitCode = 1;
     });
+}
+
+
+function fvgAnalysis(gaps) {
+  return {
+    success: true,
+    fairValueGaps: { all: gaps }
+  };
+}
+
+function bullishFVG(index = 12, status = "UNFILLED") {
+  return {
+    type: "BULLISH_FVG",
+    direction: "BULLISH",
+    top: 12,
+    bottom: 11,
+    midpoint: 11.5,
+    gapSize: 1,
+    formedAtIndex: index,
+    status
+  };
+}
+
+function bearishFVG(index = 12, status = "UNFILLED") {
+  return {
+    type: "BEARISH_FVG",
+    direction: "BEARISH",
+    top: 15,
+    bottom: 14,
+    midpoint: 14.5,
+    gapSize: 1,
+    formedAtIndex: index,
+    status
+  };
+}
+
+// TEST 11: A valid structure confirmation alone is not enough when FVG analysis is unavailable.
+{
+  const result = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
+    null,
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "FVG_UNAVAILABLE");
+  assert.strictEqual(result.structureConfirmed, true);
+  assert.strictEqual(result.fvgConfirmed, false);
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 11 passed");
+}
+
+// TEST 12: A real bullish FVG formed after a sell-side sweep and by the structure-break candle confirms bullish confluence.
+{
+  const candles = [
+    { open: 10, high: 11, low: 9, close: 10 },
+    { open: 10, high: 11, low: 9, close: 10 },
+    { open: 10, high: 11, low: 9, close: 10 },
+    { open: 11, high: 16, low: 11, close: 15 },
+    { open: 14, high: 16, low: 12, close: 15 }
+  ];
+  const analysis = analyzeFVG(candles);
+  const result = evaluateSweepStructureFVGConfluence(
+    bullishSweep,
+    structure("BULLISH_CHOCH", "BULLISH", "STRONG"),
+    fvgAnalysis(analysis.fairValueGaps.all.map(gap => ({
+      ...gap,
+      formedAtIndex: 12,
+      status: "UNFILLED"
+    }))),
+    10,
+    13
+  );
+  assert.strictEqual(analysis.success, true);
+  assert.ok(analysis.fairValueGaps.all.some(gap => gap.direction === "BULLISH"));
+  assert.strictEqual(result.status, "CONFIRMED_WITH_FVG");
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.fvgConfirmed, true);
+  assert.strictEqual(result.fvg.direction, "BULLISH");
+  console.log("Test 12 passed");
+}
+
+// TEST 13: A bearish FVG can confirm a buy-side sweep followed by bearish structure.
+{
+  const result = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "MODERATE"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "CONFIRMED_WITH_FVG");
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.fvg.direction, "BEARISH");
+  console.log("Test 13 passed");
+}
+
+// TEST 14: An FVG in the opposite direction cannot confirm the reversal.
+{
+  const result = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
+    fvgAnalysis([bullishFVG(12)]),
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  assert.strictEqual(result.fvg, null);
+  console.log("Test 14 passed");
+}
+
+// TEST 15: An FVG formed before the liquidity sweep cannot be used as confirmation.
+{
+  const result = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(9)]),
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 15 passed");
+}
+
+// TEST 16: An FVG formed after the structure break is excluded from that break's confirmation.
+{
+  const result = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(14)]),
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 16 passed");
+}
+
+// TEST 17: Fully filled FVGs are not valid active confirmation zones.
+{
+  const result = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12, "FULLY_FILLED")]),
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 17 passed");
+}
+
+// TEST 18: Partially filled and midpoint-reached aligned FVGs remain identifiable as active zones.
+{
+  const partial = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12, "PARTIALLY_FILLED")]),
+    10,
+    13
+  );
+  const midpoint = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12, "MIDPOINT_REACHED")]),
+    10,
+    13
+  );
+  assert.strictEqual(partial.confirmed, true);
+  assert.strictEqual(partial.fvg.status, "PARTIALLY_FILLED");
+  assert.strictEqual(midpoint.confirmed, true);
+  assert.strictEqual(midpoint.fvg.status, "MIDPOINT_REACHED");
+  console.log("Test 18 passed");
+}
+
+// TEST 19: When no aligned active FVG exists, the engine waits instead of upgrading the setup.
+{
+  const result = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([]),
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(result.structureConfirmed, true);
+  assert.strictEqual(result.fvgConfirmed, false);
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 19 passed");
+}
+
+// TEST 20: FVGs outside the expected shape are handled safely without false confirmation.
+{
+  const malformed = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    { success: true, fairValueGaps: { all: null } },
+    10,
+    13
+  );
+  const invalidGap = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([null, { direction: "BEARISH", formedAtIndex: 12, status: "UNFILLED" }]),
+    10,
+    13
+  );
+  assert.strictEqual(malformed.status, "FVG_UNAVAILABLE");
+  assert.strictEqual(malformed.confirmed, false);
+  assert.strictEqual(invalidGap.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(invalidGap.confirmed, false);
+  console.log("Test 20 passed");
 }
