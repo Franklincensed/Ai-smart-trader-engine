@@ -865,7 +865,9 @@ console.log("Liquidity tests 31-40 completed.");
   );
   assert.ok(sweep);
   assert.deepStrictEqual(Object.keys(sweep).sort(), [
-    "close", "confirmedByClose", "liquidityLevel", "sweepHigh", "type"
+    "bodySizeATR", "close", "closeLocation", "confirmedByClose",
+    "liquidityLevel", "reclaimDistance", "reclaimDistanceATR",
+    "rejectionStrength", "sweepHigh", "type"
   ]);
   assert.strictEqual(sweep.confirmedByClose, true);
   console.log("Test 48 passed");
@@ -883,7 +885,9 @@ console.log("Liquidity tests 31-40 completed.");
   );
   assert.ok(sweep);
   assert.deepStrictEqual(Object.keys(sweep).sort(), [
-    "close", "confirmedByClose", "liquidityLevel", "sweepLow", "type"
+    "bodySizeATR", "close", "closeLocation", "confirmedByClose",
+    "liquidityLevel", "reclaimDistance", "reclaimDistanceATR",
+    "rejectionStrength", "sweepLow", "type"
   ]);
   assert.strictEqual(sweep.confirmedByClose, true);
   console.log("Test 49 passed");
