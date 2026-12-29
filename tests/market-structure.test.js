@@ -830,7 +830,7 @@ function bearishCandles() {
   candles[12].close = 9;
   candles[13].high = 10;
   candles[13].low = 5;
-  candles[13].open = 7;
+  candles[13].open = 10;
   candles[13].close = 5.5;
   const result = analyzeMarketStructure(candles);
   assert.strictEqual(result.success, true);
@@ -2191,7 +2191,7 @@ console.log("Market Structure tests 1-147 completed.");
   candles[12].open = 15;
   candles[13].high = 24;
   candles[13].low = 13;
-  candles[13].open = 18;
+  candles[13].open = 14;
   candles[13].close = 23;
   const result = analyzeMarketStructure(candles);
   const displacement = result.marketStructure.displacement;
