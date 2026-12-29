@@ -3923,13 +3923,13 @@ console.log("Liquidity tests 198-207 completed.");
 
 // TEST 214: An equal-high pool is not swept when the latest wick reaches exactly its ATR threshold.
 {
-  const candles = Array.from({ length: 22 }, () => ({
+  const candles = Array.from({ length: 30 }, () => ({
     open: 15, high: 20, low: 10, close: 15
   }));
   candles[6].high = 25;
   candles[10].high = 25;
   candles[20] = { open: 16, high: 21, low: 11, close: 16 };
-  candles[21] = { open: 20, high: 26, low: 16, close: 24 };
+  candles[29] = { open: 20, high: 26, low: 16, close: 24 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.statistics.equalLevelTolerance, 1);
@@ -3942,13 +3942,13 @@ console.log("Liquidity tests 198-207 completed.");
 
 // TEST 215: An equal-low pool is not swept when the latest wick reaches exactly its ATR threshold.
 {
-  const candles = Array.from({ length: 22 }, () => ({
+  const candles = Array.from({ length: 30 }, () => ({
     open: 15, high: 20, low: 10, close: 15
   }));
   candles[6].low = 5;
   candles[10].low = 5;
   candles[20] = { open: 14, high: 19, low: 9, close: 14 };
-  candles[21] = { open: 9, high: 14, low: 4, close: 6 };
+  candles[29] = { open: 9, high: 14, low: 4, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.statistics.equalLevelTolerance, 1);
@@ -3961,13 +3961,13 @@ console.log("Liquidity tests 198-207 completed.");
 
 // TEST 216: An equal-high pool is swept when the latest wick exceeds its ATR threshold by a small amount.
 {
-  const candles = Array.from({ length: 22 }, () => ({
+  const candles = Array.from({ length: 30 }, () => ({
     open: 15, high: 20, low: 10, close: 15
   }));
   candles[6].high = 25;
   candles[10].high = 25;
   candles[20] = { open: 16, high: 21, low: 11, close: 16 };
-  candles[21] = { open: 20, high: 26.0001, low: 16, close: 24 };
+  candles[29] = { open: 20, high: 26.0001, low: 16, close: 24 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.statistics.equalLevelTolerance, 1);
@@ -3980,13 +3980,13 @@ console.log("Liquidity tests 198-207 completed.");
 
 // TEST 217: An equal-low pool is swept when the latest wick exceeds its ATR threshold by a small amount.
 {
-  const candles = Array.from({ length: 22 }, () => ({
+  const candles = Array.from({ length: 30 }, () => ({
     open: 15, high: 20, low: 10, close: 15
   }));
   candles[6].low = 5;
   candles[10].low = 5;
   candles[20] = { open: 14, high: 19, low: 9, close: 14 };
-  candles[21] = { open: 9, high: 14, low: 3.9999, close: 6 };
+  candles[29] = { open: 9, high: 14, low: 3.9999, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.statistics.equalLevelTolerance, 1);
