@@ -2211,7 +2211,7 @@ console.log("Market Structure tests 1-147 completed.");
   candles[12].close = 9;
   candles[13].high = 10;
   candles[13].low = 5;
-  candles[13].open = 7;
+  candles[13].open = 10;
   candles[13].close = 5.5;
   const result = analyzeMarketStructure(candles);
   const displacement = result.marketStructure.displacement;
