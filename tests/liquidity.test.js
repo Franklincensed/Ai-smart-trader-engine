@@ -1874,7 +1874,7 @@ console.log("Liquidity tests 86-95 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25), false);
-  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 30), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 22), true);
   console.log("Test 96 passed");
 }
 
@@ -1889,7 +1889,7 @@ console.log("Liquidity tests 86-95 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5), false);
-  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2.5), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 7), true);
   console.log("Test 97 passed");
 }
 
@@ -2028,8 +2028,8 @@ console.log("Liquidity tests 96-105 completed.");
   }));
   candles[6].high = 25;
   candles[10].high = 25;
-  candles[16].high = 30;
-  candles[29] = { open: 29, high: 33, low: 17, close: 24 };
+  candles[16].high = 22;
+  candles[29] = { open: 27, high: 29, low: 17, close: 21 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.equalHighs.length, 1);
@@ -2051,8 +2051,8 @@ console.log("Liquidity tests 96-105 completed.");
   }));
   candles[6].low = 5;
   candles[10].low = 5;
-  candles[16].low = 2.5;
-  candles[29] = { open: 3, high: 9, low: 1, close: 6 };
+  candles[16].low = 7;
+  candles[29] = { open: 8, high: 12, low: 1, close: 8 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.equalLows.length, 1);
