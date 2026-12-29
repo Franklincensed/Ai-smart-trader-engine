@@ -165,4 +165,83 @@ function firstBlock(candles) {
   console.log("Test 10 passed");
 }
 
-console.log("All 10 Order Block tests passed.");
+// TEST 11: Displacement ATR is calculated from the 14 true ranges immediately before that candle.
+{
+  const candles = candlesWithBreak("BULLISH");
+  const block = firstBlock(candles);
+  const expectedRanges = [];
+  for (let i = 6; i <= 19; i++) {
+    const current = candles[i];
+    const previous = candles[i - 1];
+    expectedRanges.push(Math.max(
+      current.high - current.low,
+      Math.abs(current.high - previous.close),
+      Math.abs(current.low - previous.close)
+    ));
+  }
+  const expectedATR = expectedRanges.reduce((sum, value) => sum + value, 0) / 14;
+  assert.ok(Math.abs(block.displacement.atr - expectedATR) < 1e-12);
+  console.log("Test 11 passed");
+}
+
+// TEST 12: Large future volatility cannot change the ATR assigned to an earlier Order Block.
+{
+  const baseline = candlesWithBreak("BULLISH");
+  const alteredFuture = candlesWithBreak("BULLISH");
+  for (let i = 21; i < alteredFuture.length; i++) {
+    alteredFuture[i] = { open: 150, high: 151, low: 149, close: 150 };
+  }
+  const originalBlock = firstBlock(baseline);
+  const futureBlock = analyzeOrderBlocks(alteredFuture).orderBlocks.all
+    .find(block => block.displacementIndex === 20);
+  assert.ok(futureBlock);
+  assert.strictEqual(futureBlock.displacement.atr, originalBlock.displacement.atr);
+  assert.strictEqual(futureBlock.originIndex, originalBlock.originIndex);
+  console.log("Test 12 passed");
+}
+
+// TEST 13: The displacement candle itself is excluded from its own ATR reference.
+{
+  const normal = candlesWithBreak("BULLISH");
+  const alteredBreak = candlesWithBreak("BULLISH");
+  alteredBreak[20] = { open: 100, high: 103.1, low: 99.9, close: 103 };
+  const normalBlock = firstBlock(normal);
+  const alteredBlock = analyzeOrderBlocks(alteredBreak).orderBlocks.all
+    .find(block => block.displacementIndex === 20);
+  assert.ok(alteredBlock);
+  assert.strictEqual(alteredBlock.displacement.atr, normalBlock.displacement.atr);
+  console.log("Test 13 passed");
+}
+
+// TEST 14: An early displacement without 14 preceding true ranges is not qualified using future ATR.
+{
+  const candles = Array.from({ length: 25 }, () => ({
+    open: 100, high: 101, low: 99, close: 100
+  }));
+  candles[8] = { open: 100.5, high: 101, low: 99.5, close: 100 };
+  candles[9] = { open: 100, high: 103.2, low: 99.8, close: 103 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 9),
+    false
+  );
+  console.log("Test 14 passed");
+}
+
+// TEST 15: Historical ATR values are stable when later candles are appended.
+{
+  const original = candlesWithBreak("BEARISH");
+  const extended = candlesWithBreak("BEARISH", 30);
+  for (let i = 25; i < extended.length; i++) {
+    extended[i] = { open: 180, high: 182, low: 178, close: 181 };
+  }
+  const originalBlock = firstBlock(original);
+  const extendedBlock = analyzeOrderBlocks(extended).orderBlocks.all
+    .find(block => block.displacementIndex === 20);
+  assert.ok(extendedBlock);
+  assert.strictEqual(extendedBlock.displacement.atr, originalBlock.displacement.atr);
+  console.log("Test 15 passed");
+}
+
+console.log("All 15 Order Block tests passed.");
