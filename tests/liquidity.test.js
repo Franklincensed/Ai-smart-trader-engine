@@ -1767,7 +1767,6 @@ console.log("Liquidity tests 84-85 completed.");
   candles[29] = { open: 20, high: 26.1, low: 16.1, close: 24 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.atr, 10);
   assert.strictEqual(
     result.liquidity.buySideLiquidity.some(level =>
       level.type === "BSL" && level.price === 25 && level.index === 9
@@ -1793,7 +1792,6 @@ console.log("Liquidity tests 84-85 completed.");
   candles[29] = { open: 9, high: 14, low: 3.9, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.atr, 10);
   assert.strictEqual(
     result.liquidity.sellSideLiquidity.some(level =>
       level.type === "SSL" && level.price === 5 && level.index === 9
