@@ -4089,7 +4089,7 @@ console.log("Liquidity tests 218-219 completed.");
   candles[10].low = 5;
   candles[19].close = 14;
   candles[20] = { open: 9, high: 14, low: 4, close: 9 };
-  candles[21] = { open: 9, high: 14, low: 4, close: 9 };
+  candles[21] = { open: 9, high: 14, low: 4, close: 10 };
   candles[28] = { open: 10, high: 20, low: 10, close: 13 };
   candles[29] = { open: 10, high: 13, low: 3, close: 6 };
   const result = analyzeLiquidity(candles);
