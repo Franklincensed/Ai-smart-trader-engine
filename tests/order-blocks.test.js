@@ -594,6 +594,90 @@ function firstBlock(candles) {
   console.log("Test 32 passed");
 }
 
-console.log("All 32 Order Block tests passed.");
+
+
+// TEST 33: Appending later candles does not rewrite an already-observed bullish lifecycle.
+{
+  const prefix = candlesWithBreak("BULLISH");
+  prefix[21] = { open: 102, high: 102.5, low: 100.75, close: 101.5 };
+  prefix[22] = { open: 101.5, high: 102, low: 100, close: 101 };
+  const extended = prefix.concat(Array.from({ length: 5 }, () => ({
+    open: 103, high: 104, low: 102, close: 103
+  })));
+  const before = firstBlock(prefix);
+  const after = firstBlock(extended);
+  assert.strictEqual(before.status, "MITIGATED");
+  assert.strictEqual(after.status, before.status);
+  assert.deepStrictEqual(after.lifecycle, before.lifecycle);
+  console.log("Test 33 passed");
+}
+
+// TEST 34: A genuinely new future invalidation may change status without rewriting earlier event indices.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 102, high: 102.5, low: 100.75, close: 101.5 };
+  candles[22] = { open: 101.5, high: 102, low: 100, close: 101 };
+  const prefix = candles.slice();
+  const extended = prefix.concat([
+    { open: 100, high: 100.5, low: 98.5, close: 99 },
+    { open: 103, high: 104, low: 102, close: 103 }
+  ]);
+  const before = firstBlock(prefix);
+  const after = firstBlock(extended);
+  assert.strictEqual(before.status, "MITIGATED");
+  assert.strictEqual(after.status, "INVALIDATED");
+  assert.strictEqual(after.lifecycle.firstTouchedIndex, before.lifecycle.firstTouchedIndex);
+  assert.strictEqual(after.lifecycle.firstMitigatedIndex, before.lifecycle.firstMitigatedIndex);
+  assert.strictEqual(after.lifecycle.invalidatedIndex, 25);
+  console.log("Test 34 passed");
+}
+
+// TEST 35: Candles after invalidation cannot create later touch or mitigation events.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 102, high: 102.5, low: 100.75, close: 101.5 };
+  candles[25] = { open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[26] = { open: 99, high: 101, low: 98, close: 100 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.status, "INVALIDATED");
+  assert.strictEqual(block.lifecycle.invalidatedIndex, 25);
+  assert.strictEqual(block.lifecycle.firstMitigatedIndex, null);
+  assert.strictEqual(block.lifecycle.firstTouchedIndex, 21);
+  console.log("Test 35 passed");
+}
+
+// TEST 36: Appending future candles preserves the bearish block's previously observed lifecycle.
+{
+  const prefix = candlesWithBreak("BEARISH");
+  prefix[21] = { open: 96.5, high: 99.25, low: 96, close: 98.5 };
+  prefix[22] = { open: 98.5, high: 99.8, low: 98, close: 99.7 };
+  const extended = prefix.concat(Array.from({ length: 5 }, () => ({
+    open: 97, high: 98, low: 96, close: 97
+  })));
+  const before = firstBlock(prefix);
+  const after = firstBlock(extended);
+  assert.strictEqual(before.status, "MITIGATED");
+  assert.strictEqual(after.status, before.status);
+  assert.deepStrictEqual(after.lifecycle, before.lifecycle);
+  console.log("Test 36 passed");
+}
+
+// TEST 37: Large future price movement cannot alter the historical displacement or lifecycle metadata.
+{
+  const baseline = candlesWithBreak("BULLISH");
+  baseline[21] = { open: 102, high: 102.5, low: 100.75, close: 101.5 };
+  const alteredFuture = baseline.slice();
+  alteredFuture[22] = { open: 103, high: 180, low: 102, close: 179 };
+  alteredFuture[23] = { open: 179, high: 181, low: 178, close: 180 };
+  const original = firstBlock(baseline);
+  const changed = firstBlock(alteredFuture);
+  assert.strictEqual(changed.displacement.atr, original.displacement.atr);
+  assert.strictEqual(changed.displacementIndex, original.displacementIndex);
+  assert.deepStrictEqual(changed.lifecycle, original.lifecycle);
+  console.log("Test 37 passed");
+}
+
+console.log("All 37 Order Block tests passed.");
+
 
 
