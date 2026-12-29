@@ -677,7 +677,97 @@ function firstBlock(candles) {
   console.log("Test 37 passed");
 }
 
-console.log("All 37 Order Block tests passed.");
+// TEST 38: Displacement quality exposes normalized measurements and a strong rating for a decisive bullish break.
+{
+  const block = firstBlock(candlesWithBreak("BULLISH"));
+  assert.strictEqual(block.displacement.strengthRating, "STRONG");
+  assert.ok(block.displacement.bodySizeATR >= 1);
+  assert.ok(block.displacement.breakDistanceATR >= 0.10);
+  assert.ok(block.displacement.closeLocation >= 0.75);
+  assert.ok(Math.abs(
+    block.displacement.bodySizeATR - block.displacement.body / block.displacement.atr
+  ) < 1e-12);
+  console.log("Test 38 passed");
+}
+
+// TEST 39: A smaller but adequately sized bullish displacement is classified MODERATE, not STRONG.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[20] = { open: 100.5, high: 102.4, low: 100.3, close: 102.3 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.displacement.strengthRating, "MODERATE");
+  assert.ok(block.displacement.bodySizeATR >= 0.50);
+  assert.ok(block.displacement.bodySizeATR < 1);
+  assert.ok(block.displacement.breakDistanceATR >= 0.05);
+  console.log("Test 39 passed");
+}
+
+// TEST 40: A marginal break that fails the normalized break-distance requirement is retained but rated WEAK.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[20] = { open: 100.3, high: 102.2, low: 100.2, close: 102.05 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.displacement.strengthRating, "WEAK");
+  assert.ok(block.displacement.bodySizeATR >= 0.8);
+  assert.ok(block.displacement.breakDistanceATR < 0.05);
+  console.log("Test 40 passed");
+}
+
+// TEST 41: Bearish displacement quality uses mirrored close-location and break measurements.
+{
+  const block = firstBlock(candlesWithBreak("BEARISH"));
+  assert.strictEqual(block.displacement.strengthRating, "STRONG");
+  assert.ok(block.displacement.closeLocation <= 0.25);
+  assert.ok(block.displacement.breakDistanceATR >= 0.10);
+  console.log("Test 41 passed");
+}
+
+// TEST 42: Block age is reported as the number of completed candles since displacement.
+{
+  const block = firstBlock(candlesWithBreak("BULLISH"));
+  assert.strictEqual(block.relevance.ageCandles, 4);
+  console.log("Test 42 passed");
+}
+
+// TEST 43: A current price above a bullish block reports its positive distance from the zone in ATR units.
+{
+  const block = firstBlock(candlesWithBreak("BULLISH"));
+  assert.strictEqual(block.relevance.priceRelation, "ABOVE");
+  assert.ok(Math.abs(
+    block.relevance.distanceFromPrice - (103 - block.zone.high)
+  ) < 1e-12);
+  assert.ok(block.relevance.distanceFromPriceATR > 0);
+  console.log("Test 43 passed");
+}
+
+// TEST 44: A current price inside the block zone has zero distance from the zone.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[24] = { open: 100, high: 100.8, low: 99.8, close: 100.5 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.relevance.priceRelation, "INSIDE");
+  assert.strictEqual(block.relevance.distanceFromPrice, 0);
+  assert.strictEqual(block.relevance.distanceFromPriceATR, 0);
+  console.log("Test 44 passed");
+}
+
+// TEST 45: Relevance distance and age update with new candles without rewriting historical displacement quality.
+{
+  const baseline = candlesWithBreak("BULLISH");
+  const extended = baseline.concat([
+    { open: 103, high: 104, low: 102, close: 103 },
+    { open: 103, high: 104, low: 102, close: 103 }
+  ]);
+  const before = firstBlock(baseline);
+  const after = firstBlock(extended);
+  assert.strictEqual(after.relevance.ageCandles, before.relevance.ageCandles + 2);
+  assert.strictEqual(after.displacement.strengthRating, before.displacement.strengthRating);
+  assert.strictEqual(after.displacement.bodySizeATR, before.displacement.bodySizeATR);
+  assert.strictEqual(after.displacement.breakDistanceATR, before.displacement.breakDistanceATR);
+  console.log("Test 45 passed");
+}
+
+console.log("All 45 Order Block tests passed.");
 
 
 
