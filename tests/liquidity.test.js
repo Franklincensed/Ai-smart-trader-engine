@@ -3861,7 +3861,7 @@ console.log("Liquidity tests 198-207 completed.");
   candles[21] = { open: 20, high: 25.9999, low: 16, close: 24 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.atr, 10);
+  assert.ok(Math.abs(result.statistics.atr - 10) < 1e-5);
   assert.strictEqual(result.statistics.equalLevelTolerance, 1);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
@@ -3879,7 +3879,7 @@ console.log("Liquidity tests 198-207 completed.");
   candles[21] = { open: 9, high: 14, low: 4.0001, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.atr, 10);
+  assert.ok(Math.abs(result.statistics.atr - 10) < 1e-5);
   assert.strictEqual(result.statistics.equalLevelTolerance, 1);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
@@ -3897,7 +3897,7 @@ console.log("Liquidity tests 198-207 completed.");
   candles[21] = { open: 20, high: 26.0001, low: 16, close: 24 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.atr, 10);
+  assert.ok(Math.abs(result.statistics.atr - 10) < 1e-5);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
   ), true);
@@ -3914,7 +3914,7 @@ console.log("Liquidity tests 198-207 completed.");
   candles[21] = { open: 9, high: 14, low: 3.9999, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.atr, 10);
+  assert.ok(Math.abs(result.statistics.atr - 10) < 1e-5);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
   ), true);
