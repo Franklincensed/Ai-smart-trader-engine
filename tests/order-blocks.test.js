@@ -244,4 +244,69 @@ function firstBlock(candles) {
   console.log("Test 15 passed");
 }
 
-console.log("All 15 Order Block tests passed.");
+
+ 
+// TEST 16: A bearish candle closing above prior highs cannot create a bullish Order Block.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[20] = { open: 104, high: 104.2, low: 101.8, close: 102 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 16 passed");
+}
+
+// TEST 17: A bullish candle closing below prior lows cannot create a bearish Order Block.
+{
+  const candles = candlesWithBreak("BEARISH");
+  candles[20] = { open: 96, high: 98.2, low: 95.8, close: 98 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 17 passed");
+}
+
+// TEST 18: The origin is the most recent qualifying opposite-direction candle.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[18] = { open: 100.5, high: 101, low: 99.5, close: 100 };
+  candles[19] = { open: 99.5, high: 101, low: 99, close: 100.5 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.originIndex, 18);
+  assert.strictEqual(block.direction, "BULLISH");
+  console.log("Test 18 passed");
+}
+
+// TEST 19: A doji or same-direction candle is not accepted as the Order Block origin.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[19] = { open: 99.5, high: 101, low: 99, close: 100.5 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 19 passed");
+}
+
+// TEST 20: A wick-dominated candle cannot qualify as displacement even if it closes beyond prior highs.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[20] = { open: 100, high: 110, low: 99, close: 102 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 20 passed");
+}
+
+console.log("All 20 Order Block tests passed.");
