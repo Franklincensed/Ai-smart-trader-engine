@@ -2033,7 +2033,7 @@ function bearishCandles() {
   console.log("Test 139 passed");
 }
 
-console.log("// TEST 140: A zero-range doji at a confirmed swing low is valid market data.
+// TEST 140: A zero-range doji at a confirmed swing low is valid market data.
 {
   const candles = bullishCandles();
   candles[5] = {
@@ -2121,6 +2121,4 @@ console.log("// TEST 140: A zero-range doji at a confirmed swing low is valid ma
   console.log("Test 144 passed");
 }
 
-console.log("Market Structure tests 1-144 completed.");");
-
-
+console.log("Market Structure tests 1-144 completed.");
