@@ -5172,11 +5172,31 @@ console.log("Liquidity tests 269-270 completed.");
     open: 20, high: 22, low: 18, close: 20
   }));
   candles[13].high = 25;
-  candles[20].high = 25.4;
-  candles[39] = { open: 24, high: 27, low: 19.8, close: 24 };
+  for (let i = 7; i <= 19; i++) candles[i].low = 10;
+
+  const priorRanges = [];
+  for (let i = 1; i <= 19; i++) {
+    const current = candles[i];
+    const previous = candles[i - 1];
+    priorRanges.push(Math.max(
+      current.high - current.low,
+      Math.abs(current.high - previous.close),
+      Math.abs(current.low - previous.close)
+    ));
+  }
+  const recentRanges = priorRanges.slice(-14);
+  let priorATR = 0;
+  for (let i = 0; i < recentRanges.length; i++) {
+    priorATR += (recentRanges[i] - priorATR) / (i + 1);
+  }
+
+  candles[20].high = 25 + priorATR * 0.10;
+  candles[20].low = 19.8;
+  candles[39] = { open: 24, high: 25.5, low: 19.8, close: 24 };
 
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance < priorATR * 0.10, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
   ), true);
@@ -5189,11 +5209,31 @@ console.log("Liquidity tests 269-270 completed.");
     open: 20, high: 22, low: 18, close: 20
   }));
   candles[13].low = 15;
-  candles[20].low = 14.6;
-  candles[39] = { open: 16, high: 20.2, low: 13, close: 16 };
+  for (let i = 7; i <= 19; i++) candles[i].high = 30;
+
+  const priorRanges = [];
+  for (let i = 1; i <= 19; i++) {
+    const current = candles[i];
+    const previous = candles[i - 1];
+    priorRanges.push(Math.max(
+      current.high - current.low,
+      Math.abs(current.high - previous.close),
+      Math.abs(current.low - previous.close)
+    ));
+  }
+  const recentRanges = priorRanges.slice(-14);
+  let priorATR = 0;
+  for (let i = 0; i < recentRanges.length; i++) {
+    priorATR += (recentRanges[i] - priorATR) / (i + 1);
+  }
+
+  candles[20].low = 15 - priorATR * 0.10;
+  candles[20].high = 20.2;
+  candles[39] = { open: 16, high: 20.2, low: 14.5, close: 16 };
 
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance < priorATR * 0.10, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 15
   ), true);
