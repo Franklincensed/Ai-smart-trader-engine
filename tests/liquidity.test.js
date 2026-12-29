@@ -663,10 +663,10 @@ console.log("Liquidity tests 21-30 completed.");
     open: 10, high: 12, low: 8, close: 10,
     datetime: `2026-12-29T02:${String(index).padStart(2, "0")}:00Z`
   }));
-  candles[3].high = 15;
-  candles[7].high = 15.1;
-  candles[11].high = 19;
-  candles[15].high = 19.1;
+  candles[3].high = 19;
+  candles[7].high = 19.1;
+  candles[11].high = 15;
+  candles[15].high = 15.1;
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.equalHighs.length, 2);
@@ -1006,10 +1006,10 @@ console.log("Liquidity tests 41-50 completed.");
   const candles = Array.from({ length: 19 }, () => ({
     open: 10, high: 12, low: 8, close: 10
   }));
-  candles[3].low = 5;
-  candles[7].low = 4.9;
-  candles[11].low = 2;
-  candles[15].low = 2.1;
+  candles[3].low = 2;
+  candles[7].low = 2.1;
+  candles[11].low = 5;
+  candles[15].low = 5.1;
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.deepStrictEqual(
