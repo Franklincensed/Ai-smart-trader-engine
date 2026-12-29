@@ -200,4 +200,206 @@ function validCandles() {
   console.log("Test 10 passed");
 }
 
-console.log("Liquidity tests 6-10 completed.");
+
+// TEST 11: A buy-side level is not classified as swept when price closes above it.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 16;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      sweep.liquidityLevel === 15
+    ),
+    false
+  );
+  console.log("Test 11 passed");
+}
+
+// TEST 12: A wick that does not exceed the ATR-based sweep threshold is not a sweep.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 15.3;
+  candles[14].close = 14;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      sweep.liquidityLevel === 15
+    ),
+    false
+  );
+  console.log("Test 12 passed");
+}
+
+// TEST 13: A buy-side sweep is not reported if the previous candle already closed above the level.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[13].high = 16.5;
+  candles[13].close = 16;
+  candles[14].high = 17;
+  candles[14].close = 14;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      sweep.liquidityLevel === 15
+    ),
+    false
+  );
+  console.log("Test 13 passed");
+}
+
+// TEST 14: A sell-side sweep is reported when price wicks below a swing low and closes back above it.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      sweep.liquidityLevel === 5 &&
+      sweep.sweepLow === 3 &&
+      sweep.close === 6 &&
+      sweep.confirmedByClose === true
+    ),
+    true
+  );
+  console.log("Test 14 passed");
+}
+
+// TEST 15: A sell-side level is not classified as swept when price closes below it.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 4;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      sweep.liquidityLevel === 5
+    ),
+    false
+  );
+  console.log("Test 15 passed");
+}
+
+// TEST 16: A sell-side wick that does not exceed the ATR-based threshold is not a sweep.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 4.7;
+  candles[14].close = 6;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      sweep.liquidityLevel === 5
+    ),
+    false
+  );
+  console.log("Test 16 passed");
+}
+
+// TEST 17: ATR and equal-level tolerance are reported consistently for constant-range candles.
+{
+  const result = analyzeLiquidity(validCandles());
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 4);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.4);
+  assert.strictEqual(result.statistics.candlesAnalyzed, 15);
+  console.log("Test 17 passed");
+}
+
+// TEST 18: The latest completed candle snapshot matches the final input candle.
+{
+  const candles = validCandles();
+  candles[14] = {
+    open: 10,
+    high: 14,
+    low: 7,
+    close: 9,
+    datetime: "2026-12-29T00:14:00Z"
+  };
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(result.liquidity.latestCompletedCandle, {
+    high: 14,
+    low: 7,
+    close: 9
+  });
+  console.log("Test 18 passed");
+}
+
+// TEST 19: A potential swing at the end of the series is not confirmed without two candles to its right.
+{
+  const candles = validCandles();
+  candles[13].high = 20;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.buySideLiquidity.some(level => level.index === 13),
+    false
+  );
+  console.log("Test 19 passed");
+}
+
+// TEST 20: Equal-liquidity pools preserve their first and most recent confirmed touch indices.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15;
+  candles[6].low = 5;
+  candles[12].low = 5;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(
+    {
+      firstIndex: result.liquidity.equalHighs[0].firstIndex,
+      lastIndex: result.liquidity.equalHighs[0].lastIndex
+    },
+    { firstIndex: 4, lastIndex: 10 }
+  );
+  assert.deepStrictEqual(
+    {
+      firstIndex: result.liquidity.equalLows[0].firstIndex,
+      lastIndex: result.liquidity.equalLows[0].lastIndex
+    },
+    { firstIndex: 6, lastIndex: 12 }
+  );
+  console.log("Test 20 passed");
+}
+
+console.log("Liquidity tests 11-20 completed.");
