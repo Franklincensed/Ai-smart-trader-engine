@@ -603,3 +603,123 @@ function bearishFVG(index = 12, status = "UNFILLED") {
   assert.strictEqual(malformed.confirmed, false);
   console.log("Test 26 passed");
 }
+
+
+function readyBearishFvgResult() {
+  return evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+}
+
+function eligibleBearishBlock(overrides = {}) {
+  return {
+    direction: "BEARISH",
+    originIndex: 11,
+    displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 },
+    status: "UNMITIGATED",
+    displacement: { strengthRating: "MODERATE" },
+    relevance: { ageCandles: 1, distanceFromPriceATR: 0.5 },
+    ...overrides
+  };
+}
+
+// TEST 27: A stronger qualifying block outranks a newer but weak block.
+{
+  const strongOlder = eligibleBearishBlock({
+    originIndex: 10, displacementIndex: 11,
+    displacement: { strengthRating: "STRONG" },
+    relevance: { ageCandles: 2, distanceFromPriceATR: 0.8 }
+  });
+  const weakNewer = eligibleBearishBlock({
+    originIndex: 11, displacementIndex: 13,
+    displacement: { strengthRating: "WEAK" },
+    relevance: { ageCandles: 0, distanceFromPriceATR: 0.1 }
+  });
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [weakNewer, strongOlder] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlock, strongOlder);
+  console.log("Test 27 passed");
+}
+
+// TEST 28: When displacement quality ties, the closer block outranks a more distant block.
+{
+  const distant = eligibleBearishBlock({
+    displacementIndex: 11,
+    relevance: { ageCandles: 2, distanceFromPriceATR: 1.4 }
+  });
+  const nearby = eligibleBearishBlock({
+    displacementIndex: 12,
+    relevance: { ageCandles: 1, distanceFromPriceATR: 0.2 }
+  });
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [distant, nearby] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlock, nearby);
+  console.log("Test 28 passed");
+}
+
+// TEST 29: An active opposing block overlapping the selected zone prevents confirmation.
+{
+  const selected = eligibleBearishBlock();
+  const opposing = {
+    direction: "BULLISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 14.8, low: 14.2, midpoint: 14.5 },
+    status: "UNMITIGATED"
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [selected, opposing] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.status, "CONFLICTING_ORDER_BLOCKS");
+  assert.strictEqual(result.confirmed, false);
+  assert.deepStrictEqual(result.conflictingOrderBlocks, [opposing]);
+  console.log("Test 29 passed");
+}
+
+// TEST 30: A qualifying block more than two ATR from the confirmation price cannot confirm.
+{
+  const distant = eligibleBearishBlock({
+    relevance: { ageCandles: 1, distanceFromPriceATR: 2.1 }
+  });
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [distant] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.status, "ORDER_BLOCK_TOO_DISTANT");
+  assert.strictEqual(result.confirmed, false);
+  assert.strictEqual(result.orderBlock, distant);
+  console.log("Test 30 passed");
+}
+
+// TEST 31: Mitigated or invalidated opposing blocks do not create a false conflict.
+{
+  const selected = eligibleBearishBlock();
+  const staleOpposing = {
+    direction: "BULLISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 },
+    status: "INVALIDATED", invalidated: true
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [selected, staleOpposing] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.status, "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK");
+  assert.strictEqual(result.confirmed, true);
+  assert.deepStrictEqual(result.conflictingOrderBlocks, []);
+  console.log("Test 31 passed");
+}
