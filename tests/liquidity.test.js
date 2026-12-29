@@ -4418,10 +4418,10 @@ console.log("Liquidity tests 234-236 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 15, high: 20, low: 10, close: 15
   }));
-  candles[5].high = 25;
-  candles[9].high = 25;
-  candles[17].high = 30;
-  candles[21].high = 30;
+  candles[5].high = 30;
+  candles[9].high = 30;
+  candles[17].high = 25;
+  candles[21].high = 25;
   candles[39] = { open: 20, high: 27, low: 15, close: 20 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
@@ -4466,10 +4466,10 @@ console.log("Liquidity tests 234-236 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 15, high: 20, low: 10, close: 15
   }));
-  candles[5].low = 5;
-  candles[9].low = 5;
-  candles[17].low = 2;
-  candles[21].low = 2;
+  candles[5].low = 2;
+  candles[9].low = 2;
+  candles[17].low = 5;
+  candles[21].low = 5;
   candles[39] = { open: 10, high: 15, low: 3, close: 10 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
