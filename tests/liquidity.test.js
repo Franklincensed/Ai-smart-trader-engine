@@ -2168,3 +2168,164 @@ console.log("Liquidity tests 96-105 completed.");
 }
 
 console.log("Liquidity tests 106-115 completed.");
+
+
+// TEST 116: ATR includes a gap down from the previous candle's close.
+{
+  const candles = validCandles();
+  candles[14] = { open: 5, high: 6, low: 4, close: 5 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 2 / 14)) < 1e-12);
+  console.log("Test 116 passed");
+}
+
+// TEST 117: Equal highs exactly one ATR tolerance apart are grouped inclusively.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 7, close: 10
+  }));
+  candles[4].high = 15;
+  candles[10].high = 15.5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 5);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.strictEqual(result.liquidity.equalHighs[0].price, 15.25);
+  console.log("Test 117 passed");
+}
+
+// TEST 118: Equal lows exactly one ATR tolerance apart are grouped inclusively.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 7, close: 10
+  }));
+  candles[4].low = 5;
+  candles[10].low = 4.5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 5);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 2);
+  assert.strictEqual(result.liquidity.equalLows[0].price, 4.75);
+  console.log("Test 118 passed");
+}
+
+// TEST 119: Equal highs just beyond the ATR tolerance remain separate levels.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 7, close: 10
+  }));
+  candles[4].high = 15;
+  candles[10].high = 15.5001;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalHighs.length, 0);
+  assert.strictEqual(result.liquidity.buySideLiquidity.filter(level =>
+    level.type === "BSL"
+  ).length, 2);
+  console.log("Test 119 passed");
+}
+
+// TEST 120: Equal lows just beyond the ATR tolerance remain separate levels.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 7, close: 10
+  }));
+  candles[4].low = 5;
+  candles[10].low = 4.4999;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalLows.length, 0);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.filter(level =>
+    level.type === "SSL"
+  ).length, 2);
+  console.log("Test 120 passed");
+}
+
+// TEST 121: One outside-bar candle can qualify as both a confirmed swing high and swing low.
+{
+  const candles = validCandles();
+  candles[7].high = 20;
+  candles[7].low = 2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 7 && level.price === 20
+  ), true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 7 && level.price === 2
+  ), true);
+  console.log("Test 121 passed");
+}
+
+// TEST 122: Equality with an outer comparison candle prevents outside-bar swing confirmation.
+{
+  const candles = validCandles();
+  candles[7].high = 20;
+  candles[7].low = 2;
+  candles[5].high = 20;
+  candles[9].low = 2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 7
+  ), false);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 7
+  ), false);
+  console.log("Test 122 passed");
+}
+
+// TEST 123: Candles without optional datetime fields remain valid and can form swing levels.
+{
+  const candles = validCandles().map(({ open, high, low, close }) => ({
+    open, high, low, close
+  }));
+  candles[7].high = 18;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 7 && level.price === 18
+  ), true);
+  console.log("Test 123 passed");
+}
+
+// TEST 124: Explicit null datetime metadata does not invalidate otherwise valid candles.
+{
+  const candles = validCandles().map(candle => ({
+    ...candle,
+    datetime: null
+  }));
+  candles[7].low = 3;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 7 && level.price === 3
+  ), true);
+  console.log("Test 124 passed");
+}
+
+// TEST 125: Unrelated provider metadata does not change the liquidity analysis.
+{
+  const candles = validCandles();
+  candles[7].high = 18;
+  const decoratedCandles = candles.map((candle, index) => ({
+    ...candle,
+    volume: index * 100,
+    provider: "test-provider",
+    metadata: { sourceIndex: index }
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const decorated = analyzeLiquidity(decoratedCandles);
+  assert.strictEqual(baseline.success, true);
+  assert.deepStrictEqual(decorated, baseline);
+  console.log("Test 125 passed");
+}
+
+console.log("Liquidity tests 116-125 completed.");
