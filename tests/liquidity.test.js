@@ -3531,3 +3531,141 @@ console.log("Liquidity tests 184-185 completed.");
 }
 
 console.log("Liquidity tests 186-187 completed.");
+
+// TEST 188: The earliest eligible candle can be confirmed as a swing high when two candles exist on each side.
+{
+  const candles = validCandles();
+  candles[2].high = 15;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 2 && level.price === 15
+  ), true);
+  console.log("Test 188 passed");
+}
+
+// TEST 189: The latest eligible candle can be confirmed as a swing high with exactly two candles to its right.
+{
+  const candles = validCandles();
+  candles[12].high = 15;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 12 && level.price === 15
+  ), true);
+  console.log("Test 189 passed");
+}
+
+// TEST 190: The earliest eligible candle can be confirmed as a swing low.
+{
+  const candles = validCandles();
+  candles[2].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 2 && level.price === 5
+  ), true);
+  console.log("Test 190 passed");
+}
+
+// TEST 191: The latest eligible candle can be confirmed as a swing low with exactly two candles to its right.
+{
+  const candles = validCandles();
+  candles[12].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 12 && level.price === 5
+  ), true);
+  console.log("Test 191 passed");
+}
+
+// TEST 192: Four nearby confirmed swing highs form one pool whose price is the arithmetic mean of all four touches.
+{
+  const candles = validCandles();
+  [15, 15.1, 15.2, 15.3].forEach((price, index) => {
+    candles[[3, 6, 9, 12][index]].high = price;
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 4);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.15) < 1e-10);
+  assert.strictEqual(result.liquidity.equalHighs[0].firstIndex, 3);
+  assert.strictEqual(result.liquidity.equalHighs[0].lastIndex, 12);
+  console.log("Test 192 passed");
+}
+
+// TEST 193: Four nearby confirmed swing lows form one pool whose price is the arithmetic mean of all four touches.
+{
+  const candles = validCandles();
+  [5, 4.9, 4.8, 4.7].forEach((price, index) => {
+    candles[[3, 6, 9, 12][index]].low = price;
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 4);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.85) < 1e-10);
+  assert.strictEqual(result.liquidity.equalLows[0].firstIndex, 3);
+  assert.strictEqual(result.liquidity.equalLows[0].lastIndex, 12);
+  console.log("Test 193 passed");
+}
+
+// TEST 194: A single outside-bar candle can independently confirm both a swing high and a swing low.
+{
+  const candles = validCandles();
+  candles[7].high = 15;
+  candles[7].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 7 && level.price === 15
+  ), true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 7 && level.price === 5
+  ), true);
+  console.log("Test 194 passed");
+}
+
+// TEST 195: A downward price gap contributes the distance from the previous close to ATR.
+{
+  const candles = validCandles();
+  candles[14] = { open: 5, high: 6, low: 4, close: 5 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 2 / 14)) < 1e-12);
+  console.log("Test 195 passed");
+}
+
+// TEST 196: ATR overflow from individually finite true ranges is rejected safely instead of returning a non-finite ATR.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 1e307,
+    high: 1.7e308,
+    low: 1e307,
+    close: 1e307
+  }));
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INVALID_ATR");
+  assert.strictEqual(Number.isFinite(result.statistics?.atr), false);
+  console.log("Test 196 passed");
+}
+
+// TEST 197: Confirmed swing-high levels are returned in chronological candle-index order.
+{
+  const candles = validCandles();
+  [3, 7, 11].forEach(index => {
+    candles[index].high = 15;
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const indices = result.liquidity.buySideLiquidity
+    .filter(level => level.type === "BSL")
+    .map(level => level.index);
+  assert.deepStrictEqual(indices, [3, 7, 11]);
+  console.log("Test 197 passed");
+}
+
+console.log("Liquidity tests 188-197 completed.");
