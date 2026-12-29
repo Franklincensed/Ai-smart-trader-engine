@@ -605,3 +605,141 @@ function validCandles() {
 }
 
 console.log("Liquidity tests 21-30 completed.");
+
+
+// TEST 31: Swing highs within the ATR-based clustering tolerance form one equal-high pool.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.3;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.15) < 1e-12);
+  console.log("Test 31 passed");
+}
+
+// TEST 32: Swing highs beyond the ATR-based clustering tolerance remain separate.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 0);
+  assert.strictEqual(result.liquidity.buySideLiquidity.filter(level => level.type === "BSL").length, 2);
+  console.log("Test 32 passed");
+}
+
+// TEST 33: Swing lows within the ATR-based clustering tolerance form one equal-low pool.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.7;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 2);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.85) < 1e-12);
+  console.log("Test 33 passed");
+}
+
+// TEST 34: Swing lows beyond the ATR-based clustering tolerance remain separate.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.3;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 0);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.filter(level => level.type === "SSL").length, 2);
+  console.log("Test 34 passed");
+}
+
+// TEST 35: Two distinct pairs of swing highs produce two separate equal-high pools.
+{
+  const candles = Array.from({ length: 19 }, (_, index) => ({
+    open: 10, high: 12, low: 8, close: 10,
+    datetime: `2026-12-29T02:${String(index).padStart(2, "0")}:00Z`
+  }));
+  candles[3].high = 15;
+  candles[7].high = 15.1;
+  candles[11].high = 19;
+  candles[15].high = 19.1;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 2);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.strictEqual(result.liquidity.equalHighs[1].touches, 2);
+  assert.ok(result.liquidity.equalHighs[0].price < result.liquidity.equalHighs[1].price);
+  console.log("Test 35 passed");
+}
+
+// TEST 36: Equal-high pool metadata uses the arithmetic mean of its grouped touches.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.1) < 1e-12);
+  console.log("Test 36 passed");
+}
+
+// TEST 37: Equal-low pool metadata uses the arithmetic mean of its grouped touches.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.8;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 2);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.9) < 1e-12);
+  console.log("Test 37 passed");
+}
+
+// TEST 38: Equal-high pool touch indices remain chronological for three grouped touches.
+{
+  const candles = validCandles();
+  candles[3].high = 15;
+  candles[7].high = 15.1;
+  candles[11].high = 15.2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].firstIndex, 3);
+  assert.strictEqual(result.liquidity.equalHighs[0].lastIndex, 11);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 3);
+  console.log("Test 38 passed");
+}
+
+// TEST 39: A lone swing high outside an equal-high cluster is not counted as a pool touch.
+{
+  const candles = validCandles();
+  candles[3].high = 15;
+  candles[7].high = 15.1;
+  candles[11].high = 19;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.strictEqual(result.liquidity.equalHighs[0].firstIndex, 3);
+  assert.strictEqual(result.liquidity.equalHighs[0].lastIndex, 7);
+  console.log("Test 39 passed");
+}
+
+// TEST 40: Reported equal-level tolerance is exactly the configured ATR fraction.
+{
+  const candles = validCandles();
+  candles[14].high = 16;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.equalLevelTolerance - result.statistics.atr * 0.10) < 1e-12);
+  console.log("Test 40 passed");
+}
+
+console.log("Liquidity tests 31-40 completed.");
