@@ -331,7 +331,7 @@ function firstBlock(candles) {
 // TEST 22: A wick that pierces a confirmed swing high but closes below it is not a structure break.
 {
   const candles = candlesWithBreak("BULLISH");
-  candles[20] = { open: 100, high: 103, low: 100.8, close: 101.8 };
+  candles[20] = { open: 100, high: 103, low: 100, close: 101.8 };
   const result = analyzeOrderBlocks(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(
