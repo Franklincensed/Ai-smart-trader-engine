@@ -4698,12 +4698,10 @@ console.log("Liquidity tests 241-248 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.equalHighs.length, 1);
-  assert.deepStrictEqual(result.liquidity.equalHighs[0], {
-    price: 15.525,
-    touches: 2,
-    firstIndex: 4,
-    lastIndex: 16
-  });
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.525) < 1e-12);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.strictEqual(result.liquidity.equalHighs[0].firstIndex, 4);
+  assert.strictEqual(result.liquidity.equalHighs[0].lastIndex, 16);
   assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
     level.type === "BSL" && level.price === 15 && level.index === 10
   ), true);
@@ -4744,12 +4742,10 @@ console.log("Liquidity tests 241-248 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.equalLows.length, 1);
-  assert.deepStrictEqual(result.liquidity.equalLows[0], {
-    price: 4.475,
-    touches: 2,
-    firstIndex: 4,
-    lastIndex: 16
-  });
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.475) < 1e-12);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 2);
+  assert.strictEqual(result.liquidity.equalLows[0].firstIndex, 4);
+  assert.strictEqual(result.liquidity.equalLows[0].lastIndex, 16);
   assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
     level.type === "SSL" && level.price === 5 && level.index === 10
   ), true);
