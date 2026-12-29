@@ -2329,3 +2329,164 @@ console.log("Liquidity tests 106-115 completed.");
 }
 
 console.log("Liquidity tests 116-125 completed.");
+
+
+// TEST 126: The newest true-range gap-up is included in the 14-period ATR.
+{
+  const candles = Array.from({ length: 16 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[15] = { open: 20, high: 21, low: 19, close: 20 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - ((13 * 4 + 11) / 14)) < 1e-12);
+  console.log("Test 126 passed");
+}
+
+// TEST 127: The newest true-range gap-down is included in the 14-period ATR.
+{
+  const candles = Array.from({ length: 16 }, () => ({
+    open: 20, high: 22, low: 18, close: 20
+  }));
+  candles[15] = { open: 10, high: 11, low: 9, close: 10 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - ((13 * 4 + 11) / 14)) < 1e-12);
+  console.log("Test 127 passed");
+}
+
+// TEST 128: Multiple independent buy-side levels are returned in chronological swing order.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 16;
+  candles[20].high = 19;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const levels = result.liquidity.buySideLiquidity.filter(level => level.type === "BSL");
+  assert.deepStrictEqual(levels.map(level => level.index), [5, 12, 20]);
+  console.log("Test 128 passed");
+}
+
+// TEST 129: Multiple independent sell-side levels are returned in chronological swing order.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].low = 3;
+  candles[12].low = 4;
+  candles[20].low = 2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const levels = result.liquidity.sellSideLiquidity.filter(level => level.type === "SSL");
+  assert.deepStrictEqual(levels.map(level => level.index), [5, 12, 20]);
+  console.log("Test 129 passed");
+}
+
+// TEST 130: Every independent buy-side level price matches the high of its source candle.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].high = 17;
+  candles[11].high = 15;
+  candles[19].high = 20;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const levels = result.liquidity.buySideLiquidity.filter(level => level.type === "BSL");
+  assert.strictEqual(levels.length, 3);
+  for (const level of levels) {
+    assert.strictEqual(level.price, candles[level.index].high);
+  }
+  console.log("Test 130 passed");
+}
+
+// TEST 131: Every independent sell-side level price matches the low of its source candle.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].low = 3;
+  candles[11].low = 5;
+  candles[19].low = 2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const levels = result.liquidity.sellSideLiquidity.filter(level => level.type === "SSL");
+  assert.strictEqual(levels.length, 3);
+  for (const level of levels) {
+    assert.strictEqual(level.price, candles[level.index].low);
+  }
+  console.log("Test 131 passed");
+}
+
+// TEST 132: An equal-high pool's first and last indices point to its actual source swing highs.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].high = 16;
+  candles[12].high = 16.2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  const pool = result.liquidity.equalHighs[0];
+  assert.strictEqual(pool.firstIndex, 4);
+  assert.strictEqual(pool.lastIndex, 12);
+  assert.strictEqual(candles[pool.firstIndex].high, 16);
+  assert.strictEqual(candles[pool.lastIndex].high, 16.2);
+  console.log("Test 132 passed");
+}
+
+// TEST 133: An equal-low pool's first and last indices point to its actual source swing lows.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].low = 4;
+  candles[12].low = 3.8;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  const pool = result.liquidity.equalLows[0];
+  assert.strictEqual(pool.firstIndex, 4);
+  assert.strictEqual(pool.lastIndex, 12);
+  assert.strictEqual(candles[pool.firstIndex].low, 4);
+  assert.strictEqual(candles[pool.lastIndex].low, 3.8);
+  console.log("Test 133 passed");
+}
+
+// TEST 134: Equal-high pool price equals the arithmetic mean of all confirmed source swing highs.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].high = 16;
+  candles[12].high = 16.2;
+  candles[20].high = 15.9;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 3);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - ((16 + 16.2 + 15.9) / 3)) < 1e-12);
+  console.log("Test 134 passed");
+}
+
+// TEST 135: Equal-low pool price equals the arithmetic mean of all confirmed source swing lows.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].low = 4;
+  candles[12].low = 3.8;
+  candles[20].low = 4.1;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 3);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - ((4 + 3.8 + 4.1) / 3)) < 1e-12);
+  console.log("Test 135 passed");
+}
+
+console.log("Liquidity tests 126-135 completed.");
