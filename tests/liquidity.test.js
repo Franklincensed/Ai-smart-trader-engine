@@ -3453,3 +3453,42 @@ console.log("Liquidity tests 168-177 completed.");
 }
 
 console.log("Liquidity tests 178-183 completed.");
+
+
+// TEST 184: The first candle's high-low range is excluded because it has no previous close for true range.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 10,
+    high: 12,
+    low: 8,
+    close: 10
+  }));
+  candles[0].high = 100;
+  candles[0].low = 1;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 4);
+  console.log("Test 184 passed");
+}
+
+// TEST 185: A zero true-range observation remains part of the 14-period ATR average.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 10,
+    high: 12,
+    low: 8,
+    close: 10
+  }));
+  candles[1] = {
+    open: 10,
+    high: 10,
+    low: 10,
+    close: 10
+  };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (13 * 4 / 14)) < 1e-12);
+  console.log("Test 185 passed");
+}
+
+console.log("Liquidity tests 184-185 completed.");
