@@ -904,3 +904,144 @@ console.log("Liquidity tests 31-40 completed.");
 }
 
 console.log("Liquidity tests 41-50 completed.");
+
+
+// TEST 51: Analysis does not mutate the caller's candle array or candle records.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  const before = JSON.stringify(candles);
+  analyzeLiquidity(candles);
+  assert.strictEqual(JSON.stringify(candles), before);
+  console.log("Test 51 passed");
+}
+
+// TEST 52: Repeated analysis of identical input produces identical results.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const first = analyzeLiquidity(candles);
+  const second = analyzeLiquidity(candles);
+  assert.deepStrictEqual(second, first);
+  console.log("Test 52 passed");
+}
+
+// TEST 53: A successful analysis reports the exact number of supplied candles.
+{
+  const candles = Array.from({ length: 20 }, (_, index) => ({
+    open: 10, high: 12, low: 8, close: 10,
+    datetime: `2026-12-29T03:${String(index).padStart(2, "0")}:00Z`
+  }));
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.candlesAnalyzed, 20);
+  console.log("Test 53 passed");
+}
+
+// TEST 54: Successful analysis always returns the documented top-level sections.
+{
+  const result = analyzeLiquidity(validCandles());
+  assert.deepStrictEqual(Object.keys(result).sort(), [
+    "liquidity", "statistics", "status", "success"
+  ]);
+  assert.deepStrictEqual(Object.keys(result.liquidity).sort(), [
+    "buySideLiquidity", "equalHighs", "equalLows",
+    "latestCompletedCandle", "sellSideLiquidity", "sweeps"
+  ]);
+  console.log("Test 54 passed");
+}
+
+// TEST 55: Every reported buy-side level has a finite positive price and valid candle index.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  for (const level of result.liquidity.buySideLiquidity) {
+    assert.ok(Number.isFinite(level.price) && level.price > 0);
+    assert.ok(Number.isInteger(level.index));
+    assert.ok(level.index >= 0 && level.index < candles.length - 2);
+  }
+  console.log("Test 55 passed");
+}
+
+// TEST 56: Every reported sell-side level has a finite positive price and valid candle index.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.8;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  for (const level of result.liquidity.sellSideLiquidity) {
+    assert.ok(Number.isFinite(level.price) && level.price > 0);
+    assert.ok(Number.isInteger(level.index));
+    assert.ok(level.index >= 0 && level.index < candles.length - 2);
+  }
+  console.log("Test 56 passed");
+}
+
+// TEST 57: Equal-high pools are reported in chronological first-touch order.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[3].high = 15;
+  candles[7].high = 15.1;
+  candles[11].high = 19;
+  candles[15].high = 19.1;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(
+    result.liquidity.equalHighs.map(pool => pool.firstIndex),
+    [3, 11]
+  );
+  console.log("Test 57 passed");
+}
+
+// TEST 58: Equal-low pools are reported in chronological first-touch order.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[3].low = 5;
+  candles[7].low = 4.9;
+  candles[11].low = 2;
+  candles[15].low = 2.1;
+  const result = analyzeLiquidity(candles);
+  assert.strictlyEqual(result.success, true);
+  assert.deepStrictEqual(
+    result.liquidity.equalLows.map(pool => pool.firstIndex),
+    [3, 11]
+  );
+  console.log("Test 58 passed");
+}
+
+// TEST 59: ATR and reported equal-level tolerance remain finite and positive for valid volatile data.
+{
+  const candles = validCandles();
+  candles[14] = { open: 11, high: 16, low: 7, close: 12 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Number.isFinite(result.statistics.atr));
+  assert.ok(result.statistics.atr > 0);
+  assert.ok(Number.isFinite(result.statistics.equalLevelTolerance));
+  assert.ok(result.statistics.equalLevelTolerance > 0);
+  console.log("Test 59 passed");
+}
+
+// TEST 60: A valid input with no confirmed swings returns empty level and sweep arrays.
+{
+  const candles = validCandles();
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(result.liquidity.buySideLiquidity, []);
+  assert.deepStrictEqual(result.liquidity.sellSideLiquidity, []);
+  assert.deepStrictEqual(result.liquidity.sweeps, []);
+  assert.strictEqual(result.statistics.sweepsDetected, 0);
+  console.log("Test 60 passed");
+}
+
+console.log("Liquidity tests 51-60 completed.");
