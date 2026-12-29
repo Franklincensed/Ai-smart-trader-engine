@@ -1011,7 +1011,7 @@ console.log("Liquidity tests 41-50 completed.");
   candles[11].low = 2;
   candles[15].low = 2.1;
   const result = analyzeLiquidity(candles);
-  assert.strictlyEqual(result.success, true);
+  assert.strictEqual(result.success, true);
   assert.deepStrictEqual(
     result.liquidity.equalLows.map(pool => pool.firstIndex),
     [3, 11]
