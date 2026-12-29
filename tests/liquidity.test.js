@@ -3669,3 +3669,157 @@ console.log("Liquidity tests 186-187 completed.");
 }
 
 console.log("Liquidity tests 188-197 completed.");
+
+// TEST 198: ATR uses the candle's high-low range when it exceeds both gap distances.
+{
+  const candles = validCandles();
+  candles[14] = { open: 10, high: 16, low: 8, close: 10 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 4 / 14)) < 1e-12);
+  console.log("Test 198 passed");
+}
+
+// TEST 199: ATR uses the upward gap distance when it exceeds the current candle's range.
+{
+  const candles = validCandles();
+  candles[14] = { open: 20, high: 22, low: 19, close: 20 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 8 / 14)) < 1e-12);
+  console.log("Test 199 passed");
+}
+
+// TEST 200: ATR uses the downward gap distance when it exceeds the current candle's range.
+{
+  const candles = validCandles();
+  candles[14] = { open: 1, high: 2, low: 1, close: 1 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 5 / 14)) < 1e-12);
+  console.log("Test 200 passed");
+}
+
+// TEST 201: ATR equals the arithmetic mean of fourteen deliberately varied true ranges.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  for (let index = 1; index < candles.length; index++) {
+    const range = index;
+    candles[index] = {
+      open: 10,
+      high: 10 + range / 2,
+      low: 10 - range / 2,
+      close: 10
+    };
+  }
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 7.5);
+  console.log("Test 201 passed");
+}
+
+// TEST 202: A volatility spike outside the latest fourteen true ranges does not affect ATR in a longer history.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  for (let index = 1; index <= 15; index++) {
+    candles[index] = { open: 10, high: 60, low: 1, close: 10 };
+  }
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 4);
+  console.log("Test 202 passed");
+}
+
+// TEST 203: A final upward gap is included in ATR even when the input contains more than the minimum history.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[29] = { open: 20, high: 22, low: 19, close: 20 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 8 / 14)) < 1e-12);
+  console.log("Test 203 passed");
+}
+
+// TEST 204: A final downward gap is included in ATR even when the input contains more than the minimum history.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[29] = { open: 1, high: 2, low: 1, close: 1 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 5 / 14)) < 1e-12);
+  console.log("Test 204 passed");
+}
+
+// TEST 205: The reported equal-level tolerance remains exactly ten percent of a non-integer ATR.
+{
+  const candles = validCandles();
+  candles[14] = { open: 15, high: 16, low: 14, close: 15 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 2 / 14)) < 1e-12);
+  assert.ok(Math.abs(
+    result.statistics.equalLevelTolerance -
+    result.statistics.atr * 0.10
+  ) < 1e-12);
+  console.log("Test 205 passed");
+}
+
+// TEST 206: All fourteen true ranges contribute to ATR when each range is positive and different.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 20, high: 22, low: 18, close: 20
+  }));
+  const ranges = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+  ranges.forEach((range, offset) => {
+    candles[offset + 1] = {
+      open: 20,
+      high: 20 + range / 2,
+      low: 20 - range / 2,
+      close: 20
+    };
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 8.5);
+  console.log("Test 206 passed");
+}
+
+// TEST 207: Adding datetime metadata to varied candles does not change ATR or equal-level tolerance.
+{
+  const plain = Array.from({ length: 15 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  for (let index = 1; index < plain.length; index++) {
+    const range = index + 1;
+    plain[index] = {
+      open: 10,
+      high: 10 + range / 2,
+      low: 10 - range / 2,
+      close: 10
+    };
+  }
+  const dated = plain.map((candle, index) => ({
+    ...candle,
+    datetime: `2026-12-29T03:${String(index).padStart(2, "0")}:00Z`
+  }));
+  const plainResult = analyzeLiquidity(plain);
+  const datedResult = analyzeLiquidity(dated);
+  assert.strictEqual(plainResult.success, true);
+  assert.strictEqual(datedResult.success, true);
+  assert.strictEqual(datedResult.statistics.atr, plainResult.statistics.atr);
+  assert.strictEqual(
+    datedResult.statistics.equalLevelTolerance,
+    plainResult.statistics.equalLevelTolerance
+  );
+  console.log("Test 207 passed");
+}
+
+console.log("Liquidity tests 198-207 completed.");
