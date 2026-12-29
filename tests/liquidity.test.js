@@ -1182,10 +1182,10 @@ console.log("Liquidity tests 61-65 completed.");
   const candles = Array.from({ length: 19 }, () => ({
     open: 10, high: 12, low: 8, close: 10
   }));
-  candles[3].high = 15;
-  candles[7].high = 15.1;
-  candles[11].high = 19;
-  candles[15].high = 19.1;
+  candles[3].high = 19;
+  candles[7].high = 19.1;
+  candles[11].high = 15;
+  candles[15].high = 15.1;
   candles[18].high = 22;
   candles[18].close = 10;
   const result = analyzeLiquidity(candles);
