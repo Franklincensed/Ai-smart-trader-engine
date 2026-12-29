@@ -2490,3 +2490,245 @@ console.log("Liquidity tests 116-125 completed.");
 }
 
 console.log("Liquidity tests 126-135 completed.");
+
+
+// TEST 136: Multiplying all OHLC prices by ten preserves confirmed buy-side swing indices.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 16;
+  const scaled = candles.map(candle => Object.fromEntries(
+    Object.entries(candle).map(([key, value]) => [key, value * 10])
+  ));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.buySideLiquidity.map(level => level.index),
+    baseline.liquidity.buySideLiquidity.map(level => level.index)
+  );
+  assert.ok(Math.abs(transformed.statistics.atr - baseline.statistics.atr * 10) < 1e-10);
+  assert.ok(Math.abs(transformed.statistics.equalLevelTolerance - baseline.statistics.equalLevelTolerance * 10) < 1e-10);
+  console.log("Test 136 passed");
+}
+
+// TEST 137: Multiplying all OHLC prices by ten preserves confirmed sell-side swing indices.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].low = 3;
+  candles[12].low = 4;
+  const scaled = candles.map(candle => Object.fromEntries(
+    Object.entries(candle).map(([key, value]) => [key, value * 10])
+  ));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.sellSideLiquidity.map(level => level.index),
+    baseline.liquidity.sellSideLiquidity.map(level => level.index)
+  );
+  assert.ok(Math.abs(transformed.statistics.atr - baseline.statistics.atr * 10) < 1e-10);
+  assert.ok(Math.abs(transformed.statistics.equalLevelTolerance - baseline.statistics.equalLevelTolerance * 10) < 1e-10);
+  console.log("Test 137 passed");
+}
+
+// TEST 138: Adding a constant price offset preserves buy-side swing indices and ATR.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 16;
+  const shifted = candles.map(candle => ({
+    open: candle.open + 100,
+    high: candle.high + 100,
+    low: candle.low + 100,
+    close: candle.close + 100
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(shifted);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.buySideLiquidity.map(level => level.index),
+    baseline.liquidity.buySideLiquidity.map(level => level.index)
+  );
+  assert.strictEqual(transformed.statistics.atr, baseline.statistics.atr);
+  assert.strictEqual(transformed.statistics.equalLevelTolerance, baseline.statistics.equalLevelTolerance);
+  console.log("Test 138 passed");
+}
+
+// TEST 139: Adding a constant price offset preserves sell-side swing indices and ATR.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].low = 3;
+  candles[12].low = 4;
+  const shifted = candles.map(candle => ({
+    open: candle.open + 100,
+    high: candle.high + 100,
+    low: candle.low + 100,
+    close: candle.close + 100
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(shifted);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.sellSideLiquidity.map(level => level.index),
+    baseline.liquidity.sellSideLiquidity.map(level => level.index)
+  );
+  assert.strictEqual(transformed.statistics.atr, baseline.statistics.atr);
+  assert.strictEqual(transformed.statistics.equalLevelTolerance, baseline.statistics.equalLevelTolerance);
+  console.log("Test 139 passed");
+}
+
+// TEST 140: Scaling all prices preserves a confirmed bearish sweep and scales its liquidity price.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 10,
+    high: candle.high * 10,
+    low: candle.low * 10,
+    close: candle.close * 10
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  const scaledSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(scaledSweep);
+  assert.strictEqual(scaledSweep.liquidityLevel, originalSweep.liquidityLevel * 10);
+  assert.strictEqual(scaledSweep.sweepHigh, originalSweep.sweepHigh * 10);
+  assert.strictEqual(scaledSweep.close, originalSweep.close * 10);
+  console.log("Test 140 passed");
+}
+
+// TEST 141: Scaling all prices preserves a confirmed bullish sweep and scales its liquidity price.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 10,
+    high: candle.high * 10,
+    low: candle.low * 10,
+    close: candle.close * 10
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  const scaledSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(scaledSweep);
+  assert.strictEqual(scaledSweep.liquidityLevel, originalSweep.liquidityLevel * 10);
+  assert.strictEqual(scaledSweep.sweepLow, originalSweep.sweepLow * 10);
+  assert.strictEqual(scaledSweep.close, originalSweep.close * 10);
+  console.log("Test 141 passed");
+}
+
+// TEST 142: Adding a constant offset preserves a confirmed bearish sweep and shifts its price fields.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const shifted = candles.map(candle => ({
+    ...candle,
+    open: candle.open + 100,
+    high: candle.high + 100,
+    low: candle.low + 100,
+    close: candle.close + 100
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(shifted);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  const shiftedSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(shiftedSweep);
+  assert.strictEqual(shiftedSweep.liquidityLevel, originalSweep.liquidityLevel + 100);
+  assert.strictEqual(shiftedSweep.sweepHigh, originalSweep.sweepHigh + 100);
+  assert.strictEqual(shiftedSweep.close, originalSweep.close + 100);
+  console.log("Test 142 passed");
+}
+
+// TEST 143: Adding a constant offset preserves a confirmed bullish sweep and shifts its price fields.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const shifted = candles.map(candle => ({
+    ...candle,
+    open: candle.open + 100,
+    high: candle.high + 100,
+    low: candle.low + 100,
+    close: candle.close + 100
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(shifted);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  const shiftedSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(shiftedSweep);
+  assert.strictEqual(shiftedSweep.liquidityLevel, originalSweep.liquidityLevel + 100);
+  assert.strictEqual(shiftedSweep.sweepLow, originalSweep.sweepLow + 100);
+  assert.strictEqual(shiftedSweep.close, originalSweep.close + 100);
+  console.log("Test 143 passed");
+}
+
+// TEST 144: A long valid candle history is analyzed without truncating the reported candle count.
+{
+  const candles = Array.from({ length: 500 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.candlesAnalyzed, 500);
+  assert.strictEqual(result.statistics.atr, 4);
+  assert.deepStrictEqual(result.liquidity.buySideLiquidity, []);
+  assert.deepStrictEqual(result.liquidity.sellSideLiquidity, []);
+  console.log("Test 144 passed");
+}
+
+// TEST 145: A long candle history still confirms a swing near the beginning and one near the end.
+{
+  const candles = Array.from({ length: 500 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[3].high = 18;
+  candles[496].low = 3;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.candlesAnalyzed, 500);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 3 && level.price === 18
+  ), true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 496 && level.price === 3
+  ), true);
+  console.log("Test 145 passed");
+}
+
+console.log("Liquidity tests 136-145 completed.");
