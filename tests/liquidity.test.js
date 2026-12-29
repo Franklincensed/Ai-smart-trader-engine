@@ -1884,7 +1884,7 @@ console.log("Liquidity tests 86-95 completed.");
   candles[6].low = 5;
   candles[16].low = 2.5;
   candles[20] = { open: 8, high: 18, low: 3.5, close: 8 };
-  candles[29] = { open: 3, high: 9, low: 1, close: 3 };
+  candles[29] = { open: 3, high: 9, low: 0.4, close: 3 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5), false);
