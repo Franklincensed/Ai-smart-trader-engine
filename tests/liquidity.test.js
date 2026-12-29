@@ -2990,3 +2990,242 @@ console.log("Liquidity tests 146-153 completed.");
 }
 
 console.log("Liquidity tests 154-157 completed.");
+
+
+// TEST 158: Scaling all prices by 0.001 preserves confirmed buy-side swing indices and scales ATR.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 0.001,
+    high: candle.high * 0.001,
+    low: candle.low * 0.001,
+    close: candle.close * 0.001
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.buySideLiquidity.map(level => level.index),
+    baseline.liquidity.buySideLiquidity.map(level => level.index)
+  );
+  assert.ok(Math.abs(transformed.statistics.atr - baseline.statistics.atr * 0.001) < 1e-12);
+  console.log("Test 158 passed");
+}
+
+// TEST 159: Scaling all prices by 0.001 preserves confirmed sell-side swing indices and scales ATR.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 0.001,
+    high: candle.high * 0.001,
+    low: candle.low * 0.001,
+    close: candle.close * 0.001
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.sellSideLiquidity.map(level => level.index),
+    baseline.liquidity.sellSideLiquidity.map(level => level.index)
+  );
+  assert.ok(Math.abs(transformed.statistics.atr - baseline.statistics.atr * 0.001) < 1e-12);
+  console.log("Test 159 passed");
+}
+
+// TEST 160: Scaling all prices by 1000 preserves confirmed buy-side swing indices and scales ATR.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 1000,
+    high: candle.high * 1000,
+    low: candle.low * 1000,
+    close: candle.close * 1000
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.buySideLiquidity.map(level => level.index),
+    baseline.liquidity.buySideLiquidity.map(level => level.index)
+  );
+  assert.ok(Math.abs(transformed.statistics.atr - baseline.statistics.atr * 1000) < 1e-9);
+  console.log("Test 160 passed");
+}
+
+// TEST 161: Scaling all prices by 1000 preserves confirmed sell-side swing indices and scales ATR.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 1000,
+    high: candle.high * 1000,
+    low: candle.low * 1000,
+    close: candle.close * 1000
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  assert.strictEqual(baseline.success, true);
+  assert.strictEqual(transformed.success, true);
+  assert.deepStrictEqual(
+    transformed.liquidity.sellSideLiquidity.map(level => level.index),
+    baseline.liquidity.sellSideLiquidity.map(level => level.index)
+  );
+  assert.ok(Math.abs(transformed.statistics.atr - baseline.statistics.atr * 1000) < 1e-9);
+  console.log("Test 161 passed");
+}
+
+// TEST 162: A confirmed bearish sweep remains valid after prices are scaled by 0.001.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 0.001,
+    high: candle.high * 0.001,
+    low: candle.low * 0.001,
+    close: candle.close * 0.001
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  const scaledSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(scaledSweep);
+  assert.ok(Math.abs(scaledSweep.liquidityLevel - originalSweep.liquidityLevel * 0.001) < 1e-12);
+  assert.ok(Math.abs(scaledSweep.sweepHigh - originalSweep.sweepHigh * 0.001) < 1e-12);
+  assert.ok(Math.abs(scaledSweep.close - originalSweep.close * 0.001) < 1e-12);
+  console.log("Test 162 passed");
+}
+
+// TEST 163: A confirmed bullish sweep remains valid after prices are scaled by 0.001.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 0.001,
+    high: candle.high * 0.001,
+    low: candle.low * 0.001,
+    close: candle.close * 0.001
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  const scaledSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(scaledSweep);
+  assert.ok(Math.abs(scaledSweep.liquidityLevel - originalSweep.liquidityLevel * 0.001) < 1e-12);
+  assert.ok(Math.abs(scaledSweep.sweepLow - originalSweep.sweepLow * 0.001) < 1e-12);
+  assert.ok(Math.abs(scaledSweep.close - originalSweep.close * 0.001) < 1e-12);
+  console.log("Test 163 passed");
+}
+
+// TEST 164: A confirmed bearish sweep remains valid after prices are scaled by 1000.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 1000,
+    high: candle.high * 1000,
+    low: candle.low * 1000,
+    close: candle.close * 1000
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  const scaledSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BEARISH_BSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(scaledSweep);
+  assert.ok(Math.abs(scaledSweep.liquidityLevel - originalSweep.liquidityLevel * 1000) < 1e-9);
+  assert.ok(Math.abs(scaledSweep.sweepHigh - originalSweep.sweepHigh * 1000) < 1e-9);
+  assert.ok(Math.abs(scaledSweep.close - originalSweep.close * 1000) < 1e-9);
+  console.log("Test 164 passed");
+}
+
+// TEST 165: A confirmed bullish sweep remains valid after prices are scaled by 1000.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const scaled = candles.map(candle => ({
+    ...candle,
+    open: candle.open * 1000,
+    high: candle.high * 1000,
+    low: candle.low * 1000,
+    close: candle.close * 1000
+  }));
+  const baseline = analyzeLiquidity(candles);
+  const transformed = analyzeLiquidity(scaled);
+  const originalSweep = baseline.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  const scaledSweep = transformed.liquidity.sweeps.find(sweep => sweep.type === "BULLISH_SSL_SWEEP");
+  assert.ok(originalSweep);
+  assert.ok(scaledSweep);
+  assert.ok(Math.abs(scaledSweep.liquidityLevel - originalSweep.liquidityLevel * 1000) < 1e-9);
+  assert.ok(Math.abs(scaledSweep.sweepLow - originalSweep.sweepLow * 1000) < 1e-9);
+  assert.ok(Math.abs(scaledSweep.close - originalSweep.close * 1000) < 1e-9);
+  console.log("Test 165 passed");
+}
+
+// TEST 166: Extremely small but finite positive prices still produce finite ATR and liquidity levels.
+{
+  const factor = 1e-100;
+  const candles = validCandles().map(candle => ({
+    ...candle,
+    open: candle.open * factor,
+    high: candle.high * factor,
+    low: candle.low * factor,
+    close: candle.close * factor
+  }));
+  candles[6].high = 15 * factor;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Number.isFinite(result.statistics.atr));
+  assert.ok(result.statistics.atr > 0);
+  assert.ok(Number.isFinite(result.statistics.equalLevelTolerance));
+  assert.ok(result.liquidity.buySideLiquidity.some(level =>
+    level.index === 6 && level.price === 15 * factor
+  ));
+  console.log("Test 166 passed");
+}
+
+// TEST 167: Very large but finite positive prices still produce finite ATR and liquidity levels.
+{
+  const factor = 1e100;
+  const candles = validCandles().map(candle => ({
+    ...candle,
+    open: candle.open * factor,
+    high: candle.high * factor,
+    low: candle.low * factor,
+    close: candle.close * factor
+  }));
+  candles[6].high = 15 * factor;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Number.isFinite(result.statistics.atr));
+  assert.ok(result.statistics.atr > 0);
+  assert.ok(Number.isFinite(result.statistics.equalLevelTolerance));
+  assert.ok(result.liquidity.buySideLiquidity.some(level =>
+    level.index === 6 && level.price === 15 * factor
+  ));
+  console.log("Test 167 passed");
+}
+
+console.log("Liquidity tests 158-167 completed.");
