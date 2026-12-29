@@ -1888,6 +1888,7 @@ console.log("Liquidity tests 86-95 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5), false);
+  console.log("DEBUG TEST 97", result.statistics, result.liquidity.sellSideLiquidity, result.liquidity.sweeps);
   assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2.5), true);
   console.log("Test 97 passed");
 }
