@@ -2122,4 +2122,53 @@ function bearishCandles() {
   console.log("Test 144 passed");
 }
 
-console.log("Market Structure tests 1-144 completed.");
+// TEST 145: The latest historical bearish break must supersede an earlier bullish break.
+{
+  const candles = bullishCandles();
+  candles.push(
+    { open: 20, high: 25, low: 19, close: 24 },
+    { open: 9, high: 10, low: 6, close: 7 },
+    { open: 16, high: 20, low: 15, close: 18 },
+    { open: 20, high: 24, low: 19, close: 23 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BREAK");
+  assert.strictEqual(result.marketStructure.brokenLevel, 22);
+  console.log("Test 145 passed");
+}
+
+// TEST 146: The latest historical bullish break must supersede an earlier bearish break.
+{
+  const candles = bearishCandles();
+  candles.push(
+    { open: 5, high: 7, low: 3, close: 4 },
+    { open: 19, high: 22, low: 18, close: 21 },
+    { open: 8, high: 10, low: 7, close: 8 },
+    { open: 6, high: 7, low: 4, close: 5 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BREAK");
+  assert.strictEqual(result.marketStructure.brokenLevel, 6);
+  console.log("Test 146 passed");
+}
+
+// TEST 147: A later bullish historical break must restore the prior confirmed low as protected structure.
+{
+  const candles = bullishCandles();
+  candles.push(
+    { open: 20, high: 25, low: 19, close: 24 },
+    { open: 9, high: 10, low: 6, close: 7 },
+    { open: 22, high: 27, low: 20, close: 24 },
+    { open: 8, high: 9, low: 5, close: 7 }
+  );
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.trend, "BULLISH");
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_CHOCH");
+  assert.strictEqual(result.marketStructure.brokenLevel, 8);
+  console.log("Test 147 passed");
+}
+
+console.log("Market Structure tests 1-147 completed.");
