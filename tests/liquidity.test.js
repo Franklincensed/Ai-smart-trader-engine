@@ -3638,7 +3638,7 @@ console.log("Liquidity tests 186-187 completed.");
   console.log("Test 195 passed");
 }
 
-// TEST 196: ATR overflow from individually finite true ranges is rejected safely instead of returning a non-finite ATR.
+// TEST 196: ATR remains finite when summing individually finite true ranges would overflow.
 {
   const candles = Array.from({ length: 15 }, () => ({
     open: 1e307,
@@ -3647,9 +3647,9 @@ console.log("Liquidity tests 186-187 completed.");
     close: 1e307
   }));
   const result = analyzeLiquidity(candles);
-  assert.strictEqual(result.success, false);
-  assert.strictEqual(result.status, "INVALID_ATR");
-  assert.strictEqual(Number.isFinite(result.statistics?.atr), false);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 1.6e308);
+  assert.strictEqual(Number.isFinite(result.statistics.equalLevelTolerance), true);
   console.log("Test 196 passed");
 }
 
@@ -4877,3 +4877,22 @@ console.log("Liquidity tests 253-254 completed.");
 }
 
 console.log("Liquidity tests 255-258 completed.");
+
+
+// TEST 259: ATR uses a stable running mean for varied huge true ranges whose total sum overflows.
+{
+  const candles = Array.from({ length: 15 }, (_, index) => ({
+    open: 1e307,
+    high: index % 2 === 0 ? 1.7e308 : 1.5e308,
+    low: 1e307,
+    close: 1e307
+  }));
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 1.5e308);
+  assert.strictEqual(Number.isFinite(result.statistics.atr), true);
+  assert.strictEqual(Number.isFinite(result.statistics.equalLevelTolerance), true);
+  console.log("Test 259 passed");
+}
+
+console.log("Liquidity test 259 completed.");
