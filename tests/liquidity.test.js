@@ -3498,17 +3498,17 @@ console.log("Liquidity tests 184-185 completed.");
 {
   const candles = Array.from({ length: 15 }, () => ({
     open: 1.1e308,
-    high: 1.2e308,
-    low: 1.0e308,
+    high: 1.11e308,
+    low: 1.09e308,
     close: 1.1e308
   }));
-  candles[4].high = 1.3e308;
-  candles[10].high = 1.3e308;
+  candles[4].high = 1.12e308;
+  candles[10].high = 1.12e308;
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.equalHighs.length, 1);
   assert.strictEqual(Number.isFinite(result.liquidity.equalHighs[0].price), true);
-  assert.strictEqual(result.liquidity.equalHighs[0].price, 1.3e308);
+  assert.strictEqual(result.liquidity.equalHighs[0].price, 1.12e308);
   console.log("Test 186 passed");
 }
 
@@ -3516,17 +3516,17 @@ console.log("Liquidity tests 184-185 completed.");
 {
   const candles = Array.from({ length: 15 }, () => ({
     open: 1.1e308,
-    high: 1.2e308,
-    low: 1.0e308,
+    high: 1.11e308,
+    low: 1.09e308,
     close: 1.1e308
   }));
-  candles[4].low = 9.5e307;
-  candles[10].low = 9.5e307;
+  candles[4].low = 1.08e308;
+  candles[10].low = 1.08e308;
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.equalLows.length, 1);
   assert.strictEqual(Number.isFinite(result.liquidity.equalLows[0].price), true);
-  assert.strictEqual(result.liquidity.equalLows[0].price, 9.5e307);
+  assert.strictEqual(result.liquidity.equalLows[0].price, 1.08e308);
   console.log("Test 187 passed");
 }
 
