@@ -4952,3 +4952,102 @@ console.log("Liquidity test 259 completed.");
 }
 
 console.log("Liquidity tests 260-263 completed.");
+
+
+// TEST 264: A required OHLC getter that throws on a second read cannot crash post-validation analysis.
+{
+  const candles = validCandles();
+  let reads = 0;
+  Object.defineProperty(candles[14], "high", {
+    configurable: true,
+    get() {
+      reads++;
+      if (reads > 1) throw new Error("high read more than once");
+      return 12;
+    }
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.latestCompletedCandle.high, 12);
+  assert.strictEqual(reads, 1);
+  console.log("Test 264 passed");
+}
+
+// TEST 265: A changing low accessor cannot alter the validated latest-candle snapshot.
+{
+  const candles = validCandles();
+  let reads = 0;
+  Object.defineProperty(candles[14], "low", {
+    configurable: true,
+    get() {
+      reads++;
+      return reads === 1 ? 8 : 1;
+    }
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.latestCompletedCandle.low, 8);
+  assert.strictEqual(reads, 1);
+  console.log("Test 265 passed");
+}
+
+// TEST 266: A changing close accessor cannot alter ATR inputs or the returned latest-candle snapshot.
+{
+  const candles = validCandles();
+  let reads = 0;
+  Object.defineProperty(candles[14], "close", {
+    configurable: true,
+    get() {
+      reads++;
+      return reads === 1 ? 10 : 100;
+    }
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.latestCompletedCandle.close, 10);
+  assert.strictEqual(result.statistics.atr, 4);
+  assert.strictEqual(reads, 1);
+  console.log("Test 266 passed");
+}
+
+// TEST 267: A historical swing price is taken from the same validated snapshot used by later calculations.
+{
+  const candles = validCandles();
+  let reads = 0;
+  Object.defineProperty(candles[6], "high", {
+    configurable: true,
+    get() {
+      reads++;
+      return reads === 1 ? 15 : 100;
+    }
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 6 && level.price === 15
+  ), true);
+  assert.strictEqual(reads, 1);
+  console.log("Test 267 passed");
+}
+
+// TEST 268: Each required OHLC accessor is read exactly once during a complete analysis.
+{
+  const candles = validCandles();
+  const counts = { open: 0, high: 0, low: 0, close: 0 };
+  const values = { open: 10, high: 12, low: 8, close: 10 };
+  for (const key of Object.keys(values)) {
+    Object.defineProperty(candles[14], key, {
+      configurable: true,
+      get() {
+        counts[key]++;
+        return values[key];
+      }
+    });
+  }
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(counts, { open: 1, high: 1, low: 1, close: 1 });
+  console.log("Test 268 passed");
+}
+
+console.log("Liquidity tests 264-268 completed.");
