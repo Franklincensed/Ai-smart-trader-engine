@@ -4131,7 +4131,7 @@ console.log("Liquidity tests 218-219 completed.");
   candles[6].low = 5;
   candles[10].low = 5;
   candles[28] = { open: 5, high: 15, low: 5, close: 5 };
-  candles[29] = { open: 5, high: 14, low: 4, close: 6 };
+  candles[29] = { open: 5, high: 13.999, low: 3.999, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.statistics.equalLevelTolerance, 1);
