@@ -723,3 +723,77 @@ function eligibleBearishBlock(overrides = {}) {
   assert.deepStrictEqual(result.conflictingOrderBlocks, []);
   console.log("Test 31 passed");
 }
+
+function readyBearishFvgResultForBreaker() {
+  return evaluateSweepStructureFVGConfluence(
+    bearishSweep, structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]), 10, 13
+  );
+}
+function eligibleBearishBreaker(overrides = {}) {
+  return {
+    direction: "BEARISH", status: "REJECTION_CONFIRMED",
+    originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 },
+    invalidation: { index: 14 }, retest: { index: 15 },
+    rejection: { index: 15, close: 14.2 }, ...overrides
+  };
+}
+
+// TEST 32: Same-direction breaker rejection after structure is attached as later confirmation.
+{
+  const breaker = eligibleBearishBreaker();
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResult(), { success: true, breakerBlocks: { all: [breaker] } }, 10, 13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.breakerConfirmed, true);
+  assert.strictEqual(result.breakerStatus, "CONFIRMED_BREAKER_BLOCK");
+  assert.strictEqual(result.breakerBlock, breaker);
+  console.log("Test 32 passed");
+}
+
+// TEST 33: A retested breaker without confirmed rejection is not accepted.
+{
+  const breaker = eligibleBearishBreaker({ status: "RETESTED", rejection: null });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResult(), { success: true, breakerBlocks: { all: [breaker] } }, 10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.strictEqual(result.breakerStatus, "AWAITING_BREAKER_CONFIRMATION");
+  console.log("Test 33 passed");
+}
+
+// TEST 34: Rejection before structure confirmation cannot be used as later confirmation.
+{
+  const breaker = eligibleBearishBreaker({ retest: { index: 12 }, rejection: { index: 12, close: 14.2 } });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResult(), { success: true, breakerBlocks: { all: [breaker] } }, 10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  console.log("Test 34 passed");
+}
+
+// TEST 35: Opposite-direction breakers and source blocks predating the sweep are rejected.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, breakerBlocks: { all: [
+      eligibleBearishBreaker({ direction: "BULLISH" }),
+      eligibleBearishBreaker({ originIndex: 8, displacementIndex: 9 })
+    ] } }, 10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  console.log("Test 35 passed");
+}
+
+// TEST 36: Breaker metadata never upgrades an unconfirmed base confluence result.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    { status: "AWAITING_ORDER_BLOCK_CONFIRMATION", confirmed: false, direction: "BEARISH" },
+    { success: true, breakerBlocks: { all: [eligibleBearishBreaker()] } }, 10, 13
+  );
+  assert.strictEqual(result.confirmed, false);
+  assert.strictEqual(result.breakerConfirmed, false);
+  console.log("Test 36 passed");
+}
