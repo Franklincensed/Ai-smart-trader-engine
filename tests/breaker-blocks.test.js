@@ -83,6 +83,8 @@ function allBreakers(candles) {
 {
   const candles = candlesWithInvalidatedOrderBlock("BULLISH");
   candles[22] = { open: 99.8, high: 100.8, low: 99.6, close: 100.5 };
+  candles[23] = { open: 100.4, high: 100.8, low: 100.2, close: 100.5 };
+  candles[24] = { open: 100.4, high: 100.8, low: 100.2, close: 100.5 };
   const block = allBreakers(candles)[0];
   assert.strictEqual(block.retest.index, 22);
   assert.strictEqual(block.rejection, null);
