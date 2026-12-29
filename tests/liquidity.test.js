@@ -4810,3 +4810,70 @@ console.log("Liquidity tests 249-252 completed.");
 }
 
 console.log("Liquidity tests 253-254 completed.");
+
+// TEST 255: A throwing required OHLC accessor is rejected safely instead of crashing analysis.
+{
+  const candles = validCandles();
+  Object.defineProperty(candles[7], "high", {
+    get() { throw new Error("unreadable high"); }
+  });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 255 passed");
+}
+
+// TEST 256: A throwing optional datetime accessor cannot crash a valid swing-high analysis.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  Object.defineProperty(candles[6], "datetime", {
+    get() { throw new Error("unreadable datetime"); }
+  });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 6 && level.price === 15
+  ), true);
+  console.log("Test 256 passed");
+}
+
+// TEST 257: A throwing optional datetime accessor cannot crash a valid swing-low analysis.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  Object.defineProperty(candles[6], "datetime", {
+    get() { throw new Error("unreadable datetime"); }
+  });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 6 && level.price === 5
+  ), true);
+  console.log("Test 257 passed");
+}
+
+// TEST 258: A swing candle with throwing optional metadata still supports both independent swing sides.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[6].low = 5;
+  Object.defineProperty(candles[6], "datetime", {
+    get() { throw new Error("unreadable datetime"); }
+  });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 6 && level.price === 15
+  ), true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 6 && level.price === 5
+  ), true);
+  console.log("Test 258 passed");
+}
+
+console.log("Liquidity tests 255-258 completed.");
