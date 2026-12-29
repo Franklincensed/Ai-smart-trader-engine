@@ -4897,3 +4897,58 @@ console.log("Liquidity tests 255-258 completed.");
 }
 
 console.log("Liquidity test 259 completed.");
+
+
+// TEST 260: A revoked array proxy is rejected safely instead of throwing from Array.isArray.
+{
+  const { proxy, revoke } = Proxy.revocable(validCandles(), {});
+  revoke();
+  const result = analyzeLiquidity(proxy);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 260 passed");
+}
+
+// TEST 261: An array proxy with a throwing length getter is rejected safely.
+{
+  const candles = new Proxy(validCandles(), {
+    get(target, property, receiver) {
+      if (property === "length") throw new Error("unreadable array length");
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 261 passed");
+}
+
+// TEST 262: An array proxy with a throwing candle-index getter is rejected safely.
+{
+  const candles = new Proxy(validCandles(), {
+    get(target, property, receiver) {
+      if (property === "7") throw new Error("unreadable candle index");
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 262 passed");
+}
+
+// TEST 263: An array proxy with a throwing sparse-index membership check is rejected safely.
+{
+  const candles = new Proxy(validCandles(), {
+    has(target, property) {
+      if (property === "7") throw new Error("unreadable candle membership");
+      return Reflect.has(target, property);
+    }
+  });
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INSUFFICIENT_DATA");
+  console.log("Test 263 passed");
+}
+
+console.log("Liquidity tests 260-263 completed.");
