@@ -4623,7 +4623,7 @@ console.log("Liquidity tests 237-240 completed.");
   }));
   candles[5].low = 5;
   candles[9].low = 5;
-  candles[12] = { open: 10, high: 15, low: 3, close: 10 };
+  candles[12] = { open: 10, high: 15, low: 3.9, close: 10 };
   candles[17].low = 2;
   candles[21].low = 2;
   candles[39] = { open: 10, high: 15, low: 0.9, close: 10 };
