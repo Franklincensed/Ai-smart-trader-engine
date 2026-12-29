@@ -4143,4 +4143,174 @@ console.log("Liquidity tests 218-219 completed.");
   console.log("Test 223 passed");
 }
 
-console.log("Liquidity tests 220-223 completed.");
+// TEST 224: A candidate high equal to its inner-left comparison candle is not a strict swing high.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[5].high = 15;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.price === 15
+  ), false);
+  console.log("Test 224 passed");
+}
+
+// TEST 225: A candidate low equal to its inner-right comparison candle is not a strict swing low.
+{
+  const candles = validCandles();
+  candles[7].low = 5;
+  candles[8].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.price === 5
+  ), false);
+  console.log("Test 225 passed");
+}
+
+// TEST 226: An equal-high touch exactly one tolerance from the updated pool average joins the pool.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[4].high = 25;
+  candles[8].high = 25.5;
+  candles[12].high = 26.25;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 3);
+  assert.strictEqual(result.liquidity.equalHighs[0].price, 25.583333333333332);
+  console.log("Test 226 passed");
+}
+
+// TEST 227: An equal-low touch exactly one tolerance from the updated pool average joins the pool.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[4].low = 5;
+  candles[8].low = 4.5;
+  candles[12].low = 3.75;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 3);
+  assert.strictEqual(result.liquidity.equalLows[0].price, 4.416666666666667);
+  console.log("Test 227 passed");
+}
+
+// TEST 228: An equal-high pool is not swept when the latest wick falls just short of the ATR extension threshold.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].high = 25;
+  candles[28] = { open: 20, high: 25, low: 15, close: 20 };
+  candles[29] = { open: 20, high: 25.9999, low: 15.9999, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ), false);
+  console.log("Test 228 passed");
+}
+
+// TEST 229: An equal-low pool is not swept when the latest wick falls just short of the ATR extension threshold.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10].low = 5;
+  candles[28] = { open: 10, high: 15, low: 5, close: 10 };
+  candles[29] = { open: 9, high: 14, low: 4.0001, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.equalLevelTolerance - 1) < 1e-12);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 229 passed");
+}
+
+// TEST 230: An equal-high pool is not swept when the latest candle closes exactly at the pool price.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].high = 25;
+  candles[28] = { open: 25, high: 25, low: 15, close: 25 };
+  candles[29] = { open: 20, high: 27, low: 17, close: 25 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ), false);
+  console.log("Test 230 passed");
+}
+
+// TEST 231: An equal-low pool is not swept when the latest candle closes exactly at the pool price.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10].low = 5;
+  candles[28] = { open: 5, high: 15, low: 5, close: 5 };
+  candles[29] = { open: 5, high: 13, low: 3, close: 5 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 231 passed");
+}
+
+// TEST 232: An equal-high pool is not swept when the previous candle closed just above its aggregate price.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].high = 25;
+  candles[28] = { open: 25.0001, high: 25.0001, low: 15.0001, close: 25.0001 };
+  candles[29] = { open: 20, high: 27, low: 17, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ), false);
+  console.log("Test 232 passed");
+}
+
+// TEST 233: An equal-low pool is not swept when the previous candle closed just below its aggregate price.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10].low = 5;
+  candles[28] = { open: 4.9999, high: 14.9999, low: 4.9999, close: 4.9999 };
+  candles[29] = { open: 9, high: 13, low: 3, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 233 passed");
+}
+
+console.log("Liquidity tests 224-233 completed.");
