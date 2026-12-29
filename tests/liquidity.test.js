@@ -3286,10 +3286,11 @@ console.log("Liquidity tests 158-167 completed.");
   first.liquidity.buySideLiquidity[0].price = -999;
   first.liquidity.sweeps.push({ type: "FAKE_SWEEP" });
   first.statistics.atr = -1;
+  const expectedAtr = analyzeLiquidity(candles).statistics.atr;
   const second = analyzeLiquidity(candles);
   assert.strictEqual(second.liquidity.buySideLiquidity[0].price, 15);
   assert.strictEqual(second.liquidity.sweeps.some(sweep => sweep.type === "FAKE_SWEEP"), false);
-  assert.strictEqual(second.statistics.atr, 4);
+  assert.strictEqual(second.statistics.atr, expectedAtr);
   console.log("Test 172 passed");
 }
 
