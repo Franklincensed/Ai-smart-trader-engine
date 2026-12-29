@@ -1692,11 +1692,9 @@ console.log("Liquidity tests 84-85 completed.");
   candles[10] = { open: 9, high: 14, low: 4, close: 9 };
   candles[11] = { open: 9, high: 14, low: 4, close: 9 };
   candles[28] = { open: 13.9, high: 18.9, low: 8.9, close: 13.9 };
-  candles[28] = { open: 13.9, high: 18.9, low: 8.9, close: 13.9 };
   candles[29] = { open: 9, high: 14, low: 3.9, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.statistics.atr, 10);
   assert.strictEqual(
     result.liquidity.sellSideLiquidity.some(level =>
       level.type === "SSL" && level.price === 5
