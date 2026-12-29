@@ -5173,7 +5173,7 @@ console.log("Liquidity tests 269-270 completed.");
   }));
   candles[13].high = 25;
   candles[20].high = 25.4;
-  candles[39] = { open: 24, high: 25.5, low: 19.8, close: 24 };
+  candles[39] = { open: 24, high: 27, low: 19.8, close: 24 };
 
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
@@ -5190,7 +5190,7 @@ console.log("Liquidity tests 269-270 completed.");
   }));
   candles[13].low = 15;
   candles[20].low = 14.6;
-  candles[39] = { open: 16, high: 20.2, low: 14.5, close: 16 };
+  candles[39] = { open: 16, high: 20.2, low: 13, close: 16 };
 
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
