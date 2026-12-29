@@ -6,7 +6,8 @@ const {
   analyzeSweepStructureConfluence,
   evaluateSweepStructureConfluence,
   evaluateSweepStructureFVGConfluence,
-  evaluateSweepStructureOrderBlockConfluence
+  evaluateSweepStructureOrderBlockConfluence,
+  evaluateSweepStructureBreakerBlockConfluence
 } = require("../lib/sweep-structure-confluence");
 const { analyzeFVG } = require("../lib/fvg");
 
