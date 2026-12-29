@@ -103,4 +103,101 @@ function validCandles() {
   console.log("Test 5 passed");
 }
 
-console.log("Liquidity tests 1-5 completed.");
+
+// TEST 6: A zero-range market is rejected because ATR cannot provide usable volatility.
+{
+  const candles = validCandles().map(candle => ({
+    ...candle,
+    open: 10,
+    high: 10,
+    low: 10,
+    close: 10
+  }));
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INVALID_ATR");
+  console.log("Test 6 passed");
+}
+
+// TEST 7: A valid flat structure is analyzed without inventing swing levels.
+{
+  const result = analyzeLiquidity(validCandles());
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.swingHighsFound, 0);
+  assert.strictEqual(result.statistics.swingLowsFound, 0);
+  assert.deepStrictEqual(result.liquidity.buySideLiquidity, []);
+  assert.deepStrictEqual(result.liquidity.sellSideLiquidity, []);
+  console.log("Test 7 passed");
+}
+
+// TEST 8: Confirmed swing highs and lows require two candles on both sides.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[8].low = 5;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.buySideLiquidity.some(level =>
+      level.type === "BSL" && level.price === 15 && level.index === 6
+    ),
+    true
+  );
+  assert.strictEqual(
+    result.liquidity.sellSideLiquidity.some(level =>
+      level.type === "SSL" && level.price === 5 && level.index === 8
+    ),
+    true
+  );
+  console.log("Test 8 passed");
+}
+
+// TEST 9: Repeated confirmed highs and lows are grouped into equal-liquidity pools.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15;
+  candles[6].low = 5;
+  candles[12].low = 5;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].price, 15);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].price, 5);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 2);
+  console.log("Test 9 passed");
+}
+
+// TEST 10: A buy-side sweep is reported only after price wicks above a level and closes back below it.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      sweep.liquidityLevel === 15 &&
+      sweep.sweepHigh === 17 &&
+      sweep.close === 14 &&
+      sweep.confirmedByClose === true
+    ),
+    true
+  );
+  console.log("Test 10 passed");
+}
+
+console.log("Liquidity tests 6-10 completed.");
