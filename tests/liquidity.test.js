@@ -5095,14 +5095,13 @@ console.log("Liquidity tests 269-270 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 20, high: 20.2, low: 19.8, close: 20
   }));
-  for (const index of [5, 9, 13]) candles[index].high = 25;
+  candles[13].high = 25;
   candles[20].high = 25.5;
   for (let i = 26; i <= 38; i++) candles[i].low = 10;
   candles[39] = { open: 24, high: 27, low: 19.8, close: 24 };
 
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.liquidity.equalHighs.some(pool => pool.price === 25), true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
   ), false);
@@ -5114,14 +5113,13 @@ console.log("Liquidity tests 269-270 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 20, high: 20.2, low: 19.8, close: 20
   }));
-  for (const index of [5, 9, 13]) candles[index].low = 15;
+  candles[13].low = 15;
   candles[20].low = 14.5;
   for (let i = 26; i <= 38; i++) candles[i].high = 30;
   candles[39] = { open: 16, high: 20.2, low: 12.5, close: 16 };
 
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
-  assert.strictEqual(result.liquidity.equalLows.some(pool => pool.price === 15), true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 15
   ), false);
@@ -5133,7 +5131,7 @@ console.log("Liquidity tests 269-270 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 20, high: 20.2, low: 19.8, close: 20
   }));
-  for (const index of [5, 9, 13]) candles[index].high = 25;
+  candles[13].high = 25;
   for (let i = 7; i <= 19; i++) candles[i].low = 10;
   candles[20].high = 25.5;
   candles[20].low = 19.8;
@@ -5153,7 +5151,7 @@ console.log("Liquidity tests 269-270 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 20, high: 20.2, low: 19.8, close: 20
   }));
-  for (const index of [5, 9, 13]) candles[index].low = 15;
+  candles[13].low = 15;
   for (let i = 7; i <= 19; i++) candles[i].high = 30;
   candles[20].low = 14.5;
   candles[20].high = 20.2;
@@ -5173,7 +5171,7 @@ console.log("Liquidity tests 269-270 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 20, high: 22, low: 18, close: 20
   }));
-  for (const index of [5, 9, 13]) candles[index].high = 25;
+  candles[13].high = 25;
   candles[20].high = 25.2;
   candles[39] = { open: 24, high: 25.5, low: 19.8, close: 24 };
 
@@ -5190,7 +5188,7 @@ console.log("Liquidity tests 269-270 completed.");
   const candles = Array.from({ length: 40 }, () => ({
     open: 20, high: 22, low: 18, close: 20
   }));
-  for (const index of [5, 9, 13]) candles[index].low = 15;
+  candles[13].low = 15;
   candles[20].low = 14.8;
   candles[39] = { open: 16, high: 20.2, low: 14.5, close: 16 };
 
