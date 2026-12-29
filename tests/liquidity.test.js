@@ -1119,7 +1119,7 @@ console.log("Liquidity tests 51-60 completed.");
   console.log("Test 64 passed");
 }
 
-// TEST 65: Invalid ATR caused by numeric overflow is rejected safely.
+// TEST 65: ATR remains finite when large true-range values overflow a naive total sum.
 {
   const candles = Array.from({ length: 15 }, () => ({
     open: 1,
@@ -1128,8 +1128,9 @@ console.log("Liquidity tests 51-60 completed.");
     close: 1
   }));
   const result = analyzeLiquidity(candles);
-  assert.strictEqual(result.success, false);
-  assert.strictEqual(result.status, "INVALID_ATR");
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 1.7e308);
+  assert.strictEqual(Number.isFinite(result.statistics.equalLevelTolerance), true);
   console.log("Test 65 passed");
 }
 
