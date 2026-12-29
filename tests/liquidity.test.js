@@ -4663,3 +4663,97 @@ console.log("Liquidity tests 237-240 completed.");
 }
 
 console.log("Liquidity tests 241-248 completed.");
+
+// TEST 249: An equidistant bridge swing joins the earliest-created equal-high group, not both groups.
+{
+  const candles = Array.from({ length: 25 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].high = 15;
+  candles[10].high = 15.7;
+  candles[16].high = 15.35;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.deepStrictEqual(result.liquidity.equalHighs[0], {
+    price: 15.175,
+    touches: 2,
+    firstIndex: 4,
+    lastIndex: 16
+  });
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.price === 15.7 && level.index === 10
+  ), true);
+  console.log("Test 249 passed");
+}
+
+// TEST 250: Reversing the initial equal-high group order deterministically changes which group receives the bridge swing.
+{
+  const candles = Array.from({ length: 25 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].high = 15.7;
+  candles[10].high = 15;
+  candles[16].high = 15.35;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.deepStrictEqual(result.liquidity.equalHighs[0], {
+    price: 15.525,
+    touches: 2,
+    firstIndex: 4,
+    lastIndex: 16
+  });
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.price === 15 && level.index === 10
+  ), true);
+  console.log("Test 250 passed");
+}
+
+// TEST 251: An equidistant bridge swing joins the earliest-created equal-low group, not both groups.
+{
+  const candles = Array.from({ length: 25 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].low = 5;
+  candles[10].low = 4.3;
+  candles[16].low = 4.65;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.deepStrictEqual(result.liquidity.equalLows[0], {
+    price: 4.825,
+    touches: 2,
+    firstIndex: 4,
+    lastIndex: 16
+  });
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.price === 4.3 && level.index === 10
+  ), true);
+  console.log("Test 251 passed");
+}
+
+// TEST 252: Reversing the initial equal-low group order deterministically changes which group receives the bridge swing.
+{
+  const candles = Array.from({ length: 25 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].low = 4.3;
+  candles[10].low = 5;
+  candles[16].low = 4.65;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.deepStrictEqual(result.liquidity.equalLows[0], {
+    price: 4.475,
+    touches: 2,
+    firstIndex: 4,
+    lastIndex: 16
+  });
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.price === 5 && level.index === 10
+  ), true);
+  console.log("Test 252 passed");
+}
+
+console.log("Liquidity tests 249-252 completed.");
