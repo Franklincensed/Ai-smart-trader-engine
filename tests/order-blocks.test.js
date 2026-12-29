@@ -520,5 +520,80 @@ function firstBlock(candles) {
   console.log("Test 27 passed");
 }
 
-console.log("All 27 Order Block tests passed.");
+
+
+// TEST 28: First touch and first mitigation are recorded at their actual candle indices.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 102, high: 102.5, low: 100.75, close: 101.5 };
+  candles[22] = { open: 101.5, high: 102, low: 100, close: 101 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.status, "MITIGATED");
+  assert.deepStrictEqual(block.lifecycle, {
+    firstTouchedIndex: 21,
+    firstMitigatedIndex: 22,
+    invalidatedIndex: null
+  });
+  console.log("Test 28 passed");
+}
+
+// TEST 29: A later invalidation takes status precedence but preserves earlier touch and mitigation history.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 102, high: 102.5, low: 100.75, close: 101.5 };
+  candles[22] = { open: 101.5, high: 102, low: 100, close: 101 };
+  candles[23] = { open: 100, high: 100.5, low: 98.5, close: 99 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.touched, true);
+  assert.strictEqual(block.mitigated, true);
+  assert.strictEqual(block.invalidated, true);
+  assert.strictEqual(block.status, "INVALIDATED");
+  assert.deepStrictEqual(block.lifecycle, {
+    firstTouchedIndex: 21,
+    firstMitigatedIndex: 22,
+    invalidatedIndex: 23
+  });
+  console.log("Test 29 passed");
+}
+
+// TEST 30: Bearish Order Block lifecycle events are recorded chronologically with mirrored boundaries.
+{
+  const candles = candlesWithBreak("BEARISH");
+  candles[21] = { open: 97, high: 99.25, low: 96.5, close: 98.5 };
+  candles[22] = { open: 98.5, high: 99.8, low: 98, close: 99.7 };
+  candles[23] = { open: 100, high: 101, low: 99, close: 100.6 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.direction, "BEARISH");
+  assert.strictEqual(block.status, "INVALIDATED");
+  assert.deepStrictEqual(block.lifecycle, {
+    firstTouchedIndex: 21,
+    firstMitigatedIndex: 22,
+    invalidatedIndex: 23
+  });
+  console.log("Test 30 passed");
+}
+
+// TEST 31: A bullish block is not invalidated by a wick below its low when the candle closes back above it.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 100.5, high: 101, low: 98.5, close: 100 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.invalidated, false);
+  assert.notStrictEqual(block.status, "INVALIDATED");
+  assert.strictEqual(block.lifecycle.invalidatedIndex, null);
+  console.log("Test 31 passed");
+}
+
+// TEST 32: A close exactly at the bullish block's lower boundary does not meet the strict invalidation rule.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 100.5, high: 101, low: 99.5, close: 99.5 };
+  const block = firstBlock(candles);
+  assert.strictEqual(block.invalidated, false);
+  assert.strictEqual(block.lifecycle.invalidatedIndex, null);
+  console.log("Test 32 passed");
+}
+
+console.log("All 32 Order Block tests passed.");
+
 
