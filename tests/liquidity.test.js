@@ -5051,3 +5051,40 @@ console.log("Liquidity tests 260-263 completed.");
 }
 
 console.log("Liquidity tests 264-268 completed.");
+
+
+// TEST 269: A buy-side liquidity level cannot be misclassified as a bullish sell-side sweep.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[13] = { open: 14.9, high: 15.2, low: 14.8, close: 15.1 };
+  candles[14] = { open: 15.1, high: 17, low: 14, close: 16.5 };
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 15
+  ), false);
+  assert.strictEqual(result.statistics.sweepsDetected, 0);
+  console.log("Test 269 passed");
+}
+
+// TEST 270: A sell-side liquidity level cannot be misclassified as a bearish buy-side sweep.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[13] = { open: 5.1, high: 5.2, low: 4.8, close: 4.9 };
+  candles[14] = { open: 4.9, high: 6, low: 3, close: 4 };
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  assert.strictEqual(result.statistics.sweepsDetected, 0);
+  console.log("Test 270 passed");
+}
+
+console.log("Liquidity tests 269-270 completed.");
