@@ -4753,3 +4753,60 @@ console.log("Liquidity tests 241-248 completed.");
 }
 
 console.log("Liquidity tests 249-252 completed.");
+
+
+// TEST 253: A nearby independent buy-side swing is not hidden by an equal-high pool it never joined.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 15;
+  candles[11].high = 15.55;
+  candles[17].high = 15.3;
+  candles[39] = { open: 10, high: 16, low: 8, close: 14 };
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.15) < 1e-12);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" &&
+    Math.abs(sweep.liquidityLevel - 15.15) < 1e-12
+  ), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" &&
+    sweep.liquidityLevel === 15.55
+  ), true);
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 253 passed");
+}
+
+// TEST 254: A nearby independent sell-side swing is not hidden by an equal-low pool it never joined.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].low = 5;
+  candles[11].low = 4.45;
+  candles[17].low = 4.7;
+  candles[39] = { open: 10, high: 12, low: 4, close: 6 };
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.85) < 1e-12);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" &&
+    Math.abs(sweep.liquidityLevel - 4.85) < 1e-12
+  ), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" &&
+    sweep.liquidityLevel === 4.45
+  ), true);
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 254 passed");
+}
+
+console.log("Liquidity tests 253-254 completed.");
