@@ -743,3 +743,164 @@ console.log("Liquidity tests 21-30 completed.");
 }
 
 console.log("Liquidity tests 31-40 completed.");
+
+
+// TEST 41: A previous close exactly at a buy-side level still permits a confirmed sweep.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[13].high = 15;
+  candles[13].close = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 15
+  ), true);
+  console.log("Test 41 passed");
+}
+
+// TEST 42: A previous close exactly at a sell-side level still permits a confirmed sweep.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[13].low = 5;
+  candles[13].close = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), true);
+  console.log("Test 42 passed");
+}
+
+// TEST 43: A sell-side sweep is rejected when the previous candle already closed below the level.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[13].low = 3.5;
+  candles[13].close = 4;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 43 passed");
+}
+
+// TEST 44: A small buy-side wick that stays within the sweep threshold is rejected even if price closes below.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 15.2;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 15
+  ), false);
+  console.log("Test 44 passed");
+}
+
+// TEST 45: A small sell-side wick that stays within the sweep threshold is rejected even if price closes above.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 4.8;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 45 passed");
+}
+
+// TEST 46: A historical buy-side sweep is not reported as a new sweep when the latest candle does not sweep.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[12].high = 17;
+  candles[12].close = 14;
+  candles[14].high = 13;
+  candles[14].close = 12;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 15
+  ), false);
+  console.log("Test 46 passed");
+}
+
+// TEST 47: A historical sell-side sweep is not reported as a new sweep when the latest candle does not sweep.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[12].low = 3;
+  candles[12].close = 6;
+  candles[14].low = 7;
+  candles[14].close = 9;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 47 passed");
+}
+
+// TEST 48: A confirmed buy-side sweep exposes the documented fields and no unrelated fields.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  const sweep = result.liquidity.sweeps.find(item =>
+    item.type === "BEARISH_BSL_SWEEP" && item.liquidityLevel === 15
+  );
+  assert.ok(sweep);
+  assert.deepStrictEqual(Object.keys(sweep).sort(), [
+    "close", "confirmedByClose", "liquidityLevel", "sweepHigh", "type"
+  ]);
+  assert.strictEqual(sweep.confirmedByClose, true);
+  console.log("Test 48 passed");
+}
+
+// TEST 49: A confirmed sell-side sweep exposes the documented fields and no unrelated fields.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  const sweep = result.liquidity.sweeps.find(item =>
+    item.type === "BULLISH_SSL_SWEEP" && item.liquidityLevel === 5
+  );
+  assert.ok(sweep);
+  assert.deepStrictEqual(Object.keys(sweep).sort(), [
+    "close", "confirmedByClose", "liquidityLevel", "sweepLow", "type"
+  ]);
+  assert.strictEqual(sweep.confirmedByClose, true);
+  console.log("Test 49 passed");
+}
+
+// TEST 50: Sweep statistics always equal the number of returned sweep records.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[8].low = 5;
+  candles[14].high = 17;
+  candles[14].low = 3;
+  candles[14].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.sweepsDetected, result.liquidity.sweeps.length);
+  console.log("Test 50 passed");
+}
+
+console.log("Liquidity tests 41-50 completed.");
