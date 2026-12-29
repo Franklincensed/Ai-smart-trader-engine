@@ -402,4 +402,206 @@ function validCandles() {
   console.log("Test 20 passed");
 }
 
-console.log("Liquidity tests 11-20 completed.");
+
+// TEST 21: ATR uses true range, including a gap from the previous candle's close.
+{
+  const candles = validCandles();
+  candles[14] = {
+    open: 15,
+    high: 16,
+    low: 14,
+    close: 15
+  };
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.ok(Math.abs(result.statistics.atr - (4 + 2 / 14)) < 1e-12);
+  console.log("Test 21 passed");
+}
+
+// TEST 22: ATR averages only the most recent 14 true-range values.
+{
+  const candles = Array.from({ length: 16 }, (_, index) => ({
+    open: 10,
+    high: 12,
+    low: 8,
+    close: 10,
+    datetime: `2026-12-29T01:${String(index).padStart(2, "0")}:00Z`
+  }));
+  candles[1].high = 100;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 4);
+  console.log("Test 22 passed");
+}
+
+// TEST 23: Equal-height neighboring candles do not create a strict swing high.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[5].high = 15;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.buySideLiquidity.some(level => level.price === 15),
+    false
+  );
+  console.log("Test 23 passed");
+}
+
+// TEST 24: Equal-low neighboring candles do not create a strict swing low.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[7].low = 5;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sellSideLiquidity.some(level => level.price === 5),
+    false
+  );
+  console.log("Test 24 passed");
+}
+
+// TEST 25: The final candle cannot be confirmed as a swing without candles to its right.
+{
+  const candles = validCandles();
+  candles[14].high = 20;
+  candles[14].low = 2;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.buySideLiquidity.some(level => level.index === 14),
+    false
+  );
+  assert.strictEqual(
+    result.liquidity.sellSideLiquidity.some(level => level.index === 14),
+    false
+  );
+  console.log("Test 25 passed");
+}
+
+// TEST 26: Three confirmed highs at the same price form one pool with three touches.
+{
+  const candles = validCandles();
+  candles[3].high = 15;
+  candles[7].high = 15;
+  candles[11].high = 15;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].price, 15);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 3);
+  assert.strictEqual(result.liquidity.equalHighs[0].firstIndex, 3);
+  assert.strictEqual(result.liquidity.equalHighs[0].lastIndex, 11);
+  console.log("Test 26 passed");
+}
+
+// TEST 27: Clearly separated swing highs are not merged into an equal-high pool.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 18;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.equalHighs.some(pool =>
+      pool.firstIndex === 4 && pool.lastIndex === 10
+    ),
+    false
+  );
+  console.log("Test 27 passed");
+}
+
+// TEST 28: A single confirmed swing high remains an individual BSL level, not an equal-high pool.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.buySideLiquidity.some(level =>
+      level.type === "BSL" && level.price === 15 && level.index === 6
+    ),
+    true
+  );
+  assert.strictEqual(result.liquidity.equalHighs.length, 0);
+  console.log("Test 28 passed");
+}
+
+// TEST 29: One completed candle can sweep both buy-side and sell-side liquidity.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[8].low = 5;
+  candles[14].high = 17;
+  candles[14].low = 3;
+  candles[14].close = 10;
+
+  const result = analyzeLiquidity(candles);
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 15
+    ),
+    true
+  );
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+    ),
+    true
+  );
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 29 passed");
+}
+
+// TEST 30: Closing exactly on a liquidity level is not treated as a confirmed reclaim.
+{
+  const buyCandles = validCandles();
+  buyCandles[6].high = 15;
+  buyCandles[14].high = 17;
+  buyCandles[14].close = 15;
+
+  const sellCandles = validCandles();
+  sellCandles[6].low = 5;
+  sellCandles[14].low = 3;
+  sellCandles[14].close = 5;
+
+  const buyResult = analyzeLiquidity(buyCandles);
+  const sellResult = analyzeLiquidity(sellCandles);
+
+  assert.strictEqual(buyResult.success, true);
+  assert.strictEqual(sellResult.success, true);
+  assert.strictEqual(
+    buyResult.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 15
+    ),
+    false
+  );
+  assert.strictEqual(
+    sellResult.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+    ),
+    false
+  );
+  console.log("Test 30 passed");
+}
+
+console.log("Liquidity tests 21-30 completed.");
