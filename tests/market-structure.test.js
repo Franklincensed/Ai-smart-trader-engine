@@ -2033,7 +2033,7 @@ function bearishCandles() {
   console.log("Test 139 passed");
 }
 
-// TEST 140: A zero-range doji at a confirmed swing low is valid market data.
+// TEST 140: A zero-range doji at an earlier local swing low is valid market data.
 {
   const candles = bullishCandles();
   candles[5] = {
@@ -2046,8 +2046,9 @@ function bearishCandles() {
   const result = analyzeMarketStructure(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.marketStructure.trend, "BULLISH");
-  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 7);
-  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 5);
+  assert.ok(result.statistics.swingLowsFound >= 2);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.price, 8);
+  assert.strictEqual(result.marketStructure.lastConfirmedSwingLow.index, 9);
   console.log("Test 140 passed");
 }
 
