@@ -11,6 +11,8 @@ function candlesWithBreak(direction = "BULLISH", length = 25) {
   }));
 
   if (direction === "BULLISH") {
+    // Confirmed swing high: two lower highs on each side before displacement.
+    candles[16] = { open: 100, high: 102, low: 99, close: 100 };
     // Last opposite candle before an upward displacement.
     candles[19] = { open: 100.5, high: 101, low: 99.5, close: 100 };
     candles[20] = { open: 100, high: 103.2, low: 99.8, close: 103 };
@@ -18,6 +20,8 @@ function candlesWithBreak(direction = "BULLISH", length = 25) {
       candles[i] = { open: 103, high: 104, low: 102, close: 103 };
     }
   } else {
+    // Confirmed swing low: two higher lows on each side before displacement.
+    candles[16] = { open: 100, high: 101, low: 98, close: 100 };
     // Last opposite candle before a downward displacement.
     candles[19] = { open: 99.5, high: 100.5, low: 99, close: 100 };
     candles[20] = { open: 100, high: 100.2, low: 96.8, close: 97 };
@@ -309,4 +313,70 @@ function firstBlock(candles) {
   console.log("Test 20 passed");
 }
 
-console.log("All 20 Order Block tests passed.");
+
+
+// TEST 21: A five-candle range break without a confirmed swing point is rejected.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[16] = { open: 100, high: 101, low: 99, close: 100 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 21 passed");
+}
+
+// TEST 22: A wick that pierces a confirmed swing high but closes below it is not a structure break.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[20] = { open: 100, high: 103, low: 100.8, close: 101.8 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 22 passed");
+}
+
+// TEST 23: A swing already closed through before the displacement cannot be reused as a fresh break.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[18] = { open: 100.5, high: 101, low: 99.5, close: 100 };
+  candles[19] = { open: 100, high: 103, low: 99.8, close: 102.5 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 23 passed");
+}
+
+// TEST 24: The reported broken level is the confirmed swing price, not an arbitrary local-range value.
+{
+  const candles = candlesWithBreak("BULLISH");
+  const block = firstBlock(candles);
+  assert.strictEqual(block.structureBreak.brokenLevel, 102);
+  console.log("Test 24 passed");
+}
+
+// TEST 25: A swing with only one completed right-side candle before displacement is not confirmed in time.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[16] = { open: 100, high: 101, low: 99, close: 100 };
+  candles[18] = { open: 100, high: 102, low: 99, close: 100 };
+  candles[19] = { open: 100.5, high: 101, low: 99.5, close: 100 };
+  candles[20] = { open: 100, high: 104, low: 99.8, close: 104 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.orderBlocks.all.some(block => block.displacementIndex === 20),
+    false
+  );
+  console.log("Test 25 passed");
+}
+
+console.log("All 25 Order Block tests passed.");
