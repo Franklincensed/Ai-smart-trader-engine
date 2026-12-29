@@ -5,7 +5,8 @@ const path = require("path");
 const {
   analyzeSweepStructureConfluence,
   evaluateSweepStructureConfluence,
-  evaluateSweepStructureFVGConfluence
+  evaluateSweepStructureFVGConfluence,
+  evaluateSweepStructureOrderBlockConfluence
 } = require("../lib/sweep-structure-confluence");
 const { analyzeFVG } = require("../lib/fvg");
 
@@ -438,3 +439,331 @@ function bearishFVG(index = 12, status = "UNFILLED") {
   assert.strictEqual(invalidGap.confirmed, false);
   console.log("Test 20 passed");
 }
+
+  
+// TEST 21: A same-direction unmitigated Order Block formed after the sweep and by structure confirmation completes confluence.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const orderBlock = {
+    direction: "BEARISH",
+    originIndex: 11,
+    displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 },
+    status: "UNMITIGATED",
+    touched: false,
+    mitigated: false,
+    invalidated: false
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [orderBlock] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK");
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlockConfirmed, true);
+  assert.strictEqual(result.orderBlock, orderBlock);
+  console.log("Test 21 passed");
+}
+
+// TEST 22: Order Blocks formed before the sweep or after the structure event cannot confirm the setup.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const beforeSweep = {
+    direction: "BEARISH", originIndex: 8, displacementIndex: 9,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "UNMITIGATED"
+  };
+  const afterStructure = {
+    direction: "BEARISH", originIndex: 13, displacementIndex: 14,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "UNMITIGATED"
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [beforeSweep, afterStructure] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_ORDER_BLOCK_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  assert.strictEqual(result.orderBlock, null);
+  console.log("Test 22 passed");
+}
+
+// TEST 23: An opposite-direction Order Block cannot confirm the reversal.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const opposite = {
+    direction: "BULLISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "UNMITIGATED"
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [opposite] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_ORDER_BLOCK_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 23 passed");
+}
+
+// TEST 24: Mitigated or invalidated Order Blocks are rejected as confirmation.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const mitigated = {
+    direction: "BEARISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "MITIGATED",
+    mitigated: true, invalidated: false
+  };
+  const invalidated = {
+    direction: "BEARISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "INVALIDATED",
+    mitigated: false, invalidated: true
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [mitigated, invalidated] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_ORDER_BLOCK_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 24 passed");
+}
+
+// TEST 25: A touched-but-not-mitigated Order Block remains eligible.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const touched = {
+    direction: "BEARISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "TOUCHED",
+    touched: true, mitigated: false, invalidated: false
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [touched] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlockConfirmed, true);
+  assert.strictEqual(result.orderBlock.status, "TOUCHED");
+  console.log("Test 25 passed");
+}
+
+// TEST 26: Unavailable or malformed Order Block analysis never upgrades an FVG setup.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const unavailable = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult, null, 10, 13
+  );
+  const malformed = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult, { success: true, orderBlocks: { all: null } }, 10, 13
+  );
+  assert.strictEqual(unavailable.status, "ORDER_BLOCK_UNAVAILABLE");
+  assert.strictEqual(unavailable.confirmed, false);
+  assert.strictEqual(malformed.status, "ORDER_BLOCK_UNAVAILABLE");
+  assert.strictEqual(malformed.confirmed, false);
+  console.log("Test 26 passed");
+}
+  
+// TEST 21: A same-direction unmitigated Order Block formed after the sweep and by structure confirmation completes confluence.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const orderBlock = {
+    direction: "BEARISH",
+    originIndex: 11,
+    displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 },
+    status: "UNMITIGATED",
+    touched: false,
+    mitigated: false,
+    invalidated: false
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [orderBlock] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK");
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlockConfirmed, true);
+  assert.strictEqual(result.orderBlock, orderBlock);
+  console.log("Test 21 passed");
+}
+
+// TEST 22: Order Blocks formed before the sweep or after the structure event cannot confirm the setup.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const beforeSweep = {
+    direction: "BEARISH", originIndex: 8, displacementIndex: 9,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "UNMITIGATED"
+  };
+  const afterStructure = {
+    direction: "BEARISH", originIndex: 13, displacementIndex: 14,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "UNMITIGATED"
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [beforeSweep, afterStructure] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_ORDER_BLOCK_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  assert.strictEqual(result.orderBlock, null);
+  console.log("Test 22 passed");
+}
+
+// TEST 23: An opposite-direction Order Block cannot confirm the reversal.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const opposite = {
+    direction: "BULLISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "UNMITIGATED"
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [opposite] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_ORDER_BLOCK_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 23 passed");
+}
+
+// TEST 24: Mitigated or invalidated Order Blocks are rejected as confirmation.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const mitigated = {
+    direction: "BEARISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "MITIGATED",
+    mitigated: true, invalidated: false
+  };
+  const invalidated = {
+    direction: "BEARISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "INVALIDATED",
+    mitigated: false, invalidated: true
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [mitigated, invalidated] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.status, "AWAITING_ORDER_BLOCK_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 24 passed");
+}
+
+// TEST 25: A touched-but-not-mitigated Order Block remains eligible.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const touched = {
+    direction: "BEARISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 }, status: "TOUCHED",
+    touched: true, mitigated: false, invalidated: false
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult,
+    { success: true, orderBlocks: { all: [touched] } },
+    10,
+    13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlockConfirmed, true);
+  assert.strictEqual(result.orderBlock.status, "TOUCHED");
+  console.log("Test 25 passed");
+}
+
+// TEST 26: Unavailable or malformed Order Block analysis never upgrades an FVG setup.
+{
+  const fvgResult = evaluateSweepStructureFVGConfluence(
+    bearishSweep,
+    structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(12)]),
+    10,
+    13
+  );
+  const unavailable = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult, null, 10, 13
+  );
+  const malformed = evaluateSweepStructureOrderBlockConfluence(
+    fvgResult, { success: true, orderBlocks: { all: null } }, 10, 13
+  );
+  assert.strictEqual(unavailable.status, "ORDER_BLOCK_UNAVAILABLE");
+  assert.strictEqual(unavailable.confirmed, false);
+  assert.strictEqual(malformed.status, "ORDER_BLOCK_UNAVAILABLE");
+  assert.strictEqual(malformed.confirmed, false);
+  console.log("Test 26 passed");
+}
+
