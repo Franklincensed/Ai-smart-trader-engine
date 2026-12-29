@@ -1608,3 +1608,256 @@ console.log("Liquidity tests 82-83 completed.");
 }
 
 console.log("Liquidity tests 84-85 completed.");
+
+
+// TEST 86: A buy-side wick exactly at the ATR sweep threshold is not enough to confirm a sweep.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[21] = { open: 20, high: 26, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - 25) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 86 passed");
+}
+
+// TEST 87: A sell-side wick exactly at the ATR sweep threshold is not enough to confirm a sweep.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[21] = { open: 9, high: 14, low: 4, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - 5) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 87 passed");
+}
+
+// TEST 88: A historical buy-side wick exactly at the threshold does not consume a swing level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10] = { open: 21, high: 26, low: 16, close: 21 };
+  candles[11] = { open: 22, high: 27, low: 17, close: 22 };
+  candles[12] = { open: 23, high: 28, low: 18, close: 23 };
+  candles[13] = { open: 24, high: 29, low: 19, close: 24 };
+  candles[29] = { open: 20, high: 26.1, low: 16.1, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(
+    result.liquidity.buySideLiquidity.some(level =>
+      level.type === "BSL" && level.price === 25
+    ),
+    true
+  );
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+    ),
+    true
+  );
+  console.log("Test 88 passed");
+}
+
+// TEST 89: A historical sell-side wick exactly at the threshold does not consume a swing level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10] = { open: 9, high: 19, low: 4, close: 9 };
+  candles[11] = { open: 8, high: 18, low: 3, close: 8 };
+  candles[12] = { open: 7, high: 17, low: 2, close: 7 };
+  candles[13] = { open: 6, high: 16, low: 1, close: 6 };
+  candles[29] = { open: 9, high: 14, low: 3.9, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(
+    result.liquidity.sellSideLiquidity.some(level =>
+      level.type === "SSL" && level.price === 5
+    ),
+    true
+  );
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+    ),
+    true
+  );
+  console.log("Test 89 passed");
+}
+
+// TEST 90: A historical buy-side wick just beyond the ATR threshold consumes the swing level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10] = { open: 21.1, high: 26.1, low: 16.1, close: 21.1 };
+  candles[11] = { open: 22, high: 27, low: 17, close: 22 };
+  candles[12] = { open: 23, high: 28, low: 18, close: 23 };
+  candles[13] = { open: 24, high: 29, low: 19, close: 24 };
+  candles[29] = { open: 20, high: 27, low: 17, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+    ),
+    false
+  );
+  console.log("Test 90 passed");
+}
+
+// TEST 91: A historical sell-side wick just beyond the ATR threshold consumes the swing level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10] = { open: 8.9, high: 18.9, low: 3.9, close: 8.9 };
+  candles[11] = { open: 8, high: 18, low: 3, close: 8 };
+  candles[12] = { open: 7, high: 17, low: 2, close: 7 };
+  candles[13] = { open: 6, high: 16, low: 1, close: 6 };
+  candles[29] = { open: 9, high: 14, low: 3, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+    ),
+    false
+  );
+  console.log("Test 91 passed");
+}
+
+// TEST 92: A buy-side excursion before a later swing high forms does not consume that future level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[4].high = 27;
+  candles[9].high = 25;
+  candles[29] = { open: 20, high: 26.1, low: 16.1, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(
+    result.liquidity.buySideLiquidity.some(level =>
+      level.type === "BSL" && level.price === 25 && level.index === 9
+    ),
+    true
+  );
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+    ),
+    true
+  );
+  console.log("Test 92 passed");
+}
+
+// TEST 93: A sell-side excursion before a later swing low forms does not consume that future level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[4].low = 3;
+  candles[9].low = 5;
+  candles[29] = { open: 9, high: 14, low: 3.9, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(
+    result.liquidity.sellSideLiquidity.some(level =>
+      level.type === "SSL" && level.price === 5 && level.index === 9
+    ),
+    true
+  );
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+    ),
+    true
+  );
+  console.log("Test 93 passed");
+}
+
+// TEST 94: Historical buy-side consumption does not suppress an independent sell-side sweep.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].low = 5;
+  candles[20] = { open: 22, high: 27, low: 17, close: 22 };
+  candles[29] = { open: 9, high: 14, low: 4, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+    ),
+    false
+  );
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+    ),
+    true
+  );
+  console.log("Test 94 passed");
+}
+
+// TEST 95: Historical sell-side consumption does not suppress an independent buy-side sweep.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].low = 5;
+  candles[20] = { open: 8, high: 18, low: 3, close: 8 };
+  candles[29] = { open: 20, high: 26, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+    ),
+    false
+  );
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+    ),
+    true
+  );
+  console.log("Test 95 passed");
+}
+
+console.log("Liquidity tests 86-95 completed.");
