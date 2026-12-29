@@ -1045,3 +1045,92 @@ console.log("Liquidity tests 41-50 completed.");
 }
 
 console.log("Liquidity tests 51-60 completed.");
+
+
+// TEST 61: One equal-high pool produces one sweep event, not duplicate events for its member swings.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const matching = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" &&
+    Math.abs(sweep.liquidityLevel - 15) <= result.statistics.equalLevelTolerance
+  );
+  assert.strictEqual(matching.length, 1);
+  console.log("Test 61 passed");
+}
+
+// TEST 62: One equal-low pool produces one sweep event, not duplicate events for its member swings.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const matching = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" &&
+    Math.abs(sweep.liquidityLevel - 5) <= result.statistics.equalLevelTolerance
+  );
+  assert.strictEqual(matching.length, 1);
+  console.log("Test 62 passed");
+}
+
+// TEST 63: A sweep of an equal-high pool reports the pool's aggregate price exactly once.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.2;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalHighs[0];
+  assert.ok(pool);
+  const matching = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" &&
+    sweep.liquidityLevel === pool.price
+  );
+  assert.strictEqual(matching.length, 1);
+  console.log("Test 63 passed");
+}
+
+// TEST 64: A sweep of an equal-low pool reports the pool's aggregate price exactly once.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.8;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalLows[0];
+  assert.ok(pool);
+  const matching = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" &&
+    sweep.liquidityLevel === pool.price
+  );
+  assert.strictEqual(matching.length, 1);
+  console.log("Test 64 passed");
+}
+
+// TEST 65: Invalid ATR caused by numeric overflow is rejected safely.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 1,
+    high: 1.7e308,
+    low: 1e-100,
+    close: 1
+  }));
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INVALID_ATR");
+  console.log("Test 65 passed");
+}
+
+console.log("Liquidity tests 61-65 completed.");
