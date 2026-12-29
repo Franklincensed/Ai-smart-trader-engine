@@ -5324,3 +5324,118 @@ console.log("Liquidity tests 271-276 completed.");
 }
 
 console.log("Liquidity tests 277-280 completed.");
+
+// TEST 281: A bearish buy-side sweep with a deep reclaim and close near the candle low is STRONG.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[20] = { open: 16, high: 21, low: 11, close: 16 };
+  candles[21] = { open: 26, high: 27, low: 18, close: 19 };
+
+  const result = analyzeLiquidity(candles);
+  const sweep = result.liquidity.sweeps.find(item =>
+    item.type === "BEARISH_BSL_SWEEP" && item.liquidityLevel === 25
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.ok(sweep);
+  assert.strictEqual(sweep.rejectionStrength, "STRONG");
+  assert.ok(sweep.reclaimDistanceATR >= 0.10);
+  assert.ok(sweep.closeLocation <= 0.25);
+  assert.ok(Number.isFinite(sweep.bodySizeATR));
+  console.log("Test 281 passed");
+}
+
+// TEST 282: A bearish sweep with a partial reclaim and middle-of-range close is MODERATE.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[20] = { open: 16, high: 21, low: 11, close: 16 };
+  candles[21] = { open: 22, high: 27, low: 17, close: 21 };
+
+  const result = analyzeLiquidity(candles);
+  const sweep = result.liquidity.sweeps.find(item =>
+    item.type === "BEARISH_BSL_SWEEP" && item.liquidityLevel === 25
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.ok(sweep);
+  assert.strictEqual(sweep.rejectionStrength, "MODERATE");
+  assert.ok(sweep.closeLocation > 0.25 && sweep.closeLocation <= 0.50);
+  assert.ok(sweep.reclaimDistanceATR >= 0.05);
+  console.log("Test 282 passed");
+}
+
+// TEST 283: A bearish sweep that barely reclaims the level and closes near the candle high is WEAK.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[20] = { open: 16, high: 21, low: 11, close: 16 };
+  candles[21] = { open: 24, high: 27, low: 10, close: 24 };
+
+  const result = analyzeLiquidity(candles);
+  const sweep = result.liquidity.sweeps.find(item =>
+    item.type === "BEARISH_BSL_SWEEP" && item.liquidityLevel === 25
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.ok(sweep);
+  assert.strictEqual(sweep.rejectionStrength, "WEAK");
+  assert.ok(sweep.closeLocation > 0.50);
+  assert.ok(sweep.reclaimDistanceATR < 0.10);
+  console.log("Test 283 passed");
+}
+
+// TEST 284: A bullish sell-side sweep with a deep reclaim and close near the candle high is STRONG.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[20] = { open: 14, high: 19, low: 9, close: 14 };
+  candles[21] = { open: 4, high: 12, low: 3, close: 11 };
+
+  const result = analyzeLiquidity(candles);
+  const sweep = result.liquidity.sweeps.find(item =>
+    item.type === "BULLISH_SSL_SWEEP" && item.liquidityLevel === 5
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.ok(sweep);
+  assert.strictEqual(sweep.rejectionStrength, "STRONG");
+  assert.ok(sweep.reclaimDistanceATR >= 0.10);
+  assert.ok(sweep.closeLocation >= 0.75);
+  assert.ok(Number.isFinite(sweep.bodySizeATR));
+  console.log("Test 284 passed");
+}
+
+// TEST 285: A bullish sweep that barely reclaims the level and closes near the candle low is WEAK.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[20] = { open: 14, high: 19, low: 9, close: 14 };
+  candles[21] = { open: 6, high: 20, low: 3, close: 6 };
+
+  const result = analyzeLiquidity(candles);
+  const sweep = result.liquidity.sweeps.find(item =>
+    item.type === "BULLISH_SSL_SWEEP" && item.liquidityLevel === 5
+  );
+
+  assert.strictEqual(result.success, true);
+  assert.ok(sweep);
+  assert.strictEqual(sweep.rejectionStrength, "WEAK");
+  assert.ok(sweep.closeLocation < 0.50);
+  assert.ok(sweep.reclaimDistanceATR < 0.10);
+  console.log("Test 285 passed");
+}
+
+console.log("Liquidity tests 281-285 completed.");
+
