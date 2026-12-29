@@ -1862,3 +1862,158 @@ console.log("Liquidity tests 84-85 completed.");
 }
 
 console.log("Liquidity tests 86-95 completed.");
+
+
+// TEST 96: Consuming one buy-side swing level does not suppress a separate higher buy-side level.
+{
+  const candles = Array.from({ length: 30 }, () => ({ open: 15, high: 20, low: 10, close: 15 }));
+  candles[6].high = 25;
+  candles[16].high = 30;
+  candles[20] = { open: 22, high: 27, low: 17, close: 22 };
+  candles[29] = { open: 29, high: 33, low: 24, close: 29 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25), false);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 30), true);
+  console.log("Test 96 passed");
+}
+
+// TEST 97: Consuming one sell-side swing level does not suppress a separate lower sell-side level.
+{
+  const candles = Array.from({ length: 30 }, () => ({ open: 15, high: 20, low: 10, close: 15 }));
+  candles[6].low = 5;
+  candles[16].low = 2.5;
+  candles[20] = { open: 8, high: 18, low: 3.5, close: 8 };
+  candles[29] = { open: 3, high: 9, low: 1, close: 3 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5), false);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2.5), true);
+  console.log("Test 97 passed");
+}
+
+// TEST 98: Consuming an equal-high pool does not suppress a separate higher buy-side swing level.
+{
+  const candles = Array.from({ length: 30 }, () => ({ open: 15, high: 20, low: 10, close: 15 }));
+  candles[6].high = 25;
+  candles[10].high = 25;
+  candles[16].high = 30;
+  candles[20] = { open: 22, high: 27, low: 17, close: 22 };
+  candles[29] = { open: 29, high: 33, low: 24, close: 29 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  const poolPrice = result.liquidity.equalHighs[0].price;
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === poolPrice), false);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 30), true);
+  console.log("Test 98 passed");
+}
+
+// TEST 99: Consuming an equal-low pool does not suppress a separate lower sell-side swing level.
+{
+  const candles = Array.from({ length: 30 }, () => ({ open: 15, high: 20, low: 10, close: 15 }));
+  candles[6].low = 5;
+  candles[10].low = 5;
+  candles[16].low = 2.5;
+  candles[20] = { open: 8, high: 18, low: 3.5, close: 8 };
+  candles[29] = { open: 3, high: 9, low: 1, close: 3 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  const poolPrice = result.liquidity.equalLows[0].price;
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === poolPrice), false);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2.5), true);
+  console.log("Test 99 passed");
+}
+
+// TEST 100: Equal-high grouping compares a new touch with the updated group average.
+{
+  const candles = Array.from({ length: 40 }, () => ({ open: 10, high: 12, low: 8, close: 10 }));
+  candles[4].high = 15;
+  candles[8].high = 15.35;
+  candles[12].high = 15.55;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 3);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.3) < 1e-12);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.4);
+  console.log("Test 100 passed");
+}
+
+// TEST 101: Equal-low grouping compares a new touch with the updated group average.
+{
+  const candles = Array.from({ length: 40 }, () => ({ open: 10, high: 12, low: 8, close: 10 }));
+  candles[4].low = 5;
+  candles[8].low = 4.65;
+  candles[12].low = 4.45;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 3);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.7) < 1e-12);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.4);
+  console.log("Test 101 passed");
+}
+
+// TEST 102: A high outside the updated equal-high average tolerance remains an independent swing level.
+{
+  const candles = Array.from({ length: 40 }, () => ({ open: 10, high: 12, low: 8, close: 10 }));
+  candles[4].high = 15;
+  candles[8].high = 15.35;
+  candles[12].high = 15.6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.175) < 1e-12);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level => level.type === "BSL" && level.price === 15.6 && level.index === 12), true);
+  console.log("Test 102 passed");
+}
+
+// TEST 103: A low outside the updated equal-low average tolerance remains an independent swing level.
+{
+  const candles = Array.from({ length: 40 }, () => ({ open: 10, high: 12, low: 8, close: 10 }));
+  candles[4].low = 5;
+  candles[8].low = 4.65;
+  candles[12].low = 4.4;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 2);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.825) < 1e-12);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level => level.type === "SSL" && level.price === 4.4 && level.index === 12), true);
+  console.log("Test 103 passed");
+}
+
+// TEST 104: Buy-side level and pool statistics reconcile with the returned public levels.
+{
+  const candles = Array.from({ length: 30 }, () => ({ open: 10, high: 12, low: 8, close: 10 }));
+  candles[4].high = 15;
+  candles[8].high = 15.1;
+  candles[14].high = 19;
+  candles[20].high = 22;
+  candles[24].high = 22.1;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.length, result.statistics.swingHighsFound + result.statistics.equalHighPools);
+  assert.strictEqual(result.statistics.equalHighPools, result.liquidity.equalHighs.length);
+  console.log("Test 104 passed");
+}
+
+// TEST 105: Sell-side level and pool statistics reconcile with the returned public levels.
+{
+  const candles = Array.from({ length: 30 }, () => ({ open: 10, high: 12, low: 8, close: 10 }));
+  candles[4].low = 5;
+  candles[8].low = 4.9;
+  candles[14].low = 2;
+  candles[20].low = 1.5;
+  candles[24].low = 1.4;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.length, result.statistics.swingLowsFound + result.statistics.equalLowPools);
+  assert.strictEqual(result.statistics.equalLowPools, result.liquidity.equalLows.length);
+  console.log("Test 105 passed");
+}
+
+console.log("Liquidity tests 96-105 completed.");
