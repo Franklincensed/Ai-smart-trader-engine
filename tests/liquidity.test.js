@@ -1134,3 +1134,157 @@ console.log("Liquidity tests 51-60 completed.");
 }
 
 console.log("Liquidity tests 61-65 completed.");
+
+// TEST 66: A three-touch equal-high pool generates exactly one sweep at its aggregate price.
+{
+  const candles = validCandles();
+  candles[3].high = 15;
+  candles[7].high = 15.1;
+  candles[11].high = 15.2;
+  candles[14].high = 17;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalHighs[0];
+  assert.ok(pool);
+  const matching = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  );
+  assert.strictEqual(pool.touches, 3);
+  assert.strictEqual(matching.length, 1);
+  assert.ok(Math.abs(matching[0].liquidityLevel - pool.price) < 1e-12);
+  console.log("Test 66 passed");
+}
+
+// TEST 67: A three-touch equal-low pool generates exactly one sweep at its aggregate price.
+{
+  const candles = validCandles();
+  candles[3].low = 5;
+  candles[7].low = 4.9;
+  candles[11].low = 4.8;
+  candles[14].low = 3;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalLows[0];
+  assert.ok(pool);
+  const matching = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  );
+  assert.strictEqual(pool.touches, 3);
+  assert.strictEqual(matching.length, 1);
+  assert.ok(Math.abs(matching[0].liquidityLevel - pool.price) < 1e-12);
+  console.log("Test 67 passed");
+}
+
+// TEST 68: Two distinct equal-high pools can both be swept independently by the latest candle.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[3].high = 15;
+  candles[7].high = 15.1;
+  candles[11].high = 19;
+  candles[15].high = 19.1;
+  candles[18].high = 22;
+  candles[18].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 2);
+  const sweptPrices = result.liquidity.sweeps
+    .filter(sweep => sweep.type === "BEARISH_BSL_SWEEP")
+    .map(sweep => sweep.liquidityLevel);
+  assert.strictEqual(sweptPrices.length, 2);
+  for (const pool of result.liquidity.equalHighs) {
+    assert.strictEqual(
+      sweptPrices.filter(price => Math.abs(price - pool.price) < 1e-12).length,
+      1
+    );
+  }
+  console.log("Test 68 passed");
+}
+
+// TEST 69: Two distinct equal-low pools can both be swept independently by the latest candle.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[3].low = 5;
+  candles[7].low = 4.9;
+  candles[11].low = 2;
+  candles[15].low = 2.1;
+  candles[18].low = 1;
+  candles[18].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 2);
+  const sweptPrices = result.liquidity.sweeps
+    .filter(sweep => sweep.type === "BULLISH_SSL_SWEEP")
+    .map(sweep => sweep.liquidityLevel);
+  assert.strictEqual(sweptPrices.length, 2);
+  for (const pool of result.liquidity.equalLows) {
+    assert.strictEqual(
+      sweptPrices.filter(price => Math.abs(price - pool.price) < 1e-12).length,
+      1
+    );
+  }
+  console.log("Test 69 passed");
+}
+
+// TEST 70: A separate single swing high remains independently sweepable beside an equal-high pool.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[2].high = 19;
+  candles[6].high = 15;
+  candles[12].high = 15.1;
+  candles[18].high = 22;
+  candles[18].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  const sweeps = result.liquidity.sweeps.filter(
+    sweep => sweep.type === "BEARISH_BSL_SWEEP"
+  );
+  assert.strictEqual(sweeps.length, 2);
+  assert.strictEqual(
+    sweeps.some(sweep => Math.abs(sweep.liquidityLevel - 19) < 1e-12),
+    true
+  );
+  assert.strictEqual(
+    sweeps.some(sweep => Math.abs(sweep.liquidityLevel - result.liquidity.equalHighs[0].price) < 1e-12),
+    true
+  );
+  console.log("Test 70 passed");
+}
+
+// TEST 71: A separate single swing low remains independently sweepable beside an equal-low pool.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[2].low = 2;
+  candles[6].low = 5;
+  candles[12].low = 4.9;
+  candles[18].low = 1;
+  candles[18].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  const sweeps = result.liquidity.sweeps.filter(
+    sweep => sweep.type === "BULLISH_SSL_SWEEP"
+  );
+  assert.strictEqual(sweeps.length, 2);
+  assert.strictEqual(
+    sweeps.some(sweep => Math.abs(sweep.liquidityLevel - 2) < 1e-12),
+    true
+  );
+  assert.strictEqual(
+    sweeps.some(sweep => Math.abs(sweep.liquidityLevel - result.liquidity.equalLows[0].price) < 1e-12),
+    true
+  );
+  console.log("Test 71 passed");
+}
+
+console.log("Liquidity tests 66-71 completed.");
