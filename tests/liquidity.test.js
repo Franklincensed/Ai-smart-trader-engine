@@ -3862,7 +3862,7 @@ console.log("Liquidity tests 198-207 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.ok(Math.abs(result.statistics.atr - 10) < 1e-5);
-  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.ok(Math.abs(result.statistics.equalLevelTolerance - 1) < 1e-5);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
   ), false);
@@ -3880,7 +3880,7 @@ console.log("Liquidity tests 198-207 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.ok(Math.abs(result.statistics.atr - 10) < 1e-5);
-  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.ok(Math.abs(result.statistics.equalLevelTolerance - 1) < 1e-5);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
     sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
   ), false);
