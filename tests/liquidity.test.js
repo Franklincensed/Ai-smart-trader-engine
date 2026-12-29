@@ -3492,3 +3492,42 @@ console.log("Liquidity tests 178-183 completed.");
 }
 
 console.log("Liquidity tests 184-185 completed.");
+
+
+// TEST 186: Equal-high averaging remains finite when two valid swing prices are individually finite but their sum overflows.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 1.1e308,
+    high: 1.2e308,
+    low: 1.0e308,
+    close: 1.1e308
+  }));
+  candles[4].high = 1.3e308;
+  candles[10].high = 1.3e308;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(Number.isFinite(result.liquidity.equalHighs[0].price), true);
+  assert.strictEqual(result.liquidity.equalHighs[0].price, 1.3e308);
+  console.log("Test 186 passed");
+}
+
+// TEST 187: Equal-low averaging remains finite when two valid swing prices are individually finite but their sum overflows.
+{
+  const candles = Array.from({ length: 15 }, () => ({
+    open: 1.1e308,
+    high: 1.2e308,
+    low: 1.0e308,
+    close: 1.1e308
+  }));
+  candles[4].low = 9.5e307;
+  candles[10].low = 9.5e307;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(Number.isFinite(result.liquidity.equalLows[0].price), true);
+  assert.strictEqual(result.liquidity.equalLows[0].price, 9.5e307);
+  console.log("Test 187 passed");
+}
+
+console.log("Liquidity tests 186-187 completed.");
