@@ -1288,3 +1288,131 @@ console.log("Liquidity tests 61-65 completed.");
 }
 
 console.log("Liquidity tests 66-71 completed.");
+
+// TEST 72: An equal-high pool's public buy-side level preserves its aggregate metadata.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.2;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalHighs[0];
+  const publicLevel = result.liquidity.buySideLiquidity.find(
+    level => level.type === "EQUAL_HIGHS_BSL"
+  );
+  assert.ok(pool);
+  assert.ok(publicLevel);
+  assert.strictEqual(publicLevel.price, pool.price);
+  assert.strictEqual(publicLevel.touches, pool.touches);
+  assert.strictEqual(publicLevel.index, pool.lastIndex);
+  console.log("Test 72 passed");
+}
+
+// TEST 73: An equal-low pool's public sell-side level preserves its aggregate metadata.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.8;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalLows[0];
+  const publicLevel = result.liquidity.sellSideLiquidity.find(
+    level => level.type === "EQUAL_LOWS_SSL"
+  );
+  assert.ok(pool);
+  assert.ok(publicLevel);
+  assert.strictEqual(publicLevel.price, pool.price);
+  assert.strictEqual(publicLevel.touches, pool.touches);
+  assert.strictEqual(publicLevel.index, pool.lastIndex);
+  console.log("Test 73 passed");
+}
+
+// TEST 74: An equal-high pool is not swept if the previous candle already closed above its aggregate level.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.2;
+  candles[13].high = 17;
+  candles[13].close = 16;
+  candles[14].high = 18;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalHighs[0];
+  assert.ok(pool);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - pool.price) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 74 passed");
+}
+
+// TEST 75: An equal-low pool is not swept if the previous candle already closed below its aggregate level.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.8;
+  candles[13].low = 3;
+  candles[13].close = 4;
+  candles[14].low = 2;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalLows[0];
+  assert.ok(pool);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - pool.price) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 75 passed");
+}
+
+// TEST 76: An equal-high pool is not swept when the latest candle closes above the aggregate level.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.2;
+  candles[14].high = 18;
+  candles[14].close = 16;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalHighs[0];
+  assert.ok(pool);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - pool.price) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 76 passed");
+}
+
+// TEST 77: An equal-low pool is not swept when the latest candle closes below the aggregate level.
+{
+  const candles = validCandles();
+  candles[4].low = 5;
+  candles[10].low = 4.8;
+  candles[14].low = 2;
+  candles[14].close = 4;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const pool = result.liquidity.equalLows[0];
+  assert.ok(pool);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - pool.price) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 77 passed");
+}
+
+console.log("Liquidity tests 72-77 completed.");
