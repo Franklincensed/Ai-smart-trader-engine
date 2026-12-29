@@ -3823,3 +3823,178 @@ console.log("Liquidity tests 188-197 completed.");
 }
 
 console.log("Liquidity tests 198-207 completed.");
+
+
+// TEST 208: A candidate high equal to its inner-right comparison candle is not a strict swing high.
+{
+  const candles = validCandles();
+  candles[7].high = 15;
+  candles[8].high = 15;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 7
+  ), false);
+  console.log("Test 208 passed");
+}
+
+// TEST 209: A candidate low equal to its inner-left comparison candle is not a strict swing low.
+{
+  const candles = validCandles();
+  candles[7].low = 5;
+  candles[6].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 7
+  ), false);
+  console.log("Test 209 passed");
+}
+
+// TEST 210: A latest buy-side wick just below the ATR sweep threshold is not a sweep.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[20] = { open: 16, high: 21, low: 11, close: 16 };
+  candles[21] = { open: 20, high: 25.9999, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ), false);
+  console.log("Test 210 passed");
+}
+
+// TEST 211: A latest sell-side wick just above the ATR sweep threshold is not a sweep.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[20] = { open: 14, high: 19, low: 9, close: 14 };
+  candles[21] = { open: 9, high: 14, low: 4.0001, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 211 passed");
+}
+
+// TEST 212: A latest buy-side wick just beyond the ATR sweep threshold confirms a sweep.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[20] = { open: 16, high: 21, low: 11, close: 16 };
+  candles[21] = { open: 20, high: 26.0001, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ), true);
+  console.log("Test 212 passed");
+}
+
+// TEST 213: A latest sell-side wick just beyond the ATR sweep threshold confirms a sweep.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[20] = { open: 14, high: 19, low: 9, close: 14 };
+  candles[21] = { open: 9, high: 14, low: 3.9999, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), true);
+  console.log("Test 213 passed");
+}
+
+// TEST 214: An equal-high pool is not swept when the latest wick reaches exactly its ATR threshold.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].high = 25;
+  candles[20] = { open: 16, high: 21, low: 11, close: 16 };
+  candles[21] = { open: 20, high: 26, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ), false);
+  console.log("Test 214 passed");
+}
+
+// TEST 215: An equal-low pool is not swept when the latest wick reaches exactly its ATR threshold.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10].low = 5;
+  candles[20] = { open: 14, high: 19, low: 9, close: 14 };
+  candles[21] = { open: 9, high: 14, low: 4, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 215 passed");
+}
+
+// TEST 216: An equal-high pool is swept when the latest wick exceeds its ATR threshold by a small amount.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].high = 25;
+  candles[20] = { open: 16, high: 21, low: 11, close: 16 };
+  candles[21] = { open: 20, high: 26.0001, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ).length, 1);
+  console.log("Test 216 passed");
+}
+
+// TEST 217: An equal-low pool is swept when the latest wick exceeds its ATR threshold by a small amount.
+{
+  const candles = Array.from({ length: 22 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10].low = 5;
+  candles[20] = { open: 14, high: 19, low: 9, close: 14 };
+  candles[21] = { open: 9, high: 14, low: 3.9999, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 1);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ).length, 1);
+  console.log("Test 217 passed");
+}
+
+console.log("Liquidity tests 208-217 completed.");
