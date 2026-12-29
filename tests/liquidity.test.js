@@ -1874,7 +1874,7 @@ console.log("Liquidity tests 86-95 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25), false);
-  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 22), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 30), true);
   console.log("Test 96 passed");
 }
 
@@ -1889,7 +1889,7 @@ console.log("Liquidity tests 86-95 completed.");
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5), false);
-  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 7), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep => sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2.5), true);
   console.log("Test 97 passed");
 }
 
@@ -2038,7 +2038,7 @@ console.log("Liquidity tests 96-105 completed.");
     sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === poolPrice
   ), true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
-    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 30
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 22
   ), true);
   assert.strictEqual(result.statistics.sweepsDetected, 2);
   console.log("Test 106 passed");
@@ -2061,7 +2061,7 @@ console.log("Liquidity tests 96-105 completed.");
     sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === poolPrice
   ), true);
   assert.strictEqual(result.liquidity.sweeps.some(sweep =>
-    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2.5
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 7
   ), true);
   assert.strictEqual(result.statistics.sweepsDetected, 2);
   console.log("Test 107 passed");
