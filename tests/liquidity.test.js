@@ -672,7 +672,7 @@ console.log("Liquidity tests 21-30 completed.");
   assert.strictEqual(result.liquidity.equalHighs.length, 2);
   assert.strictEqual(result.liquidity.equalHighs[0].touches, 2);
   assert.strictEqual(result.liquidity.equalHighs[1].touches, 2);
-  assert.ok(result.liquidity.equalHighs[0].price < result.liquidity.equalHighs[1].price);
+  assert.ok(result.liquidity.equalHighs[0].price > result.liquidity.equalHighs[1].price);
   console.log("Test 35 passed");
 }
 
