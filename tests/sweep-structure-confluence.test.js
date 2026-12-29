@@ -92,16 +92,24 @@ const bullishSweep = { type: "BULLISH_SSL_SWEEP", liquidityLevel: 10 };
   console.log("Test 5 passed");
 }
 
-// TEST 6: A structure event at or before the sweep cannot confirm that sweep.
+// TEST 6: A prior event or generic directional break cannot confirm a sweep; require a later BOS/CHOCH.
 {
-  const result = evaluateSweepStructureConfluence(
+  const priorEvent = evaluateSweepStructureConfluence(
     bearishSweep,
     structure("BEARISH_CHOCH", "BEARISH", "STRONG"),
     10,
     10
   );
-  assert.strictEqual(result.status, "AWAITING_STRUCTURE_CONFIRMATION");
-  assert.strictEqual(result.confirmed, false);
+  const genericBreak = evaluateSweepStructureConfluence(
+    bearishSweep,
+    structure("BEARISH_BREAK", "BEARISH", "STRONG"),
+    10,
+    13
+  );
+  assert.strictEqual(priorEvent.status, "AWAITING_STRUCTURE_CONFIRMATION");
+  assert.strictEqual(priorEvent.confirmed, false);
+  assert.strictEqual(genericBreak.status, "AWAITING_STRUCTURE_CONFIRMATION");
+  assert.strictEqual(genericBreak.confirmed, false);
   console.log("Test 6 passed");
 }
 
