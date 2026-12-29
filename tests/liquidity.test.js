@@ -2732,3 +2732,176 @@ console.log("Liquidity tests 126-135 completed.");
 }
 
 console.log("Liquidity tests 136-145 completed.");
+
+
+// TEST 146: One completed candle can sweep two independent buy-side levels without duplicate events.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 15;
+  candles[29].high = 21;
+  candles[29].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  );
+  assert.deepStrictEqual(
+    sweeps.map(sweep => sweep.liquidityLevel).sort((a, b) => a - b),
+    [15, 18]
+  );
+  console.log("Test 146 passed");
+}
+
+// TEST 147: One completed candle can sweep two independent sell-side levels without duplicate events.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].low = 3;
+  candles[12].low = 5;
+  candles[29].low = 1;
+  candles[29].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  );
+  assert.deepStrictEqual(
+    sweeps.map(sweep => sweep.liquidityLevel).sort((a, b) => a - b),
+    [3, 5]
+  );
+  console.log("Test 147 passed");
+}
+
+// TEST 148: A latest wick that reaches only the lower of two independent BSL levels sweeps only that level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 15;
+  candles[29].high = 16;
+  candles[29].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  );
+  assert.deepStrictEqual(sweeps.map(sweep => sweep.liquidityLevel), [15]);
+  console.log("Test 148 passed");
+}
+
+// TEST 149: A latest wick that reaches only the higher of two independent SSL levels sweeps only that level.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].low = 3;
+  candles[12].low = 5;
+  candles[29].low = 4;
+  candles[29].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  );
+  assert.deepStrictEqual(sweeps.map(sweep => sweep.liquidityLevel), [5]);
+  console.log("Test 149 passed");
+}
+
+// TEST 150: A bearish reclaim below the higher BSL does not falsely sweep a lower BSL it closes above.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 15;
+  candles[29].high = 21;
+  candles[29].close = 16;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  );
+  assert.deepStrictEqual(sweeps.map(sweep => sweep.liquidityLevel), [18]);
+  console.log("Test 150 passed");
+}
+
+// TEST 151: A bullish reclaim above the lower SSL does not falsely sweep a higher SSL it closes below.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].low = 3;
+  candles[12].low = 5;
+  candles[29].low = 1;
+  candles[29].close = 4;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  );
+  assert.deepStrictEqual(sweeps.map(sweep => sweep.liquidityLevel), [3]);
+  console.log("Test 151 passed");
+}
+
+// TEST 152: A single latest candle can sweep multiple independent BSL and SSL levels together.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 15;
+  candles[7].low = 3;
+  candles[19].low = 5;
+  candles[29].high = 21;
+  candles[29].low = 1;
+  candles[29].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  const bearish = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  );
+  const bullish = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  );
+  assert.deepStrictEqual(
+    bearish.map(sweep => sweep.liquidityLevel).sort((a, b) => a - b),
+    [15, 18]
+  );
+  assert.deepStrictEqual(
+    bullish.map(sweep => sweep.liquidityLevel).sort((a, b) => a - b),
+    [3, 5]
+  );
+  console.log("Test 152 passed");
+}
+
+// TEST 153: Sweep statistics exactly reconcile when one candle sweeps four independent liquidity levels.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[5].high = 18;
+  candles[12].high = 15;
+  candles[7].low = 3;
+  candles[19].low = 5;
+  candles[29].high = 21;
+  candles[29].low = 1;
+  candles[29].close = 10;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sweeps.length, 4);
+  assert.strictEqual(result.statistics.sweepsDetected, 4);
+  assert.strictEqual(
+    new Set(result.liquidity.sweeps.map(sweep =>
+      `${sweep.type}:${sweep.liquidityLevel}`
+    )).size,
+    4
+  );
+  console.log("Test 153 passed");
+}
+
+console.log("Liquidity tests 146-153 completed.");
