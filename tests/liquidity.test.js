@@ -988,10 +988,10 @@ console.log("Liquidity tests 41-50 completed.");
   const candles = Array.from({ length: 19 }, () => ({
     open: 10, high: 12, low: 8, close: 10
   }));
-  candles[3].high = 15;
-  candles[7].high = 15.1;
-  candles[11].high = 19;
-  candles[15].high = 19.1;
+  candles[3].high = 19;
+  candles[7].high = 19.1;
+  candles[11].high = 15;
+  candles[15].high = 15.1;
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.deepStrictEqual(
@@ -1209,10 +1209,10 @@ console.log("Liquidity tests 61-65 completed.");
   const candles = Array.from({ length: 19 }, () => ({
     open: 10, high: 12, low: 8, close: 10
   }));
-  candles[3].low = 5;
-  candles[7].low = 4.9;
-  candles[11].low = 2;
-  candles[15].low = 2.1;
+  candles[3].low = 2;
+  candles[7].low = 2.1;
+  candles[11].low = 5;
+  candles[15].low = 4.9;
   candles[18].low = 1;
   candles[18].close = 10;
   const result = analyzeLiquidity(candles);
