@@ -1557,3 +1557,54 @@ console.log("Liquidity tests 80-81 completed.");
 }
 
 console.log("Liquidity tests 82-83 completed.");
+
+
+// TEST 84: A wick between equal-high touches does not consume the pool before its final touch forms.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[3].high = 15;
+  candles[6].high = 17;
+  candles[9].high = 15.1;
+  candles[18].high = 18;
+  candles[18].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  const pool = result.liquidity.equalHighs[0];
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - pool.price) < 1e-12
+    ),
+    true
+  );
+  console.log("Test 84 passed");
+}
+
+// TEST 85: A wick between equal-low touches does not consume the pool before its final touch forms.
+{
+  const candles = Array.from({ length: 19 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[3].low = 5;
+  candles[6].low = 3;
+  candles[9].low = 4.9;
+  candles[18].low = 2;
+  candles[18].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  const pool = result.liquidity.equalLows[0];
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - pool.price) < 1e-12
+    ),
+    true
+  );
+  console.log("Test 85 passed");
+}
+
+console.log("Liquidity tests 84-85 completed.");
