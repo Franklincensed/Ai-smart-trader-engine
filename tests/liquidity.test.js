@@ -2019,3 +2019,152 @@ console.log("Liquidity tests 86-95 completed.");
 }
 
 console.log("Liquidity tests 96-105 completed.");
+
+
+// TEST 106: An equal-high pool and a separate swing high can both be swept by the same completed candle.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].high = 25;
+  candles[16].high = 30;
+  candles[29] = { open: 29, high: 33, low: 17, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  const poolPrice = result.liquidity.equalHighs[0].price;
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === poolPrice
+  ), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 30
+  ), true);
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 106 passed");
+}
+
+// TEST 107: An equal-low pool and a separate swing low can both be swept by the same completed candle.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10].low = 5;
+  candles[16].low = 2.5;
+  candles[29] = { open: 3, high: 9, low: 1, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  const poolPrice = result.liquidity.equalLows[0].price;
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === poolPrice
+  ), true);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 2.5
+  ), true);
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 107 passed");
+}
+
+// TEST 108: The earliest eligible candle index can form a confirmed swing high.
+{
+  const candles = validCandles();
+  candles[2].high = 15;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 2 && level.price === 15
+  ), true);
+  console.log("Test 108 passed");
+}
+
+// TEST 109: The latest eligible candle index can form a confirmed swing high.
+{
+  const candles = validCandles();
+  candles[candles.length - 3].high = 16;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === candles.length - 3 && level.price === 16
+  ), true);
+  console.log("Test 109 passed");
+}
+
+// TEST 110: The earliest eligible candle index can form a confirmed swing low.
+{
+  const candles = validCandles();
+  candles[2].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 2 && level.price === 5
+  ), true);
+  console.log("Test 110 passed");
+}
+
+// TEST 111: The latest eligible candle index can form a confirmed swing low.
+{
+  const candles = validCandles();
+  candles[candles.length - 3].low = 4;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === candles.length - 3 && level.price === 4
+  ), true);
+  console.log("Test 111 passed");
+}
+
+// TEST 112: A candidate high equal to its outer-left comparison candle is not a swing high.
+{
+  const candles = validCandles();
+  candles[7].high = 15;
+  candles[5].high = 15;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 7
+  ), false);
+  console.log("Test 112 passed");
+}
+
+// TEST 113: A candidate high equal to its outer-right comparison candle is not a swing high.
+{
+  const candles = validCandles();
+  candles[7].high = 15;
+  candles[9].high = 15;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.index === 7
+  ), false);
+  console.log("Test 113 passed");
+}
+
+// TEST 114: A candidate low equal to its outer-left comparison candle is not a swing low.
+{
+  const candles = validCandles();
+  candles[7].low = 5;
+  candles[5].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 7
+  ), false);
+  console.log("Test 114 passed");
+}
+
+// TEST 115: A candidate low equal to its outer-right comparison candle is not a swing low.
+{
+  const candles = validCandles();
+  candles[7].low = 5;
+  candles[9].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.index === 7
+  ), false);
+  console.log("Test 115 passed");
+}
+
+console.log("Liquidity tests 106-115 completed.");
