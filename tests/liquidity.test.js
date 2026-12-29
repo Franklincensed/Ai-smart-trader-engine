@@ -5241,3 +5241,86 @@ console.log("Liquidity tests 269-270 completed.");
 }
 
 console.log("Liquidity tests 271-276 completed.");
+
+
+// TEST 277: Gradual buy-side drift cannot create a pool wider than twice the ATR tolerance.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12.5, low: 7.5, close: 10
+  }));
+  const highs = [15, 15.5, 15.75, 15.875, 16, 16.01];
+  const indices = [4, 8, 12, 16, 20, 24];
+  indices.forEach((index, i) => { candles[index].high = highs[i]; });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 5);
+  assert.strictEqual(result.liquidity.equalHighs[0].firstIndex, 4);
+  assert.strictEqual(result.liquidity.equalHighs[0].lastIndex, 20);
+  assert.strictEqual(result.liquidity.buySideLiquidity.some(level =>
+    level.type === "BSL" && level.price === 16.01 && level.index === 24
+  ), true);
+  console.log("Test 277 passed");
+}
+
+// TEST 278: Gradual sell-side drift cannot create a pool wider than twice the ATR tolerance.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12.5, low: 7.5, close: 10
+  }));
+  const lows = [5, 4.5, 4.25, 4.125, 4, 3.99];
+  const indices = [4, 8, 12, 16, 20, 24];
+  indices.forEach((index, i) => { candles[index].low = lows[i]; });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 5);
+  assert.strictEqual(result.liquidity.equalLows[0].firstIndex, 4);
+  assert.strictEqual(result.liquidity.equalLows[0].lastIndex, 20);
+  assert.strictEqual(result.liquidity.sellSideLiquidity.some(level =>
+    level.type === "SSL" && level.price === 3.99 && level.index === 24
+  ), true);
+  console.log("Test 278 passed");
+}
+
+// TEST 279: An equal-high pool may span exactly twice the ATR tolerance.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12.5, low: 7.5, close: 10
+  }));
+  const highs = [15, 15.5, 15.75, 15.875, 16];
+  const indices = [4, 8, 12, 16, 20];
+  indices.forEach((index, i) => { candles[index].high = highs[i]; });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalHighs[0].touches, 5);
+  assert.strictEqual(result.liquidity.equalHighs[0].price, 15.625);
+  console.log("Test 279 passed");
+}
+
+// TEST 280: An equal-low pool may span exactly twice the ATR tolerance.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12.5, low: 7.5, close: 10
+  }));
+  const lows = [5, 4.5, 4.25, 4.125, 4];
+  const indices = [4, 8, 12, 16, 20];
+  indices.forEach((index, i) => { candles[index].low = lows[i]; });
+
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.equalLevelTolerance, 0.5);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.equalLows[0].touches, 5);
+  assert.strictEqual(result.liquidity.equalLows[0].price, 4.375);
+  console.log("Test 280 passed");
+}
+
+console.log("Liquidity tests 277-280 completed.");
