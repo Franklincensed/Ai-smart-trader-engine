@@ -1,0 +1,168 @@
+const assert = require("assert");
+const { analyzeOrderBlocks } = require("../lib/order-blocks");
+
+function candlesWithBreak(direction = "BULLISH", length = 25) {
+  const candles = Array.from({ length }, () => ({
+    open: 100,
+    high: 101,
+    low: 99,
+    close: 100,
+    isOpen: false
+  }));
+
+  if (direction === "BULLISH") {
+    // Last opposite candle before an upward displacement.
+    candles[19] = { open: 100.5, high: 101, low: 99.5, close: 100 };
+    candles[20] = { open: 100, high: 103.2, low: 99.8, close: 103 };
+    for (let i = 21; i < length; i++) {
+      candles[i] = { open: 103, high: 104, low: 102, close: 103 };
+    }
+  } else {
+    // Last opposite candle before a downward displacement.
+    candles[19] = { open: 99.5, high: 100.5, low: 99, close: 100 };
+    candles[20] = { open: 100, high: 100.2, low: 96.8, close: 97 };
+    for (let i = 21; i < length; i++) {
+      candles[i] = { open: 97, high: 98, low: 96, close: 97 };
+    }
+  }
+  return candles;
+}
+
+function firstBlock(candles) {
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true, result.error);
+  assert.ok(result.orderBlocks.all.length > 0, "Expected at least one Order Block");
+  return result.orderBlocks.all[0];
+}
+
+// TEST 1: Reject fewer than 25 candles.
+{
+  const result = analyzeOrderBlocks(candlesWithBreak("BULLISH", 24));
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "At least 25 candles are required");
+  console.log("Test 1 passed");
+}
+
+// TEST 2: Detect a bullish Order Block from an opposite candle before bullish displacement.
+{
+  const block = firstBlock(candlesWithBreak("BULLISH"));
+  assert.strictEqual(block.direction, "BULLISH");
+  assert.strictEqual(block.type, "BULLISH_ORDER_BLOCK");
+  assert.strictEqual(block.originIndex, 19);
+  assert.strictEqual(block.displacementIndex, 20);
+  assert.strictEqual(block.structureBreak.confirmed, true);
+  console.log("Test 2 passed");
+}
+
+// TEST 3: Detect a bearish Order Block from an opposite candle before bearish displacement.
+{
+  const block = firstBlock(candlesWithBreak("BEARISH"));
+  assert.strictEqual(block.direction, "BEARISH");
+  assert.strictEqual(block.type, "BEARISH_ORDER_BLOCK");
+  assert.strictEqual(block.originIndex, 19);
+  assert.strictEqual(block.displacementIndex, 20);
+  assert.strictEqual(block.structureBreak.confirmed, true);
+  console.log("Test 3 passed");
+}
+
+// TEST 4: The Order Block zone uses the full high/low of its origin candle and a correct midpoint.
+{
+  const block = firstBlock(candlesWithBreak("BULLISH"));
+  assert.strictEqual(block.zone.high, 101);
+  assert.strictEqual(block.zone.low, 99.5);
+  assert.strictEqual(block.zone.midpoint, 100.25);
+  assert.ok(block.zone.midpoint >= block.zone.low);
+  assert.ok(block.zone.midpoint <= block.zone.high);
+  console.log("Test 4 passed");
+}
+
+// TEST 5: A later bullish retest that only enters the outer part of the zone is TOUCHED, not MITIGATED.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 102, high: 102.5, low: 100.75, close: 101.5 };
+  for (let i = 22; i < candles.length; i++) {
+    candles[i] = { open: 103, high: 104, low: 102, close: 103 };
+  }
+  const block = firstBlock(candles);
+  assert.strictEqual(block.touched, true);
+  assert.strictEqual(block.mitigated, false);
+  assert.strictEqual(block.invalidated, false);
+  assert.strictEqual(block.status, "TOUCHED");
+  console.log("Test 5 passed");
+}
+
+// TEST 6: A later bullish move to the midpoint marks the block MITIGATED.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 102, high: 102.5, low: 100, close: 101 };
+  for (let i = 22; i < candles.length; i++) {
+    candles[i] = { open: 103, high: 104, low: 102, close: 103 };
+  }
+  const block = firstBlock(candles);
+  assert.strictEqual(block.touched, true);
+  assert.strictEqual(block.mitigated, true);
+  assert.strictEqual(block.invalidated, false);
+  assert.strictEqual(block.status, "MITIGATED");
+  console.log("Test 6 passed");
+}
+
+// TEST 7: A later close below a bullish block invalidates it.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[21] = { open: 100, high: 100.5, low: 98.5, close: 99 };
+  for (let i = 22; i < candles.length; i++) {
+    candles[i] = { open: 103, high: 104, low: 102, close: 103 };
+  }
+  const block = firstBlock(candles);
+  assert.strictEqual(block.invalidated, true);
+  assert.strictEqual(block.status, "INVALIDATED");
+  console.log("Test 7 passed");
+}
+
+// TEST 8: The bearish Order Block applies mirrored touch, mitigation, and invalidation rules.
+{
+  const touchedCandles = candlesWithBreak("BEARISH");
+  touchedCandles[21] = { open: 96.5, high: 99.25, low: 96, close: 98.5 };
+  for (let i = 22; i < touchedCandles.length; i++) {
+    touchedCandles[i] = { open: 97, high: 98, low: 96, close: 97 };
+  }
+  const touched = firstBlock(touchedCandles);
+  assert.strictEqual(touched.direction, "BEARISH");
+  assert.strictEqual(touched.touched, true);
+  assert.strictEqual(touched.mitigated, false);
+  assert.strictEqual(touched.status, "TOUCHED");
+
+  const invalidCandles = candlesWithBreak("BEARISH");
+  invalidCandles[21] = { open: 100, high: 101, low: 99, close: 101 };
+  for (let i = 22; i < invalidCandles.length; i++) {
+    invalidCandles[i] = { open: 97, high: 98, low: 96, close: 97 };
+  }
+  const invalid = firstBlock(invalidCandles);
+  assert.strictEqual(invalid.invalidated, true);
+  assert.strictEqual(invalid.status, "INVALIDATED");
+  console.log("Test 8 passed");
+}
+
+// TEST 9: A valid input with no qualifying displacement break produces an empty, successful analysis.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 100, high: 101, low: 99, close: 100
+  }));
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(result.orderBlocks.all, []);
+  assert.strictEqual(result.statistics.totalOrderBlocks, 0);
+  console.log("Test 9 passed");
+}
+
+// TEST 10: Invalid OHLC geometry is rejected.
+{
+  const candles = candlesWithBreak("BULLISH");
+  candles[5] = { open: 100, high: 99, low: 98, close: 99.5 };
+  const result = analyzeOrderBlocks(candles);
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.error, "Invalid OHLC candle data");
+  console.log("Test 10 passed");
+}
+
+console.log("All 10 Order Block tests passed.");
