@@ -4052,4 +4052,57 @@ console.log("Liquidity tests 198-207 completed.");
   console.log("Test 219 passed");
 }
 
-console.log("Liquidity tests 218-219 completed.");
+
+// TEST 220: An independent buy-side swing is not suppressed merely because a later equal-high pool drifts within tolerance.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].high = 15.55;
+  candles[8].high = 15;
+  candles[12].high = 15.3;
+  candles[16].high = 15.45;
+  for (let index = 26; index <= 38; index++) {
+    candles[index] = { open: 14, high: 14, low: 10, close: 14 };
+  }
+  candles[39] = { open: 14, high: 16.1, low: 12, close: 15.4 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.ok(Math.abs(result.liquidity.equalHighs[0].price - 15.25) < 1e-12);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP"
+  );
+  assert.strictEqual(sweeps.length, 2);
+  assert.strictEqual(sweeps.some(sweep => Math.abs(sweep.liquidityLevel - 15.55) < 1e-12), true);
+  assert.strictEqual(sweeps.some(sweep => Math.abs(sweep.liquidityLevel - 15.25) < 1e-12), true);
+  console.log("Test 220 passed");
+}
+
+// TEST 221: An independent sell-side swing is not suppressed merely because a later equal-low pool drifts within tolerance.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[4].low = 4.45;
+  candles[8].low = 5;
+  candles[12].low = 4.7;
+  candles[16].low = 4.55;
+  for (let index = 26; index <= 38; index++) {
+    candles[index] = { open: 8, high: 10, low: 6, close: 8 };
+  }
+  candles[39] = { open: 8, high: 8, low: 3.9, close: 5.1 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.ok(Math.abs(result.liquidity.equalLows[0].price - 4.75) < 1e-12);
+  const sweeps = result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP"
+  );
+  assert.strictEqual(sweeps.length, 2);
+  assert.strictEqual(sweeps.some(sweep => Math.abs(sweep.liquidityLevel - 4.45) < 1e-12), true);
+  assert.strictEqual(sweeps.some(sweep => Math.abs(sweep.liquidityLevel - 4.75) < 1e-12), true);
+  console.log("Test 221 passed");
+}
+
+console.log("Liquidity tests 220-221 completed.");
