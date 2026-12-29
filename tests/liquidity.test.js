@@ -1816,7 +1816,7 @@ console.log("Liquidity tests 84-85 completed.");
   candles[10].low = 5;
   candles[20] = { open: 22, high: 27, low: 17, close: 22 };
   candles[28] = { open: 14, high: 19, low: 9, close: 14 };
-  candles[29] = { open: 9, high: 14, low: 4, close: 6 };
+  candles[29] = { open: 9, high: 14, low: 3.5, close: 6 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(
@@ -1843,7 +1843,7 @@ console.log("Liquidity tests 84-85 completed.");
   candles[10].low = 5;
   candles[20] = { open: 8, high: 18, low: 3, close: 8 };
   candles[28] = { open: 16, high: 21, low: 11, close: 16 };
-  candles[29] = { open: 20, high: 26, low: 16, close: 24 };
+  candles[29] = { open: 20, high: 26.5, low: 16, close: 24 };
   const result = analyzeLiquidity(candles);
   assert.strictEqual(result.success, true);
   assert.strictEqual(
