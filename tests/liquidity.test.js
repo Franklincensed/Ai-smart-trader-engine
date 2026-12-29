@@ -3378,3 +3378,78 @@ console.log("Liquidity tests 158-167 completed.");
 }
 
 console.log("Liquidity tests 168-177 completed.");
+
+
+// TEST 178: A candle whose open equals its high is accepted as valid OHLC data.
+{
+  const candles = validCandles();
+  candles[7].open = candles[7].high;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.candlesAnalyzed, 15);
+  assert.ok(Number.isFinite(result.statistics.atr));
+  console.log("Test 178 passed");
+}
+
+// TEST 179: A candle whose open equals its low is accepted as valid OHLC data.
+{
+  const candles = validCandles();
+  candles[7].open = candles[7].low;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.candlesAnalyzed, 15);
+  assert.ok(Number.isFinite(result.statistics.atr));
+  console.log("Test 179 passed");
+}
+
+// TEST 180: A candle whose close equals its high is accepted as valid OHLC data.
+{
+  const candles = validCandles();
+  candles[7].close = candles[7].high;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.candlesAnalyzed, 15);
+  assert.ok(Number.isFinite(result.statistics.atr));
+  console.log("Test 180 passed");
+}
+
+// TEST 181: A candle whose close equals its low is accepted as valid OHLC data.
+{
+  const candles = validCandles();
+  candles[7].close = candles[7].low;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.candlesAnalyzed, 15);
+  assert.ok(Number.isFinite(result.statistics.atr));
+  console.log("Test 181 passed");
+}
+
+// TEST 182: A valid bearish candle may open at its high and close at its low.
+{
+  const candles = validCandles();
+  candles[7].open = candles[7].high;
+  candles[7].close = candles[7].low;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.ok(Number.isFinite(result.statistics.atr));
+  console.log("Test 182 passed");
+}
+
+// TEST 183: A valid bullish candle may open at its low and close at its high.
+{
+  const candles = validCandles();
+  candles[7].open = candles[7].low;
+  candles[7].close = candles[7].high;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.ok(Number.isFinite(result.statistics.atr));
+  console.log("Test 183 passed");
+}
+
+console.log("Liquidity tests 178-183 completed.");
