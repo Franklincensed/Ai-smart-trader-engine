@@ -1416,3 +1416,48 @@ console.log("Liquidity tests 66-71 completed.");
 }
 
 console.log("Liquidity tests 72-77 completed.");
+
+
+// TEST 78: A buy-side level breached and closed above earlier is not reported as a fresh sweep later.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  candles[10].high = 17;
+  candles[10].close = 16;
+  candles[13].close = 14;
+  candles[14].high = 18;
+  candles[14].close = 14;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BEARISH_BSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - 15) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 78 passed");
+}
+
+// TEST 79: A sell-side level breached and closed below earlier is not reported as a fresh sweep later.
+{
+  const candles = validCandles();
+  candles[6].low = 5;
+  candles[10].low = 3;
+  candles[10].close = 4;
+  candles[13].close = 6;
+  candles[14].low = 2;
+  candles[14].close = 6;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(
+    result.liquidity.sweeps.some(sweep =>
+      sweep.type === "BULLISH_SSL_SWEEP" &&
+      Math.abs(sweep.liquidityLevel - 5) < 1e-12
+    ),
+    false
+  );
+  console.log("Test 79 passed");
+}
+
+console.log("Liquidity tests 78-79 completed.");
