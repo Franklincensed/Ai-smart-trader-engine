@@ -2905,3 +2905,84 @@ console.log("Liquidity tests 136-145 completed.");
 }
 
 console.log("Liquidity tests 146-153 completed.");
+
+
+// TEST 154: A buy-side swing level remains consumed by a qualifying historical wick older than the ATR lookback window.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].high = 25;
+  candles[10].high = 27;
+  candles[10].close = 22;
+  candles[39] = { open: 20, high: 28, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === 25
+  ), false);
+  console.log("Test 154 passed");
+}
+
+// TEST 155: A sell-side swing level remains consumed by a qualifying historical wick older than the ATR lookback window.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[6].low = 5;
+  candles[10].low = 3;
+  candles[10].close = 8;
+  candles[39] = { open: 10, high: 14, low: 2, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === 5
+  ), false);
+  console.log("Test 155 passed");
+}
+
+// TEST 156: An equal-high pool remains consumed by a qualifying wick long after its final touch and beyond the ATR lookback window.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[4].high = 25;
+  candles[8].high = 25;
+  candles[14].high = 27;
+  candles[14].close = 22;
+  candles[39] = { open: 20, high: 28, low: 16, close: 24 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  const poolPrice = result.liquidity.equalHighs[0].price;
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" && sweep.liquidityLevel === poolPrice
+  ), false);
+  console.log("Test 156 passed");
+}
+
+// TEST 157: An equal-low pool remains consumed by a qualifying wick long after its final touch and beyond the ATR lookback window.
+{
+  const candles = Array.from({ length: 40 }, () => ({
+    open: 15, high: 20, low: 10, close: 15
+  }));
+  candles[4].low = 5;
+  candles[8].low = 5;
+  candles[14].low = 3;
+  candles[14].close = 8;
+  candles[39] = { open: 10, high: 14, low: 2, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.atr, 10);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  const poolPrice = result.liquidity.equalLows[0].price;
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" && sweep.liquidityLevel === poolPrice
+  ), false);
+  console.log("Test 157 passed");
+}
+
+console.log("Liquidity tests 154-157 completed.");
