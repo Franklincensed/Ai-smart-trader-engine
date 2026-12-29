@@ -2172,3 +2172,190 @@ function bearishCandles() {
 }
 
 console.log("Market Structure tests 1-147 completed.");
+
+// TEST 148: No structural break must expose displacement as not applicable.
+{
+  const result = analyzeMarketStructure(bullishCandles());
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.marketStructure.displacement.status, "NOT_APPLICABLE");
+  assert.strictEqual(result.marketStructure.displacement.strength, null);
+  assert.strictEqual(result.marketStructure.displacement.referenceATR, null);
+  console.log("Test 148 passed");
+}
+
+// TEST 149: A decisive bullish BOS candle must receive strong displacement metadata.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].close = 21;
+  candles[12].open = 15;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 18;
+  candles[13].close = 23;
+  const result = analyzeMarketStructure(candles);
+  const displacement = result.marketStructure.displacement;
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(displacement.status, "MEASURED");
+  assert.strictEqual(displacement.direction, "BULLISH");
+  assert.strictEqual(displacement.strength, "STRONG");
+  assert.ok(displacement.bodySizeATR >= 1);
+  assert.ok(displacement.breakDistanceATR >= 0.10);
+  assert.ok(displacement.closeLocation >= 0.75);
+  console.log("Test 149 passed");
+}
+
+// TEST 150: A decisive bearish BOS candle must receive strong displacement metadata.
+{
+  const candles = bearishCandles();
+  candles[12].close = 9;
+  candles[13].high = 10;
+  candles[13].low = 5;
+  candles[13].open = 7;
+  candles[13].close = 5.5;
+  const result = analyzeMarketStructure(candles);
+  const displacement = result.marketStructure.displacement;
+  assert.strictEqual(result.marketStructure.structureEvent, "BEARISH_BOS");
+  assert.strictEqual(displacement.direction, "BEARISH");
+  assert.strictEqual(displacement.strength, "STRONG");
+  assert.ok(displacement.bodySizeATR >= 1);
+  assert.ok(displacement.breakDistanceATR >= 0.10);
+  assert.ok(displacement.closeLocation <= 0.25);
+  console.log("Test 150 passed");
+}
+
+// TEST 151: A shallow bullish close beyond structure with a weak candle must remain weak displacement.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].open = 20;
+  candles[12].close = 21;
+  candles[13].high = 23;
+  candles[13].low = 21.5;
+  candles[13].open = 22.2;
+  candles[13].close = 22.3;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.displacement.strength, "WEAK");
+  console.log("Test 151 passed");
+}
+
+// TEST 152: A moderate bullish body and close beyond structure must be classified as moderate.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].open = 20;
+  candles[12].close = 21;
+  candles[13].high = 24;
+  candles[13].low = 21;
+  candles[13].open = 21;
+  candles[13].close = 23.5;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.displacement.strength, "MODERATE");
+  assert.ok(result.marketStructure.displacement.bodySizeATR >= 0.50);
+  assert.ok(result.marketStructure.displacement.bodySizeATR < 1);
+  console.log("Test 152 passed");
+}
+
+// TEST 153: A CHOCH event must measure displacement in the direction of the structural reversal.
+{
+  const candles = bearishCandles();
+  candles[12].high = 19;
+  candles[12].low = 8;
+  candles[12].open = 15;
+  candles[12].close = 19;
+  candles[13].high = 22;
+  candles[13].low = 7;
+  candles[13].open = 19;
+  candles[13].close = 21;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_CHOCH");
+  assert.strictEqual(result.marketStructure.displacement.direction, "BULLISH");
+  assert.strictEqual(result.marketStructure.displacement.status, "MEASURED");
+  console.log("Test 153 passed");
+}
+
+// TEST 154: Uniform positive price scaling must preserve displacement classifications and ratios.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].close = 21;
+  candles[12].open = 15;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 18;
+  candles[13].close = 23;
+  const baseline = analyzeMarketStructure(candles);
+  const scaled = analyzeMarketStructure(candles.map(candle => ({
+    ...candle,
+    open: candle.open * 10,
+    high: candle.high * 10,
+    low: candle.low * 10,
+    close: candle.close * 10
+  })));
+  assert.strictEqual(scaled.marketStructure.displacement.strength, baseline.marketStructure.displacement.strength);
+  assert.ok(Math.abs(
+    scaled.marketStructure.displacement.bodySizeATR -
+    baseline.marketStructure.displacement.bodySizeATR
+  ) < 1e-12);
+  assert.ok(Math.abs(
+    scaled.marketStructure.displacement.breakDistanceATR -
+    baseline.marketStructure.displacement.breakDistanceATR
+  ) < 1e-12);
+  console.log("Test 154 passed");
+}
+
+// TEST 155: Displacement close location must remain within the normalized candle range.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].close = 21;
+  candles[12].open = 15;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 18;
+  candles[13].close = 23;
+  const result = analyzeMarketStructure(candles);
+  assert.ok(result.marketStructure.displacement.closeLocation >= 0);
+  assert.ok(result.marketStructure.displacement.closeLocation <= 1);
+  console.log("Test 155 passed");
+}
+
+// TEST 156: The reference ATR must use candles before the breakout, not the breakout candle itself.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].close = 21;
+  candles[12].open = 15;
+  candles[13].high = 24;
+  candles[13].low = 13;
+  candles[13].open = 18;
+  candles[13].close = 23;
+  const baseline = analyzeMarketStructure(candles);
+  const alteredBreakoutRange = candles.map(candle => ({ ...candle }));
+  alteredBreakoutRange[13].high = 100;
+  alteredBreakoutRange[13].low = 1;
+  const altered = analyzeMarketStructure(alteredBreakoutRange);
+  assert.strictEqual(altered.marketStructure.displacement.referenceATR, baseline.marketStructure.displacement.referenceATR);
+  console.log("Test 156 passed");
+}
+
+// TEST 157: A bullish structural break with a non-bullish breakout body must not be rated strong.
+{
+  const candles = bullishCandles();
+  candles[12].high = 22;
+  candles[12].open = 20;
+  candles[12].close = 21;
+  candles[13].high = 24;
+  candles[13].low = 22;
+  candles[13].open = 23.5;
+  candles[13].close = 23;
+  const result = analyzeMarketStructure(candles);
+  assert.strictEqual(result.marketStructure.structureEvent, "BULLISH_BOS");
+  assert.strictEqual(result.marketStructure.displacement.direction, "BULLISH");
+  assert.strictEqual(result.marketStructure.displacement.strength, "WEAK");
+  console.log("Test 157 passed");
+}
+
+console.log("Market Structure tests 1-157 completed.");
