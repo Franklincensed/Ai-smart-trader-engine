@@ -4314,3 +4314,78 @@ console.log("Liquidity tests 218-219 completed.");
 }
 
 console.log("Liquidity tests 224-233 completed.");
+
+
+// TEST 234: One completed candle can sweep an equal-high pool and an equal-low pool together.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[6] = { open: 10, high: 15, low: 5, close: 10 };
+  candles[10] = { open: 10, high: 15, low: 5, close: 10 };
+  candles[29] = { open: 10, high: 18, low: 2, close: 10 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" &&
+    sweep.liquidityLevel === 15
+  ).length, 1);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" &&
+    sweep.liquidityLevel === 5
+  ).length, 1);
+  assert.strictEqual(result.statistics.sweepsDetected, 2);
+  console.log("Test 234 passed");
+}
+
+// TEST 235: A completed candle can sweep an equal-high pool without sweeping the equal-low pool.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[6] = { open: 10, high: 15, low: 5, close: 10 };
+  candles[10] = { open: 10, high: 15, low: 5, close: 10 };
+  candles[29] = { open: 10, high: 18, low: 8, close: 14 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" &&
+    sweep.liquidityLevel === 15
+  ).length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" &&
+    sweep.liquidityLevel === 5
+  ), false);
+  assert.strictEqual(result.statistics.sweepsDetected, 1);
+  console.log("Test 235 passed");
+}
+
+// TEST 236: A completed candle can sweep an equal-low pool without sweeping the equal-high pool.
+{
+  const candles = Array.from({ length: 30 }, () => ({
+    open: 10, high: 12, low: 8, close: 10
+  }));
+  candles[6] = { open: 10, high: 15, low: 5, close: 10 };
+  candles[10] = { open: 10, high: 15, low: 5, close: 10 };
+  candles[29] = { open: 10, high: 12, low: 2, close: 6 };
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.equalHighs.length, 1);
+  assert.strictEqual(result.liquidity.equalLows.length, 1);
+  assert.strictEqual(result.liquidity.sweeps.filter(sweep =>
+    sweep.type === "BULLISH_SSL_SWEEP" &&
+    sweep.liquidityLevel === 5
+  ).length, 1);
+  assert.strictEqual(result.liquidity.sweeps.some(sweep =>
+    sweep.type === "BEARISH_BSL_SWEEP" &&
+    sweep.liquidityLevel === 15
+  ), false);
+  assert.strictEqual(result.statistics.sweepsDetected, 1);
+  console.log("Test 236 passed");
+}
+
+console.log("Liquidity tests 234-236 completed.");
