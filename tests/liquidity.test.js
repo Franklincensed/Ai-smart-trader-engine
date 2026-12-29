@@ -3229,3 +3229,151 @@ console.log("Liquidity tests 154-157 completed.");
 }
 
 console.log("Liquidity tests 158-167 completed.");
+
+
+// TEST 168: Liquidity analysis does not mutate any input candle fields.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  const before = JSON.stringify(candles);
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(JSON.stringify(candles), before);
+  console.log("Test 168 passed");
+}
+
+// TEST 169: Frozen candle arrays and frozen candle records remain valid inputs.
+{
+  const candles = validCandles().map(candle => Object.freeze({ ...candle }));
+  Object.freeze(candles);
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.status, "ANALYZED");
+  assert.strictEqual(result.statistics.candlesAnalyzed, 15);
+  console.log("Test 169 passed");
+}
+
+// TEST 170: Repeating analysis on unchanged input produces identical results.
+{
+  const candles = validCandles();
+  candles[4].high = 15;
+  candles[10].high = 15.2;
+  candles[6].low = 5;
+  const first = analyzeLiquidity(candles);
+  const second = analyzeLiquidity(candles);
+  assert.deepStrictEqual(second, first);
+  console.log("Test 170 passed");
+}
+
+// TEST 171: Separate analysis calls return independent result objects and arrays.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  const first = analyzeLiquidity(candles);
+  const second = analyzeLiquidity(candles);
+  assert.notStrictEqual(first, second);
+  assert.notStrictEqual(first.liquidity, second.liquidity);
+  assert.notStrictEqual(first.liquidity.buySideLiquidity, second.liquidity.buySideLiquidity);
+  assert.notStrictEqual(first.statistics, second.statistics);
+  console.log("Test 171 passed");
+}
+
+// TEST 172: Mutating a prior result cannot alter the next analysis of the same candles.
+{
+  const candles = validCandles();
+  candles[6].high = 15;
+  const first = analyzeLiquidity(candles);
+  first.liquidity.buySideLiquidity[0].price = -999;
+  first.liquidity.sweeps.push({ type: "FAKE_SWEEP" });
+  first.statistics.atr = -1;
+  const second = analyzeLiquidity(candles);
+  assert.strictEqual(second.liquidity.buySideLiquidity[0].price, 15);
+  assert.strictEqual(second.liquidity.sweeps.some(sweep => sweep.type === "FAKE_SWEEP"), false);
+  assert.strictEqual(second.statistics.atr, 4);
+  console.log("Test 172 passed");
+}
+
+// TEST 173: Duplicate datetime strings do not merge distinct price-based swing levels.
+{
+  const candles = validCandles().map(candle => ({
+    ...candle,
+    datetime: "2026-12-29T00:00:00Z"
+  }));
+  candles[4].high = 15;
+  candles[10].high = 18;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.liquidity.buySideLiquidity.filter(level => level.type === "BSL").length, 2);
+  assert.strictEqual(result.liquidity.equalHighs.length, 0);
+  console.log("Test 173 passed");
+}
+
+// TEST 174: Missing datetime fields throughout the series do not change price-based ATR.
+{
+  const withDates = validCandles();
+  const withoutDates = withDates.map(({ open, high, low, close }) => ({ open, high, low, close }));
+  const datedResult = analyzeLiquidity(withDates);
+  const undatedResult = analyzeLiquidity(withoutDates);
+  assert.strictEqual(undatedResult.success, true);
+  assert.strictEqual(undatedResult.statistics.atr, datedResult.statistics.atr);
+  assert.deepStrictEqual(undatedResult.liquidity.buySideLiquidity, datedResult.liquidity.buySideLiquidity);
+  assert.deepStrictEqual(undatedResult.liquidity.sellSideLiquidity, datedResult.liquidity.sellSideLiquidity);
+  console.log("Test 174 passed");
+}
+
+// TEST 175: Additional provider metadata cannot change calculated ATR or sweep results.
+{
+  const base = validCandles();
+  base[6].high = 15;
+  base[14].high = 17;
+  base[14].close = 14;
+  const enriched = base.map((candle, index) => ({
+    ...candle,
+    symbol: "XAU/USD",
+    provider: "fixture-provider",
+    sourceIndex: index,
+    volume: 12345
+  }));
+  const plainResult = analyzeLiquidity(base);
+  const enrichedResult = analyzeLiquidity(enriched);
+  assert.strictEqual(enrichedResult.success, true);
+  assert.strictEqual(enrichedResult.statistics.atr, plainResult.statistics.atr);
+  assert.deepStrictEqual(enrichedResult.liquidity.sweeps, plainResult.liquidity.sweeps);
+  console.log("Test 175 passed");
+}
+
+// TEST 176: The latest completed candle snapshot is isolated from later input-object changes.
+{
+  const candles = validCandles();
+  candles[14] = { open: 10, high: 14, low: 7, close: 9 };
+  const result = analyzeLiquidity(candles);
+  candles[14].high = 99;
+  candles[14].low = 1;
+  candles[14].close = 50;
+  assert.deepStrictEqual(result.liquidity.latestCompletedCandle, {
+    high: 14,
+    low: 7,
+    close: 9
+  });
+  console.log("Test 176 passed");
+}
+
+// TEST 177: Public swing and pool statistics reconcile with the returned liquidity collections.
+{
+  const candles = validCandles();
+  candles[3].high = 15;
+  candles[7].high = 15;
+  candles[11].high = 15;
+  candles[4].low = 5;
+  candles[8].low = 5;
+  const result = analyzeLiquidity(candles);
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.statistics.swingHighsFound, result.liquidity.buySideLiquidity.filter(level => level.type === "BSL").length);
+  assert.strictEqual(result.statistics.swingLowsFound, result.liquidity.sellSideLiquidity.filter(level => level.type === "SSL").length);
+  assert.strictEqual(result.statistics.equalHighPools, result.liquidity.equalHighs.length);
+  assert.strictEqual(result.statistics.equalLowPools, result.liquidity.equalLows.length);
+  assert.strictEqual(result.statistics.sweepsDetected, result.liquidity.sweeps.length);
+  console.log("Test 177 passed");
+}
+
+console.log("Liquidity tests 168-177 completed.");
