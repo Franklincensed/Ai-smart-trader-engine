@@ -37,6 +37,40 @@ function validCompletedCandles(candles) {
 }
 
 
+
+function parseOptionalBooleanQuery(value, label) {
+  if (value === undefined) return { success: true, value: false };
+  if (value === "true") return { success: true, value: true };
+  if (value === "false") return { success: true, value: false };
+  return { success: false, error: label + " must be either true or false" };
+}
+
+function extractBreakerChronologyDetails(backtest) {
+  const snapshots = Array.isArray(backtest?.snapshots) ? backtest.snapshots : [];
+  return snapshots.flatMap(snapshot => {
+    const diagnostics = snapshot?.breakerChronologyDiagnostics;
+    if (!diagnostics || !Array.isArray(diagnostics.candidates) || diagnostics.candidates.length === 0) return [];
+    return [{
+      asOfIndex: snapshot.asOfIndex,
+      datetime: snapshot.datetime || null,
+      snapshotStatus: snapshot.status || null,
+      sweepIndex: diagnostics.sweepIndex ?? null,
+      structureIndex: diagnostics.structureIndex ?? null,
+      sameDirectionBreakerCount: diagnostics.sameDirectionBreakerCount ?? diagnostics.candidates.length,
+      chronologyCounts: diagnostics.chronologyCounts || {},
+      candidates: diagnostics.candidates.map(candidate => ({
+        direction: candidate.direction || null,
+        originalOrderBlockDirection: candidate.originalOrderBlockDirection || null,
+        originIndex: candidate.originIndex ?? null,
+        displacementIndex: candidate.displacementIndex ?? null,
+        invalidationIndex: candidate.invalidationIndex ?? null,
+        status: candidate.status || null,
+        chronologyStatus: candidate.chronologyStatus || null
+      }))
+    }];
+  });
+}
+
 const REPORT_DEFAULT_LIMIT = 5;
 const REPORT_MAX_LIMIT = 5;
 const REPORT_DEFAULT_RR = [2, 3, 4, 5];
@@ -111,7 +145,7 @@ function aggregateReportResults(results, riskRewardMultiples) {
   });
 }
 
-async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples) {
+async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples, includeBreakerChronologyDetails = false) {
   const result = await getBiquoteMarketData(symbol, interval, { limit: HISTORICAL_LIMITS[interval] });
   const market = result?.body || {};
   if (result?.status !== 200 || market.success !== true) {
@@ -171,6 +205,9 @@ async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples
       lookAheadProtected: backtest.lookAheadProtected,
       statistics: backtest.statistics
     },
+    ...(chronologyDetails.value ? {
+      breakerChronologyDetails: extractBreakerChronologyDetails(backtest)
+    } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
     entryQualityAudit: entryQualityAudit.success ? entryQualityAudit : null,
     intrabarData: simulation.intrabarData || null
@@ -181,10 +218,11 @@ async function historicalSimulationReport(req, res) {
   const symbolList = parseReportList(req.query.symbols, allowedSymbols, "symbols");
   const intervalList = parseReportList(req.query.intervals, allowedIntervals, "intervals");
   const rrList = parseReportRiskRewards(req.query.riskRewardMultiples);
-  if (!symbolList.success || !intervalList.success || !rrList.success) {
+  const chronologyDetails = parseOptionalBooleanQuery(req.query.includeBreakerChronologyDetails, "includeBreakerChronologyDetails");
+  if (!symbolList.success || !intervalList.success || !rrList.success || !chronologyDetails.success) {
     return res.status(400).json({
       success: false,
-      error: !symbolList.success ? symbolList.error : !intervalList.success ? intervalList.error : rrList.error
+      error: !symbolList.success ? symbolList.error : !intervalList.success ? intervalList.error : !rrList.success ? rrList.error : chronologyDetails.error
     });
   }
   if (symbolList.values.some(value => !allowedSymbols.includes(value))) {
@@ -206,7 +244,7 @@ async function historicalSimulationReport(req, res) {
   const results = [];
   for (const pair of page) {
     try {
-      results.push(await runHistoricalSimulationPair(pair.symbol, pair.interval, rrList.values));
+      results.push(await runHistoricalSimulationPair(pair.symbol, pair.interval, rrList.values, chronologyDetails.value));
     } catch (error) {
       results.push({
         success: false, symbol: pair.symbol, interval: pair.interval,
@@ -411,6 +449,11 @@ module.exports = async (req, res) => {
     });
   }
 
+  const chronologyDetails = mode === "historical-simulation"
+    ? parseOptionalBooleanQuery(req.query.includeBreakerChronologyDetails, "includeBreakerChronologyDetails")
+    : { success: true, value: false };
+  if (!chronologyDetails.success) return res.status(400).json({ success: false, error: chronologyDetails.error });
+
   let riskRewardMultiples = [2, 3, 4, 5];
   if (mode === "historical-simulation" && req.query.riskRewardMultiples !== undefined) {
     const rawMultiples = String(req.query.riskRewardMultiples).split(",");
@@ -502,6 +545,9 @@ module.exports = async (req, res) => {
       lookAheadProtected: backtest.lookAheadProtected,
       statistics: backtest.statistics
     },
+    ...(includeBreakerChronologyDetails ? {
+      breakerChronologyDetails: extractBreakerChronologyDetails(backtest)
+    } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
     entryQualityAudit: auditEntryQuality(completedCandles, backtest, { riskReward: riskRewardMultiples[0] }),
     primaryRiskReward: riskRewardMultiples[0],
