@@ -14,6 +14,8 @@ on:
       - "lib/breaker-blocks.js"
       - "lib/order-blocks.js"
       - "tests/breaker-blocks.test.js"
+      - "lib/order-block-breaker-audit.js"
+      - "tests/order-block-breaker-audit.test.js"
       - ".github/workflows/breaker-blocks-tests.yml"
   workflow_dispatch:
 
