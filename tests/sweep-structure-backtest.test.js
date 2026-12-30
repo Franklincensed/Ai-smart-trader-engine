@@ -361,8 +361,8 @@ function controlledAnalyzer(confirmedAt = 17) {
   const result = backtestSweepStructureConfluence(flatCandles(16), {
     analyzer: () => ({
       success: true, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
-      confirmed: true, breakerConfirmed: true, direction: "BEARISH",
-      sweepIndex: 14, structureIndex: 15, breakerConfirmationIndex: 15,
+      confirmed: prefix.length >= 16, breakerConfirmed: prefix.length >= 16, direction: "BEARISH",
+      sweepIndex: 14, structureIndex: 15, breakerConfirmationIndex: prefix.length >= 16 ? 15 : null,
       sweep: evidence,
       structure: { event: "BEARISH_CHOCH", brokenLevel: 102, displacement: { direction: "BEARISH", strength: "STRONG" } },
       fvg: { direction: "BEARISH", type: "BEARISH_FVG", top: 103, bottom: 101, midpoint: 102, gapSize: 2, formedAtIndex: 15, status: "UNFILLED" },
