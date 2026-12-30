@@ -9,7 +9,10 @@ function candles(interval, count = 20, start = Date.UTC(2026, 0, 1)) {
   }));
 }
 function allTimeframes() {
-  return Object.fromEntries(Object.entries(timeframeMinutes).map(([tf, minutes]) => [tf, candles(minutes)]));
+  const commonEnd = Date.UTC(2026, 0, 2);
+  return Object.fromEntries(Object.entries(timeframeMinutes).map(([tf, minutes]) => [
+    tf, candles(minutes, 20, commonEnd - 20 * minutes * 60000)
+  ]));
 }
 function mockAnalyzers(overrides = {}) {
   const structure = overrides.structure || "BULLISH";
@@ -32,9 +35,10 @@ function mockAnalyzers(overrides = {}) {
 
 // TEST 2: A bearish H1 trend against bullish H4 bias blocks the signal.
 {
+  let structureCalls = 0;
   const result = analyzeMultiTimeframeConfluence(allTimeframes(), {
     analyzers: {
-      marketStructure: candles => ({ success: true, marketStructure: { trend: candles.length === 20 ? "BULLISH" : "BEARISH" } }),
+      marketStructure: () => ({ success: true, marketStructure: { trend: ++structureCalls === 2 ? "BEARISH" : "BULLISH" } }),
       setup: () => ({ success: true, confirmed: true, breakerConfirmed: true, direction: "BULLISH" })
     }
   });
@@ -91,9 +95,10 @@ function mockAnalyzers(overrides = {}) {
 
 // TEST 6: M1 disagreement blocks an otherwise aligned higher-timeframe setup.
 {
+  let structureCalls = 0;
   const result = analyzeMultiTimeframeConfluence(allTimeframes(), {
     analyzers: {
-      marketStructure: candles => ({ success: true, marketStructure: { trend: candles[0].datetime === allTimeframes()["1min"][0].datetime ? "BEARISH" : "BULLISH" } }),
+      marketStructure: () => ({ success: true, marketStructure: { trend: ++structureCalls === 3 ? "BEARISH" : "BULLISH" } }),
       setup: () => ({ success: true, confirmed: true, breakerConfirmed: true, direction: "BULLISH" })
     }
   });
