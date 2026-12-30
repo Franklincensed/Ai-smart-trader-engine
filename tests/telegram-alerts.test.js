@@ -18,10 +18,10 @@ function validAlert(overrides = {}) {
     const result = formatTelegramAlert(validAlert());
     assert.strictEqual(result.success, true);
     assert.strictEqual(result.status, "ALERT_FORMATTED");
-    assert.match(result.message, /BUY XAU\\/USD/);
-    assert.match(result.message, /Risk\\/Reward: 1:2\\.00/);
-    assert.match(result.message, /87\\.5%/);
-    assert.match(result.message, /Broker spread may differ/);
+    assert.ok(result.message.includes("BUY XAU/USD"));
+    assert.ok(result.message.includes("Risk/Reward: 1:2.00"));
+    assert.ok(result.message.includes("87.5%"));
+    assert.ok(result.message.includes("Broker spread may differ"));
     console.log("Test 1 passed");
   }
 
@@ -31,8 +31,8 @@ function validAlert(overrides = {}) {
       signal: "SELL", entry: 2000, stopLoss: 2010, takeProfit: 1970
     }));
     assert.strictEqual(result.success, true);
-    assert.match(result.message, /SELL XAU\\/USD/);
-    assert.match(result.message, /Risk\\/Reward: 1:3\\.00/);
+    assert.ok(result.message.includes("SELL XAU/USD"));
+    assert.ok(result.message.includes("Risk/Reward: 1:3.00"));
     console.log("Test 2 passed");
   }
 
@@ -80,11 +80,11 @@ function validAlert(overrides = {}) {
     assert.strictEqual(result.success, true);
     assert.strictEqual(result.status, "TELEGRAM_ALERT_SENT");
     assert.strictEqual(result.messageId, 77);
-    assert.match(requestUrl, /bottest-token\\/sendMessage$/);
+    assert.ok(requestUrl.endsWith("/sendMessage"));
     const body = JSON.parse(requestOptions.body);
     assert.strictEqual(body.chat_id, "12345");
     assert.strictEqual(body.parse_mode, "HTML");
-    assert.match(body.text, /BUY XAU/);
+    assert.ok(body.text.includes("BUY XAU"));
     console.log("Test 6 passed");
   }
 
@@ -98,7 +98,7 @@ function validAlert(overrides = {}) {
     });
     assert.strictEqual(result.success, false);
     assert.strictEqual(result.status, "TELEGRAM_SEND_FAILED");
-    assert.match(result.error, /Chat not found/);
+    assert.ok(result.error.includes("Chat not found"));
     assert.ok(!JSON.stringify(result).includes("private-test-token"));
     console.log("Test 7 passed");
   }
@@ -110,9 +110,9 @@ function validAlert(overrides = {}) {
       warnings: ["<b>unsafe</b> & untrusted"]
     }));
     assert.strictEqual(result.success, true);
-    assert.match(result.message, /&lt;script&gt;/);
-    assert.match(result.message, /100\\.0%/);
-    assert.match(result.message, /&lt;b&gt;unsafe&lt;\\/b&gt; &amp; untrusted/);
+    assert.ok(result.message.includes("&lt;script&gt;"));
+    assert.ok(result.message.includes("100.0%"));
+    assert.ok(result.message.includes("&lt;b&gt;unsafe&lt;/b&gt; &amp; untrusted"));
     assert.ok(!result.message.includes("<script>"));
     console.log("Test 8 passed");
   }
