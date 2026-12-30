@@ -359,7 +359,7 @@ function controlledAnalyzer(confirmedAt = 17) {
     type: "BEARISH_BSL_SWEEP", price: 105, level: 104.5
   };
   const result = backtestSweepStructureConfluence(flatCandles(16), {
-    analyzer: () => ({
+    analyzer: prefix => ({
       success: true, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
       confirmed: prefix.length >= 16, breakerConfirmed: prefix.length >= 16, direction: "BEARISH",
       sweepIndex: 14, structureIndex: 15, breakerConfirmationIndex: prefix.length >= 16 ? 15 : null,
