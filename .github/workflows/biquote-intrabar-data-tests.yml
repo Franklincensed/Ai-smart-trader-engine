@@ -21,6 +21,8 @@ on:
   pull_request:
     paths:
       - "lib/biquote-intrabar-data.js"
+      - "lib/biquote-market-data.js"
+      - "tests/biquote-market-data.test.js"
       - "lib/biquote-historical-simulation.js"
       - "lib/historical-trade-simulator.js"
       - "api/market-data.js"
