@@ -149,6 +149,58 @@ function backtest() { return { success: true, signals: [signal()] }; }
   assert.strictEqual(fallback.trades[0].exitReason, "STOP_LOSS_SAME_CANDLE_AS_TARGET");
   assert.deepStrictEqual(fallback.intrabarData.unresolvedIndices, [0, 1, 2]);
   console.log("Test 12 passed");
+
+
+  // TEST 13: The adapter refuses a parent timeframe it cannot map safely.
+  const unsupportedInterval = await getBiquoteLowerTimeframeCandles(
+    "XAU/USD", parentCandles(), [2],
+    { parentInterval: "15min", fetchImpl: fetchMock(childBars()) }
+  );
+  assert.strictEqual(unsupportedInterval.status, "UNSUPPORTED_PARENT_INTERVAL");
+  console.log("Test 13 passed");
+
+  // TEST 14: Parent candles not aligned to a five-minute boundary are not mapped.
+  const misalignedParents = parentCandles();
+  misalignedParents[2].datetime = "2026-01-01 00:11:00";
+  const misaligned = await getBiquoteLowerTimeframeCandles(
+    "XAU/USD", misalignedParents, [2], { fetchImpl: fetchMock(childBars()) }
+  );
+  assert.deepStrictEqual(misaligned.unresolvedIndices, [2]);
+  console.log("Test 14 passed");
+
+  // TEST 15: Duplicate parent indices are rejected rather than double-counted.
+  const duplicateIndices = await getBiquoteLowerTimeframeCandles(
+    "XAU/USD", parentCandles(), [2, 2], { fetchImpl: fetchMock(childBars()) }
+  );
+  assert.strictEqual(duplicateIndices.status, "INVALID_PARENT_INDICES");
+  console.log("Test 15 passed");
+
+  // TEST 16: Empty requests do not call Biquote.
+  let emptyRequestCalled = false;
+  const emptyRequest = await getBiquoteLowerTimeframeCandles(
+    "XAU/USD", parentCandles(), [],
+    { fetchImpl: async () => { emptyRequestCalled = true; } }
+  );
+  assert.strictEqual(emptyRequest.status, "NO_PARENT_CANDLES_REQUESTED");
+  assert.strictEqual(emptyRequestCalled, false);
+  console.log("Test 16 passed");
+
+  // TEST 17: Invalid fetch implementations are rejected.
+  const invalidFetch = await getBiquoteLowerTimeframeCandles(
+    "XAU/USD", parentCandles(), [2], { fetchImpl: "not-a-function" }
+  );
+  assert.strictEqual(invalidFetch.status, "INVALID_FETCH_IMPLEMENTATION");
+  console.log("Test 17 passed");
+
+  // TEST 18: Malformed OHLC bars are excluded and cannot create false coverage.
+  const malformedBars = childBars();
+  malformedBars[1].high = malformedBars[1].low - 1;
+  const malformed = await getBiquoteLowerTimeframeCandles(
+    "XAU/USD", parentCandles(), [2], { fetchImpl: fetchMock(malformedBars) }
+  );
+  assert.deepStrictEqual(malformed.unresolvedIndices, [2]);
+  console.log("Test 18 passed");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
