@@ -1,0 +1,31 @@
+name: Biquote Intrabar Data Tests
+
+on:
+  push:
+    paths:
+      - "lib/biquote-intrabar-data.js"
+      - "lib/biquote-historical-simulation.js"
+      - "lib/historical-trade-simulator.js"
+      - "tests/biquote-intrabar-data.test.js"
+      - ".github/workflows/biquote-intrabar-data-tests.yml"
+  pull_request:
+    paths:
+      - "lib/biquote-intrabar-data.js"
+      - "lib/biquote-historical-simulation.js"
+      - "lib/historical-trade-simulator.js"
+      - "tests/biquote-intrabar-data.test.js"
+      - ".github/workflows/biquote-intrabar-data-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run Biquote intrabar data tests
+        run: node tests/biquote-intrabar-data.test.js
