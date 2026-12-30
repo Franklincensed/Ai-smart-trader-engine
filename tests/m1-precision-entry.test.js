@@ -64,7 +64,7 @@ function analyzers(direction = "BULLISH", options = {}) {
 // TEST 4: A missing POI retest/rejection cannot create an entry.
 {
   const data = candles();
-  data[19] = { ...data[19], open: 100.5, high: 101, low: 100.6, close: 100.8 };
+  data[19] = { ...data[19], open: 100.7, high: 101, low: 100.6, close: 100.8 };
   const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: analyzers() });
   assert.strictEqual(result.signal, "NO TRADE");
   assert.strictEqual(result.status, "M1_POI_REJECTION_NOT_CONFIRMED");
