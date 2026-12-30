@@ -6,6 +6,8 @@ on:
       - "lib/breaker-blocks.js"
       - "lib/order-blocks.js"
       - "tests/breaker-blocks.test.js"
+      - "lib/order-block-breaker-audit.js"
+      - "tests/order-block-breaker-audit.test.js"
       - ".github/workflows/breaker-blocks-tests.yml"
   pull_request:
     paths:
@@ -27,3 +29,5 @@ jobs:
           node-version: 20
       - name: Run Breaker Block tests
         run: node tests/breaker-blocks.test.js
+      - name: Run Order Block and Breaker lifecycle audit tests
+        run: node tests/order-block-breaker-audit.test.js
