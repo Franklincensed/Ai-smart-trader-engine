@@ -205,7 +205,7 @@ async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples
       lookAheadProtected: backtest.lookAheadProtected,
       statistics: backtest.statistics
     },
-    ...(chronologyDetails.value ? {
+    ...(includeBreakerChronologyDetails ? {
       breakerChronologyDetails: extractBreakerChronologyDetails(backtest)
     } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
@@ -545,7 +545,7 @@ module.exports = async (req, res) => {
       lookAheadProtected: backtest.lookAheadProtected,
       statistics: backtest.statistics
     },
-    ...(includeBreakerChronologyDetails ? {
+    ...(chronologyDetails.value ? {
       breakerChronologyDetails: extractBreakerChronologyDetails(backtest)
     } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
