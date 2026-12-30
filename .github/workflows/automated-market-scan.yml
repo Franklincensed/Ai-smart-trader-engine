@@ -1,0 +1,68 @@
+name: Automated Market Scanner
+
+on:
+  push:
+    paths:
+      - "lib/automated-market-scan.js"
+      - "scripts/automated-market-scan.js"
+      - "tests/automated-market-scan.test.js"
+      - ".github/workflows/automated-market-scan.yml"
+  pull_request:
+    paths:
+      - "lib/automated-market-scan.js"
+      - "scripts/automated-market-scan.js"
+      - "tests/automated-market-scan.test.js"
+      - ".github/workflows/automated-market-scan.yml"
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ai-smart-trader-automated-market-scan
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run automated scanner tests
+        run: node tests/automated-market-scan.test.js
+
+  scan:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Restore recent duplicate-alert state
+        uses: actions/cache@v4
+        with:
+          path: .scan-state
+          key: ai-smart-trader-scan-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ai-smart-trader-scan-state-
+          save-always: true
+      - name: Validate scanner configuration
+        env:
+          AI_SMART_TRADER_API_URL: ${{ secrets.AI_SMART_TRADER_API_URL }}
+          TELEGRAM_ALERT_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_ALERT_WEBHOOK_SECRET }}
+        run: |
+          test -n "$AI_SMART_TRADER_API_URL"
+          test -n "$TELEGRAM_ALERT_WEBHOOK_SECRET"
+      - name: Run automated five-timeframe scans
+        env:
+          AI_SMART_TRADER_API_URL: ${{ secrets.AI_SMART_TRADER_API_URL }}
+          TELEGRAM_ALERT_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_ALERT_WEBHOOK_SECRET }}
+        run: node scripts/automated-market-scan.js
