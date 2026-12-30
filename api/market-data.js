@@ -14,6 +14,7 @@ const {
   synchronizeCandles
 } = require("../lib/multi-timeframe-confluence");
 const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
+const { auditEntryQuality } = require("../lib/entry-quality-audit");
 const crypto = require("crypto");
 const { sendTelegramAlert, sendTelegramTestMessage } = require("../lib/telegram-alerts");
 
@@ -151,6 +152,9 @@ async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples
       reason: simulation?.error || "Historical trade simulation could not run"
     };
   }
+  const entryQualityAudit = auditEntryQuality(completedCandles, backtest, {
+    riskReward: riskRewardMultiples[0]
+  });
   return {
     success: true, symbol, interval, status: "HISTORICAL_SIMULATION_COMPLETE",
     marketData: {
@@ -168,6 +172,7 @@ async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples
       statistics: backtest.statistics
     },
     riskRewardComparison: simulation.riskRewardComparison,
+    entryQualityAudit: entryQualityAudit.success ? entryQualityAudit : null,
     intrabarData: simulation.intrabarData || null
   };
 }
@@ -498,6 +503,7 @@ module.exports = async (req, res) => {
       statistics: backtest.statistics
     },
     riskRewardComparison: simulation.riskRewardComparison,
+    entryQualityAudit: auditEntryQuality(completedCandles, backtest, { riskReward: riskRewardMultiples[0] }),
     primaryRiskReward: riskRewardMultiples[0],
     simulation
   });

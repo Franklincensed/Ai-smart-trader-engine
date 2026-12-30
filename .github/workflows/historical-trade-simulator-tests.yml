@@ -9,6 +9,8 @@ on:
       - "lib/biquote-historical-simulation.js"
       - "api/market-data.js"
       - "lib/sweep-structure-backtest.js"
+      - "lib/entry-quality-audit.js"
+      - "tests/entry-quality-audit.test.js"
       - "tests/historical-trade-simulator.test.js"
       - "tests/historical-simulation-api.test.js"
       - ".github/workflows/historical-trade-simulator-tests.yml"
@@ -33,6 +35,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Run Entry Quality Audit tests
+        run: node tests/entry-quality-audit.test.js
       - name: Run Historical Trade Simulator tests
         run: node tests/historical-trade-simulator.test.js
       - name: Run historical simulation API tests
