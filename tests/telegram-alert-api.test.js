@@ -9,10 +9,16 @@ const state = {
 const originalLoad = Module._load;
 Module._load = function(request, parent, isMain) {
   if (request === "../lib/telegram-alerts") {
-    return { sendTelegramAlert: async alert => {
-      state.sent.push(alert);
-      return state.result;
-    } };
+    return {
+      sendTelegramAlert: async alert => {
+        state.sent.push(alert);
+        return state.result;
+      },
+      sendTelegramTestMessage: async () => {
+        state.testSent++;
+        return state.testResult;
+      }
+    };
   }
   return originalLoad.call(this, request, parent, isMain);
 };
