@@ -2,6 +2,8 @@ name: Historical Trade Simulator Tests
 
 on:
   push:
+    branches:
+      - "historical-simulator-five-timeframes"
     paths:
       - "lib/historical-trade-simulator.js"
       - "lib/biquote-historical-simulation.js"
@@ -13,8 +15,11 @@ on:
   pull_request:
     paths:
       - "lib/historical-trade-simulator.js"
+      - "lib/biquote-historical-simulation.js"
+      - "api/market-data.js"
       - "lib/sweep-structure-backtest.js"
       - "tests/historical-trade-simulator.test.js"
+      - "tests/historical-simulation-api.test.js"
       - ".github/workflows/historical-trade-simulator-tests.yml"
   workflow_dispatch:
 
