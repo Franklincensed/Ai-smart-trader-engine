@@ -9,6 +9,9 @@ const {
 const {
   simulateSweepStructureTradesWithBiquoteData
 } = require("../lib/biquote-historical-simulation");
+const {
+  analyzeMultiTimeframeConfluence
+} = require("../lib/multi-timeframe-confluence");
 
 const HISTORICAL_LIMITS = {
   "1min": 300, "5min": 288, "15min": 192, "1h": 168, "4h": 180
@@ -43,8 +46,66 @@ module.exports = async (req, res) => {
   if (!allowedIntervals.includes(interval)) {
     return res.status(400).json({ success: false, error: "Unsupported timeframe" });
   }
-  if (mode !== "market-data" && mode !== "historical-simulation") {
+  if (!["market-data", "historical-simulation", "multi-timeframe-confluence"].includes(mode)) {
     return res.status(400).json({ success: false, error: "Unsupported market-data mode" });
+  }
+
+  if (mode === "multi-timeframe-confluence") {
+    const timeframes = ["4h", "1h", "15min", "5min", "1min"];
+    const results = await Promise.all(timeframes.map(timeframe =>
+      getBiquoteMarketData(symbol, timeframe, { limit: HISTORICAL_LIMITS[timeframe] })
+    ));
+    const candlesByTimeframe = {};
+    const quality = {};
+
+    for (let index = 0; index < timeframes.length; index++) {
+      const timeframe = timeframes[index];
+      const result = results[index];
+      const body = result && result.body ? result.body : {};
+      const completed = (Array.isArray(body.values) ? body.values : [])
+        .filter(candle => candle && candle.isOpen !== true);
+      quality[timeframe] = {
+        providerStatus: result?.status || null,
+        freshness: body.marketData?.freshness || "UNKNOWN",
+        dataDelaySeconds: body.marketData?.dataDelaySeconds ?? null,
+        completedCandles: completed.length,
+        hasMissingCandles: body.dataQuality?.hasMissingCandles ?? null
+      };
+      if (result?.status !== 200 || body.success !== true ||
+          body.dataQuality?.hasMissingCandles !== false ||
+          !validCompletedCandles(completed)) {
+        return res.status(200).json({
+          success: true,
+          status: "MULTI_TIMEFRAME_DATA_UNAVAILABLE",
+          mode, signal: "NO TRADE", symbol,
+          reason: `Valid completed ${timeframe} candles with no reported gaps are required`,
+          dataQuality: quality,
+          unavailableTimeframe: timeframe
+        });
+      }
+      candlesByTimeframe[timeframe] = completed;
+    }
+
+    const confluence = analyzeMultiTimeframeConfluence(candlesByTimeframe);
+    if (!confluence.success) {
+      return res.status(200).json({
+        success: true, status: "MULTI_TIMEFRAME_ANALYSIS_UNAVAILABLE",
+        mode, signal: "NO TRADE", symbol,
+        reason: confluence.error || "Multi-timeframe analysis could not run",
+        dataQuality: quality
+      });
+    }
+    return res.status(200).json({
+      success: true, status: confluence.status, system: "AI SMART TRADER",
+      mode, source: "Biquote", symbol, signal: confluence.signal,
+      direction: confluence.direction,
+      analysisTimeframes: confluence.analysisTimeframes,
+      asOfTimestamp: confluence.asOfTimestamp,
+      timeframeResults: confluence.timeframeResults,
+      reason: confluence.reason,
+      dataQuality: quality,
+      limitations: confluence.limitations
+    });
   }
 
   const result = await getBiquoteMarketData(
