@@ -47,25 +47,121 @@ function parseOptionalBooleanQuery(value, label) {
 
 function extractBreakerChronologyDetails(backtest, candles) {
   const snapshots = Array.isArray(backtest?.snapshots) ? backtest.snapshots : [];
+  const sourceSweeps = new Map();
+
+  // Track a source Breaker across distinct sweep indices, not repeated
+  // walk-forward snapshots of the same sweep/structure event.
+  for (const snapshot of snapshots) {
+    const diagnostics = snapshot?.breakerChronologyDiagnostics;
+    if (!diagnostics || !Array.isArray(diagnostics.candidates)) continue;
+    for (const candidate of diagnostics.candidates) {
+      const sourceIndices = [
+        candidate.originIndex,
+        candidate.displacementIndex,
+        candidate.invalidationIndex
+      ];
+      if (!sourceIndices.every(Number.isInteger) || !Number.isInteger(diagnostics.sweepIndex)) continue;
+      const sourceKey = JSON.stringify([
+        candidate.direction || null,
+        candidate.originalOrderBlockDirection || null,
+        ...sourceIndices
+      ]);
+      if (!sourceSweeps.has(sourceKey)) sourceSweeps.set(sourceKey, new Set());
+      sourceSweeps.get(sourceKey).add(diagnostics.sweepIndex);
+    }
+  }
+
   return snapshots.flatMap(snapshot => {
     const diagnostics = snapshot?.breakerChronologyDiagnostics;
     if (!diagnostics || !Array.isArray(diagnostics.candidates) || diagnostics.candidates.length === 0) return [];
-    const candidates = diagnostics.candidates.map(candidate => ({
-      direction: candidate.direction || null,
-      originalOrderBlockDirection: candidate.originalOrderBlockDirection || null,
-      originIndex: candidate.originIndex ?? null,
-      displacementIndex: candidate.displacementIndex ?? null,
-      invalidationIndex: candidate.invalidationIndex ?? null,
-      status: candidate.status || null,
-      chronologyStatus: candidate.chronologyStatus || null
-    }));
+    const candidates = diagnostics.candidates.map(candidate => {
+      const sourceIndices = [
+        candidate.originIndex,
+        candidate.displacementIndex,
+        candidate.invalidationIndex
+      ];
+      const hasSourceIdentity = sourceIndices.every(Number.isInteger);
+      const sourceKey = JSON.stringify([
+        candidate.direction || null,
+        candidate.originalOrderBlockDirection || null,
+        ...sourceIndices
+      ]);
+      const distinctSweepIndices = hasSourceIdentity && sourceSweeps.has(sourceKey)
+        ? [...sourceSweeps.get(sourceKey)].sort((a, b) => a - b)
+        : [];
+      const rejectionIndex = Number.isInteger(candidate.rejectionIndex)
+        ? candidate.rejectionIndex
+        : null;
+      const sweepIndex = Number.isInteger(diagnostics.sweepIndex)
+        ? diagnostics.sweepIndex
+        : null;
+      const structureIndex = Number.isInteger(diagnostics.structureIndex)
+        ? diagnostics.structureIndex
+        : null;
+      const asOfIndex = Number.isInteger(snapshot.asOfIndex)
+        ? snapshot.asOfIndex
+        : null;
+      const relativeTo = (index, reference, before, at, after) => {
+        if (!Number.isInteger(index) || !Number.isInteger(reference)) return "UNAVAILABLE";
+        if (index < reference) return before;
+        if (index === reference) return at;
+        return after;
+      };
+      let rejectionConfirmationTiming = "NOT_CONFIRMED_AS_OF_CANDLE";
+      if (rejectionIndex !== null && asOfIndex !== null) {
+        rejectionConfirmationTiming = rejectionIndex > asOfIndex
+          ? "AFTER_AS_OF_CANDLE"
+          : rejectionIndex === asOfIndex
+            ? "CONFIRMED_ON_AS_OF_CANDLE"
+            : "CONFIRMED_BEFORE_AS_OF_CANDLE";
+      } else if (rejectionIndex !== null) {
+        rejectionConfirmationTiming = "AS_OF_INDEX_UNAVAILABLE";
+      }
+      let rejectionEventTiming = "NOT_CONFIRMED";
+      if (rejectionIndex !== null && sweepIndex !== null && structureIndex !== null) {
+        rejectionEventTiming = rejectionIndex <= sweepIndex
+          ? "PRE_EXISTING_AT_OR_BEFORE_SWEEP"
+          : rejectionIndex <= structureIndex
+            ? "FORMED_AFTER_SWEEP_BY_STRUCTURE"
+            : "POST_STRUCTURE_CONFIRMATION";
+      }
+      return {
+        direction: candidate.direction || null,
+        originalOrderBlockDirection: candidate.originalOrderBlockDirection || null,
+        originIndex: candidate.originIndex ?? null,
+        displacementIndex: candidate.displacementIndex ?? null,
+        invalidationIndex: candidate.invalidationIndex ?? null,
+        retestIndex: candidate.retestIndex ?? null,
+        retestDatetime: candidate.retestDatetime || null,
+        rejectionIndex,
+        rejectionDatetime: candidate.rejectionDatetime || null,
+        rejectionClose: candidate.rejectionClose ?? null,
+        rejectionRelativeToSweep: relativeTo(
+          rejectionIndex, sweepIndex, "BEFORE_SWEEP", "AT_SWEEP", "AFTER_SWEEP"
+        ),
+        rejectionRelativeToStructure: relativeTo(
+          rejectionIndex, structureIndex, "BEFORE_STRUCTURE", "AT_STRUCTURE", "AFTER_STRUCTURE"
+        ),
+        rejectionEventTiming,
+        rejectionConfirmationTiming,
+        sourceReuse: {
+          distinctSweepIndices,
+          distinctSweepCount: distinctSweepIndices.length,
+          reusedAcrossIndependentSweeps: distinctSweepIndices.length > 1
+        },
+        status: candidate.status || null,
+        chronologyStatus: candidate.chronologyStatus || null
+      };
+    });
     const candleIndices = new Set([
       diagnostics.sweepIndex,
       diagnostics.structureIndex,
       ...candidates.flatMap(candidate => [
         candidate.originIndex,
         candidate.displacementIndex,
-        candidate.invalidationIndex
+        candidate.invalidationIndex,
+        candidate.retestIndex,
+        candidate.rejectionIndex
       ])
     ]);
     const candleEvidence = [...candleIndices]

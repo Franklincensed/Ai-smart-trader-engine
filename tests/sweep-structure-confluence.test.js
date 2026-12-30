@@ -1388,6 +1388,11 @@ function analyzeWithStubbedStructureEvents(events) {
     originIndex: 8,
     displacementIndex: 12,
     invalidationIndex: 16,
+    retestIndex: 15,
+    retestDatetime: null,
+    rejectionIndex: 15,
+    rejectionDatetime: null,
+    rejectionClose: 14.2,
     status: "REJECTION_CONFIRMED",
     chronologyStatus: "CHRONOLOGY_QUALIFIED"
   });
@@ -1409,4 +1414,25 @@ function analyzeWithStubbedStructureEvents(events) {
     INVALID_SOURCE_INDICES: 2
   });
   console.log("Test 64 passed");
+}
+
+// TEST 65: Chronology diagnostics preserve the exact Breaker retest and rejection lifecycle indices.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [
+      eligibleBearishBreaker({
+        retest: { index: 15, datetime: "2026-12-01 15:00:00" },
+        rejection: { index: 16, datetime: "2026-12-01 16:00:00", close: 14.2 }
+      })
+    ] } },
+    10, 13
+  );
+  const candidate = result.breakerChronologyDiagnostics.candidates[0];
+  assert.strictEqual(candidate.retestIndex, 15);
+  assert.strictEqual(candidate.retestDatetime, "2026-12-01 15:00:00");
+  assert.strictEqual(candidate.rejectionIndex, 16);
+  assert.strictEqual(candidate.rejectionDatetime, "2026-12-01 16:00:00");
+  assert.strictEqual(candidate.rejectionClose, 14.2);
+  console.log("Test 65 passed");
 }

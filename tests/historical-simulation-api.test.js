@@ -592,6 +592,103 @@ function reset() {
   );
   console.log("Test 43 passed");
 
+  // TEST 44: Lifecycle diagnostics expose retest/rejection timing relative to the sweep, structure and as-of candle.
+  reset();
+  state.backtestResult.snapshots[0].asOfIndex = 14;
+  state.backtestResult.snapshots[0].breakerChronologyDiagnostics.sweepIndex = 10;
+  state.backtestResult.snapshots[0].breakerChronologyDiagnostics.structureIndex = 12;
+  Object.assign(state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0], {
+    retestIndex: 13, retestDatetime: makeCandles()[13].datetime,
+    rejectionIndex: 14, rejectionDatetime: makeCandles()[14].datetime, rejectionClose: 99.5
+  });
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  const lifecycle44 = res.body.breakerChronologyDetails[0].candidates[0];
+  assert.strictEqual(lifecycle44.retestIndex, 13);
+  assert.strictEqual(lifecycle44.rejectionIndex, 14);
+  assert.strictEqual(lifecycle44.rejectionRelativeToSweep, "AFTER_SWEEP");
+  assert.strictEqual(lifecycle44.rejectionRelativeToStructure, "AFTER_STRUCTURE");
+  assert.strictEqual(lifecycle44.rejectionEventTiming, "POST_STRUCTURE_CONFIRMATION");
+  assert.strictEqual(lifecycle44.rejectionConfirmationTiming, "CONFIRMED_ON_AS_OF_CANDLE");
+  console.log("Test 44 passed");
+
+  // TEST 45: Candle evidence includes the actual retest and rejection candles exactly once.
+  reset();
+  state.backtestResult.snapshots[0].asOfIndex = 14;
+  Object.assign(state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0], {
+    retestIndex: 13, rejectionIndex: 14
+  });
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  const evidence45 = res.body.breakerChronologyDetails[0].candleEvidence;
+  assert.deepStrictEqual(evidence45.map(candle => candle.index), [8, 10, 12, 13, 14]);
+  assert.strictEqual(evidence45.find(candle => candle.index === 14).datetime, makeCandles()[14].datetime);
+  console.log("Test 45 passed");
+
+  // TEST 46: A rejection is marked newly confirmed on its candle, then historical on later as-of snapshots.
+  reset();
+  const baseDiagnostics46 = state.backtestResult.snapshots[0].breakerChronologyDiagnostics;
+  baseDiagnostics46.sweepIndex = 10;
+  baseDiagnostics46.structureIndex = 12;
+  baseDiagnostics46.candidates[0].rejectionIndex = 13;
+  state.backtestResult.snapshots = [
+    { asOfIndex: 13, datetime: makeCandles()[13].datetime, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK", breakerChronologyDiagnostics: baseDiagnostics46 },
+    { asOfIndex: 14, datetime: makeCandles()[14].datetime, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK", breakerChronologyDiagnostics: baseDiagnostics46 }
+  ];
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  assert.strictEqual(res.body.breakerChronologyDetails[0].candidates[0].rejectionConfirmationTiming, "CONFIRMED_ON_AS_OF_CANDLE");
+  assert.strictEqual(res.body.breakerChronologyDetails[1].candidates[0].rejectionConfirmationTiming, "CONFIRMED_BEFORE_AS_OF_CANDLE");
+  console.log("Test 46 passed");
+
+  // TEST 47: The same source Breaker reused by distinct sweep events is explicitly identified.
+  reset();
+  const sourceCandidate47 = state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0];
+  sourceCandidate47.retestIndex = 13;
+  sourceCandidate47.rejectionIndex = 14;
+  const diagnostics47 = state.backtestResult.snapshots[0].breakerChronologyDiagnostics;
+  state.backtestResult.snapshots = [
+    { asOfIndex: 14, datetime: makeCandles()[14].datetime, breakerChronologyDiagnostics: { ...diagnostics47, sweepIndex: 12, structureIndex: 13, candidates: [sourceCandidate47] } },
+    { asOfIndex: 14, datetime: makeCandles()[14].datetime, breakerChronologyDiagnostics: { ...diagnostics47, sweepIndex: 13, structureIndex: 14, candidates: [sourceCandidate47] } }
+  ];
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  const reuse47 = res.body.breakerChronologyDetails[0].candidates[0].sourceReuse;
+  assert.deepStrictEqual(reuse47.distinctSweepIndices, [12, 13]);
+  assert.strictEqual(reuse47.distinctSweepCount, 2);
+  assert.strictEqual(reuse47.reusedAcrossIndependentSweeps, true);
+  console.log("Test 47 passed");
+
+  // TEST 48: Repeated walk-forward snapshots of one sweep are not misclassified as independent source reuse.
+  reset();
+  const diagnostics48 = state.backtestResult.snapshots[0].breakerChronologyDiagnostics;
+  state.backtestResult.snapshots = [
+    { asOfIndex: 14, breakerChronologyDiagnostics: { ...diagnostics48, sweepIndex: 12, candidates: diagnostics48.candidates } },
+    { asOfIndex: 15, breakerChronologyDiagnostics: { ...diagnostics48, sweepIndex: 12, candidates: diagnostics48.candidates } }
+  ];
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  const reuse48 = res.body.breakerChronologyDetails[0].candidates[0].sourceReuse;
+  assert.deepStrictEqual(reuse48.distinctSweepIndices, [12]);
+  assert.strictEqual(reuse48.reusedAcrossIndependentSweeps, false);
+  console.log("Test 48 passed");
+
+  // TEST 49: Historical report mode exposes the same rejection lifecycle audit fields.
+  reset();
+  state.backtestResult.snapshots[0].asOfIndex = 14;
+  Object.assign(state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0], {
+    retestIndex: 13, rejectionIndex: 14, rejectionClose: 99.5
+  });
+  res = response();
+  await handler({ method: "GET", query: {
+    mode: "historical-simulation-report", symbols: "GBP/USD", intervals: "1h",
+    limit: "1", includeBreakerChronologyDetails: "true"
+  } }, res);
+  const lifecycle49 = res.body.results[0].breakerChronologyDetails[0].candidates[0];
+  assert.strictEqual(lifecycle49.rejectionIndex, 14);
+  assert.strictEqual(lifecycle49.rejectionConfirmationTiming, "CONFIRMED_ON_AS_OF_CANDLE");
+  console.log("Test 49 passed");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
