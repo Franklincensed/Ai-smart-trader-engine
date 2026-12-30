@@ -1115,3 +1115,157 @@ function realBreakerBase() {
   assert.strictEqual(result.breakerStatus, "BREAKER_UNAVAILABLE");
   console.log("Test 51 passed");
 }
+
+
+// Regression helper: simulate the sequence of market-structure events after one sweep.
+function analyzeWithStubbedStructureEvents(events) {
+  const analyzerPath = path.resolve(__dirname, "../lib/sweep-structure-confluence.js");
+  const candles = flatCandles(16 + events.length);
+  const dependencyStubs = {
+    "../lib/liquidity": {
+      analyzeLiquidity: input => {
+        return {
+        success: true,
+        liquidity: { sweeps: input.length === 16 ? [bearishSweep] : [] }
+      };
+      }
+    },
+    "../lib/market-structure": {
+      analyzeMarketStructure: input => {
+        const entry = events[input.length - 17] || "NONE";
+        const event = typeof entry === "string" ? entry : entry.event;
+        const direction = event.startsWith("BULLISH")
+          ? "BULLISH"
+          : event.startsWith("BEARISH")
+            ? "BEARISH"
+            : null;
+        return {
+          success: true,
+          marketStructure: {
+            structureEvent: event,
+            brokenLevel: event === "NONE" ? null : 20,
+            displacement: {
+              status: event === "NONE" ? "NOT_APPLICABLE" : "MEASURED",
+              direction,
+              strength: typeof entry === "object" ? entry.strength : "STRONG"
+            }
+          }
+        };
+      }
+    },
+    "../lib/fvg": {
+      analyzeFVG: () => {
+        return {
+        success: true,
+        fairValueGaps: { all: [], unfilled: [], partiallyFilled: [] },
+        statistics: { totalFVGs: 0 }
+      };
+      }
+    },
+    "../lib/order-blocks": {
+      analyzeOrderBlocks: () => {
+        return {
+        success: true,
+        orderBlocks: { all: [] },
+        statistics: { atr: 1 }
+      };
+      }
+    },
+    "../lib/breaker-blocks": {
+      analyzeBreakerBlocks: () => ({
+        success: true,
+        breakerBlocks: { all: [] }
+      })
+    }
+  };
+  const originalModules = new Map();
+
+  for (const [request, exports] of Object.entries(dependencyStubs)) {
+    const dependencyPath = require.resolve(path.resolve(__dirname, request));
+    originalModules.set(dependencyPath, require.cache[dependencyPath]);
+    require.cache[dependencyPath] = {
+      id: dependencyPath,
+      filename: dependencyPath,
+      loaded: true,
+      exports
+    };
+  }
+
+  delete require.cache[analyzerPath];
+  try {
+    const { analyzeSweepStructureConfluence: analyze } = require(analyzerPath);
+    return analyze(candles);
+  } finally {
+    delete require.cache[analyzerPath];
+    for (const [dependencyPath, originalModule] of originalModules) {
+      if (originalModule) require.cache[dependencyPath] = originalModule;
+      else delete require.cache[dependencyPath];
+    }
+  }
+}
+
+// TEST 52: A neutral directional break is skipped so a later aligned BOS can confirm structure.
+{
+  const result = analyzeWithStubbedStructureEvents([
+    "BEARISH_BREAK",
+    "BEARISH_BOS"
+  ]);
+  assert.strictEqual(result.structureIndex, 17);
+  assert.strictEqual(result.structure.event, "BEARISH_BOS");
+  assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 52 passed");
+}
+
+// TEST 53: Multiple neutral breaks are skipped until the first qualified aligned CHOCH.
+{
+  const result = analyzeWithStubbedStructureEvents([
+    "BEARISH_BREAK",
+    "BEARISH_BREAK",
+    "BEARISH_CHOCH"
+  ]);
+  assert.strictEqual(result.structureIndex, 18);
+  assert.strictEqual(result.structure.event, "BEARISH_CHOCH");
+  assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 53 passed");
+}
+
+// TEST 54: An opposite qualified BOS after a neutral break still invalidates the sweep reversal.
+{
+  const result = analyzeWithStubbedStructureEvents([
+    "BEARISH_BREAK",
+    "BULLISH_BOS"
+  ]);
+  assert.strictEqual(result.structureIndex, 17);
+  assert.strictEqual(result.structure.event, "BULLISH_BOS");
+  assert.strictEqual(result.status, "INVALIDATED_BY_OPPOSITE_STRUCTURE");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 54 passed");
+}
+
+// TEST 55: Neutral breaks alone never confirm a sweep and leave the setup waiting.
+{
+  const result = analyzeWithStubbedStructureEvents([
+    "BEARISH_BREAK",
+    "NONE"
+  ]);
+  assert.strictEqual(result.status, "AWAITING_STRUCTURE_CONFIRMATION");
+  assert.strictEqual(result.structureIndex, null);
+  assert.strictEqual(result.confirmed, false);
+  assert.match(result.reason, /waiting for a later completed candle/i);
+  console.log("Test 55 passed");
+}
+
+// TEST 56: A later aligned BOS with weak displacement remains unconfirmed after a neutral break.
+{
+  const result = analyzeWithStubbedStructureEvents([
+    "BEARISH_BREAK",
+    { event: "BEARISH_BOS", strength: "WEAK" }
+  ]);
+  assert.strictEqual(result.structureIndex, 17);
+  assert.strictEqual(result.structure.event, "BEARISH_BOS");
+  assert.strictEqual(result.status, "WEAK_DISPLACEMENT");
+  assert.strictEqual(result.confirmed, false);
+  console.log("Test 56 passed");
+}
