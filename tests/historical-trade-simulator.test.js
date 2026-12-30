@@ -173,3 +173,91 @@ function backtest(signals) { return { success: true, signals }; }
   assert.strictEqual(result.skipped[0].reason, "DUPLICATE_SIGNAL");
   console.log("Test 15 passed");
 }
+
+
+// TEST 16: A lower-timeframe sequence resolves an ambiguous parent candle as stop-first.
+{
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 94, 100]]);
+  const lower = [
+    { open: 100, high: 104, low: 96, close: 102 },
+    { open: 102, high: 105, low: 94, close: 96 }
+  ];
+  const result = simulateSweepStructureTrades(data, backtest([signal()]), {
+    lowerTimeframeCandlesByIndex: { 2: lower }
+  });
+  assert.strictEqual(result.trades[0].exitReason, "STOP_LOSS_LOWER_TIMEFRAME");
+  assert.strictEqual(result.ambiguityResolution, undefined);
+  assert.strictEqual(result.executionAssumptions.ambiguityResolution.lowerTimeframe, 1);
+  console.log("Test 16 passed");
+}
+
+// TEST 17: A lower-timeframe target touch before a later stop touch records take-profit.
+{
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 94, 100]]);
+  const lower = [
+    { open: 100, high: 111, low: 99, close: 108 },
+    { open: 108, high: 109, low: 94, close: 96 }
+  ];
+  const result = simulateSweepStructureTrades(data, backtest([signal()]), {
+    lowerTimeframeCandlesByIndex: { 2: lower }
+  });
+  assert.strictEqual(result.trades[0].exitReason, "TAKE_PROFIT_LOWER_TIMEFRAME");
+  assert.strictEqual(result.trades[0].result, "WIN");
+  assert.strictEqual(result.trades[0].pnl, 10);
+  console.log("Test 17 passed");
+}
+
+// TEST 18: If a lower-timeframe candle also touches both levels, retain stop-first fallback.
+{
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 94, 100]]);
+  const lower = [
+    { open: 100, high: 111, low: 94, close: 100 }
+  ];
+  const result = simulateSweepStructureTrades(data, backtest([signal()]), {
+    lowerTimeframeCandlesByIndex: { 2: lower }
+  });
+  assert.strictEqual(result.trades[0].exitReason, "STOP_LOSS_SAME_CANDLE_AS_TARGET");
+  assert.strictEqual(result.executionAssumptions.ambiguityResolution.stopFirstFallback, 1);
+  console.log("Test 18 passed");
+}
+
+// TEST 19: Ordered tick data takes priority and resolves target-before-stop.
+{
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 94, 100]]);
+  const ticks = [
+    { timestamp: 1000, price: 100 },
+    { timestamp: 1001, price: 111 },
+    { timestamp: 1002, price: 105 },
+    { timestamp: 1003, price: 94 }
+  ];
+  const lower = [{ open: 100, high: 111, low: 94, close: 100 }];
+  const result = simulateSweepStructureTrades(data, backtest([signal()]), {
+    tickDataByIndex: { 2: ticks },
+    lowerTimeframeCandlesByIndex: { 2: lower }
+  });
+  assert.strictEqual(result.trades[0].exitReason, "TAKE_PROFIT_TICK_DATA");
+  assert.strictEqual(result.executionAssumptions.ambiguityResolution.tickData, 1);
+  assert.strictEqual(result.executionAssumptions.ambiguityResolution.lowerTimeframe, 0);
+  console.log("Test 19 passed");
+}
+
+// TEST 20: Invalid tick chronology is ignored and valid lower-timeframe data is used.
+{
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 94, 100]]);
+  const ticks = [
+    { timestamp: 1002, price: 111 },
+    { timestamp: 1001, price: 94 }
+  ];
+  const lower = [
+    { open: 100, high: 111, low: 99, close: 108 },
+    { open: 108, high: 109, low: 94, close: 96 }
+  ];
+  const result = simulateSweepStructureTrades(data, backtest([signal()]), {
+    tickDataByIndex: { 2: ticks },
+    lowerTimeframeCandlesByIndex: { 2: lower }
+  });
+  assert.strictEqual(result.trades[0].exitReason, "TAKE_PROFIT_LOWER_TIMEFRAME");
+  assert.strictEqual(result.executionAssumptions.ambiguityResolution.tickData, 0);
+  assert.strictEqual(result.executionAssumptions.ambiguityResolution.lowerTimeframe, 1);
+  console.log("Test 20 passed");
+}
