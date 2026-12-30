@@ -31,3 +31,5 @@ jobs:
           node-version: 20
       - name: Run Biquote intrabar data tests
         run: node tests/biquote-intrabar-data.test.js
+      - name: Run historical simulation API tests
+        run: node tests/historical-simulation-api.test.js
