@@ -45,11 +45,43 @@ function parseOptionalBooleanQuery(value, label) {
   return { success: false, error: label + " must be either true or false" };
 }
 
-function extractBreakerChronologyDetails(backtest) {
+function extractBreakerChronologyDetails(backtest, candles) {
   const snapshots = Array.isArray(backtest?.snapshots) ? backtest.snapshots : [];
   return snapshots.flatMap(snapshot => {
     const diagnostics = snapshot?.breakerChronologyDiagnostics;
     if (!diagnostics || !Array.isArray(diagnostics.candidates) || diagnostics.candidates.length === 0) return [];
+    const candidates = diagnostics.candidates.map(candidate => ({
+      direction: candidate.direction || null,
+      originalOrderBlockDirection: candidate.originalOrderBlockDirection || null,
+      originIndex: candidate.originIndex ?? null,
+      displacementIndex: candidate.displacementIndex ?? null,
+      invalidationIndex: candidate.invalidationIndex ?? null,
+      status: candidate.status || null,
+      chronologyStatus: candidate.chronologyStatus || null
+    }));
+    const candleIndices = new Set([
+      diagnostics.sweepIndex,
+      diagnostics.structureIndex,
+      ...candidates.flatMap(candidate => [
+        candidate.originIndex,
+        candidate.displacementIndex,
+        candidate.invalidationIndex
+      ])
+    ]);
+    const candleEvidence = [...candleIndices]
+      .filter(index => Number.isInteger(index) && index >= 0 && index < candles.length)
+      .sort((a, b) => a - b)
+      .map(index => {
+        const candle = candles[index];
+        return {
+          index,
+          datetime: typeof candle.datetime === "string" ? candle.datetime : null,
+          open: candle.open,
+          high: candle.high,
+          low: candle.low,
+          close: candle.close
+        };
+      });
     return [{
       asOfIndex: snapshot.asOfIndex,
       datetime: snapshot.datetime || null,
@@ -58,15 +90,8 @@ function extractBreakerChronologyDetails(backtest) {
       structureIndex: diagnostics.structureIndex ?? null,
       sameDirectionBreakerCount: diagnostics.sameDirectionBreakerCount ?? diagnostics.candidates.length,
       chronologyCounts: diagnostics.chronologyCounts || {},
-      candidates: diagnostics.candidates.map(candidate => ({
-        direction: candidate.direction || null,
-        originalOrderBlockDirection: candidate.originalOrderBlockDirection || null,
-        originIndex: candidate.originIndex ?? null,
-        displacementIndex: candidate.displacementIndex ?? null,
-        invalidationIndex: candidate.invalidationIndex ?? null,
-        status: candidate.status || null,
-        chronologyStatus: candidate.chronologyStatus || null
-      }))
+      candidates,
+      candleEvidence
     }];
   });
 }
@@ -206,7 +231,7 @@ async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples
       statistics: backtest.statistics
     },
     ...(includeBreakerChronologyDetails ? {
-      breakerChronologyDetails: extractBreakerChronologyDetails(backtest)
+      breakerChronologyDetails: extractBreakerChronologyDetails(backtest, completedCandles)
     } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
     entryQualityAudit: entryQualityAudit.success ? entryQualityAudit : null,
