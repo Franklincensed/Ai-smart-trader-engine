@@ -974,10 +974,13 @@ function realBearishBreakerFixture() {
 
 // TEST 45: Opposing-block conflict still prevents confirmation and preserves same-direction cluster context.
 {
-  const selected = eligibleBearishBlock();
+  const selected = eligibleBearishBlock({
+    displacement: { strengthRating: "STRONG" }
+  });
   const sameDirectionOverlap = eligibleBearishBlock({
     originIndex: 12, displacementIndex: 13,
-    zone: { high: 14.8, low: 13.8, midpoint: 14.3 }
+    zone: { high: 14.8, low: 13.8, midpoint: 14.3 },
+    displacement: { strengthRating: "MODERATE" }
   });
   const opposing = {
     direction: "BULLISH", originIndex: 11, displacementIndex: 12,
