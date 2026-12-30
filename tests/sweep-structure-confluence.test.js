@@ -1410,3 +1410,78 @@ function analyzeWithStubbedStructureEvents(events) {
   });
   console.log("Test 64 passed");
 }
+
+// TEST 65: A rejection completed before the sweep is explicitly classified as pre-existing historical evidence.
+{
+  const breaker = eligibleBearishBreaker({
+    originIndex: 8, displacementIndex: 9,
+    invalidation: { index: 10, datetime: "2026-12-01 10:00:00" },
+    retest: { index: 11, datetime: "2026-12-01 11:00:00" },
+    rejection: { index: 12, datetime: "2026-12-01 12:00:00", close: 14.1 }
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } }, 13, 15
+  );
+  const candidate = result.breakerChronologyDiagnostics.candidates[0];
+  assert.strictEqual(candidate.rejectionIndex, 12);
+  assert.strictEqual(candidate.rejectionDatetime, "2026-12-01 12:00:00");
+  assert.strictEqual(candidate.rejectionTiming, "REJECTION_PRE_EXISTING_AT_OR_BEFORE_SWEEP");
+  console.log("Test 65 passed");
+}
+
+// TEST 66: A rejection after the sweep but before structure confirmation is distinguished from a pre-existing rejection.
+{
+  const breaker = eligibleBearishBreaker({ rejection: { index: 14, datetime: "2026-12-01 14:00:00", close: 14.1 } });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } }, 13, 15
+  );
+  assert.strictEqual(result.breakerChronologyDiagnostics.candidates[0].rejectionTiming,
+    "REJECTION_AFTER_SWEEP_AT_OR_BEFORE_STRUCTURE");
+  console.log("Test 66 passed");
+}
+
+// TEST 67: A rejection after structure confirmation is separately identified as a later event.
+{
+  const breaker = eligibleBearishBreaker({ rejection: { index: 16, datetime: "2026-12-01 16:00:00", close: 14.1 } });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } }, 13, 15
+  );
+  assert.strictEqual(result.breakerChronologyDiagnostics.candidates[0].rejectionTiming,
+    "REJECTION_AFTER_STRUCTURE_CONFIRMATION");
+  console.log("Test 67 passed");
+}
+
+// TEST 68: A candidate without a rejection records the pending lifecycle stage without inventing a timestamp.
+{
+  const breaker = eligibleBearishBreaker({ status: "RETESTED", rejection: null });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } }, 13, 15
+  );
+  const candidate = result.breakerChronologyDiagnostics.candidates[0];
+  assert.strictEqual(candidate.rejectionIndex, null);
+  assert.strictEqual(candidate.rejectionDatetime, null);
+  assert.strictEqual(candidate.rejectionTiming, "REJECTION_NOT_YET_CONFIRMED");
+  console.log("Test 68 passed");
+}
+
+// TEST 69: The source identity remains stable when one Breaker is evaluated against separate sweep events.
+{
+  const breaker = eligibleBearishBreaker({
+    originIndex: 8, displacementIndex: 9,
+    invalidation: { index: 10 }, retest: { index: 11 },
+    rejection: { index: 12, close: 14.1 }
+  });
+  const first = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(), { success: true, breakerBlocks: { all: [breaker] } }, 13, 15
+  );
+  const second = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(), { success: true, breakerBlocks: { all: [breaker] } }, 18, 20
+  );
+  assert.strictEqual(first.breakerChronologyDiagnostics.candidates[0].candidateKey,
+    second.breakerChronologyDiagnostics.candidates[0].candidateKey);
+  console.log("Test 69 passed");
+}
