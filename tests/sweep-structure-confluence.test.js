@@ -1120,81 +1120,81 @@ function realBreakerBase() {
 // Regression helper: simulate the sequence of market-structure events after one sweep.
 function analyzeWithStubbedStructureEvents(events) {
   const analyzerPath = path.resolve(__dirname, "../lib/sweep-structure-confluence.js");
-  const originalLoad = Module._load;
   const candles = flatCandles(16 + events.length);
-
-  Module._load = function(request, parent, isMain) {
-    if (parent && parent.filename === analyzerPath) {
-      if (request === "../lib/liquidity") {
+  const dependencyStubs = {
+    "../lib/liquidity": {
+      analyzeLiquidity: input => ({
+        success: true,
+        liquidity: { sweeps: input.length === 16 ? [bearishSweep] : [] }
+      })
+    },
+    "../lib/market-structure": {
+      analyzeMarketStructure: input => {
+        const entry = events[input.length - 17] || "NONE";
+        const event = typeof entry === "string" ? entry : entry.event;
+        const direction = event.startsWith("BULLISH")
+          ? "BULLISH"
+          : event.startsWith("BEARISH")
+            ? "BEARISH"
+            : null;
         return {
-          analyzeLiquidity: input => ({
-            success: true,
-            liquidity: { sweeps: input.length === 16 ? [bearishSweep] : [] }
-          })
-        };
-      }
-      if (request === "../lib/market-structure") {
-        return {
-          analyzeMarketStructure: input => {
-            const entry = events[input.length - 17] || "NONE";
-            const event = typeof entry === "string" ? entry : entry.event;
-            const direction = event.startsWith("BULLISH")
-              ? "BULLISH"
-              : event.startsWith("BEARISH")
-                ? "BEARISH"
-                : null;
-            return {
-              success: true,
-              marketStructure: {
-                structureEvent: event,
-                brokenLevel: event === "NONE" ? null : 20,
-                displacement: {
-                  status: event === "NONE" ? "NOT_APPLICABLE" : "MEASURED",
-                  direction,
-                  strength: typeof entry === "object" ? entry.strength : "STRONG"
-                }
-              }
-            };
+          success: true,
+          marketStructure: {
+            structureEvent: event,
+            brokenLevel: event === "NONE" ? null : 20,
+            displacement: {
+              status: event === "NONE" ? "NOT_APPLICABLE" : "MEASURED",
+              direction,
+              strength: typeof entry === "object" ? entry.strength : "STRONG"
+            }
           }
         };
       }
-      if (request === "../lib/fvg") {
-        return {
-          analyzeFVG: () => ({
-            success: true,
-            fairValueGaps: { all: [] },
-            statistics: { totalFVGs: 0 }
-          })
-        };
-      }
-      if (request === "../lib/order-blocks") {
-        return {
-          analyzeOrderBlocks: () => ({
-            success: true,
-            orderBlocks: { all: [] },
-            statistics: { atr: 1 }
-          })
-        };
-      }
-      if (request === "../lib/breaker-blocks") {
-        return {
-          analyzeBreakerBlocks: () => ({
-            success: true,
-            breakerBlocks: { all: [] }
-          })
-        };
-      }
+    },
+    "../lib/fvg": {
+      analyzeFVG: () => ({
+        success: true,
+        fairValueGaps: { all: [] },
+        statistics: { totalFVGs: 0 }
+      })
+    },
+    "../lib/order-blocks": {
+      analyzeOrderBlocks: () => ({
+        success: true,
+        orderBlocks: { all: [] },
+        statistics: { atr: 1 }
+      })
+    },
+    "../lib/breaker-blocks": {
+      analyzeBreakerBlocks: () => ({
+        success: true,
+        breakerBlocks: { all: [] }
+      })
     }
-    return originalLoad.call(this, request, parent, isMain);
   };
+  const originalModules = new Map();
+
+  for (const [request, exports] of Object.entries(dependencyStubs)) {
+    const dependencyPath = require.resolve(path.resolve(__dirname, request));
+    originalModules.set(dependencyPath, require.cache[dependencyPath]);
+    require.cache[dependencyPath] = {
+      id: dependencyPath,
+      filename: dependencyPath,
+      loaded: true,
+      exports
+    };
+  }
 
   delete require.cache[analyzerPath];
   try {
     const { analyzeSweepStructureConfluence: analyze } = require(analyzerPath);
     return analyze(candles);
   } finally {
-    Module._load = originalLoad;
     delete require.cache[analyzerPath];
+    for (const [dependencyPath, originalModule] of originalModules) {
+      if (originalModule) require.cache[dependencyPath] = originalModule;
+      else delete require.cache[dependencyPath];
+    }
   }
 }
 
