@@ -10,8 +10,10 @@ const {
   simulateSweepStructureTradesWithBiquoteData
 } = require("../lib/biquote-historical-simulation");
 const {
-  analyzeMultiTimeframeConfluence
+  analyzeMultiTimeframeConfluence,
+  synchronizeCandles
 } = require("../lib/multi-timeframe-confluence");
+const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
 
 const HISTORICAL_LIMITS = {
   "1min": 300, "5min": 288, "15min": 192, "1h": 168, "4h": 180
@@ -51,6 +53,11 @@ module.exports = async (req, res) => {
   }
 
   if (mode === "multi-timeframe-confluence") {
+    const rawMinimumRiskReward = req.query.minimumRiskReward;
+    const minimumRiskReward = rawMinimumRiskReward === undefined ? 2 : Number(rawMinimumRiskReward);
+    if (!Number.isFinite(minimumRiskReward) || minimumRiskReward <= 0 || minimumRiskReward > 20) {
+      return res.status(400).json({ success: false, error: "minimumRiskReward must be greater than 0 and no more than 20" });
+    }
     const timeframes = ["4h", "1h", "15min", "5min", "1min"];
     const results = await Promise.all(timeframes.map(timeframe =>
       getBiquoteMarketData(symbol, timeframe, { limit: HISTORICAL_LIMITS[timeframe] })
@@ -95,16 +102,46 @@ module.exports = async (req, res) => {
         dataQuality: quality
       });
     }
+    if (confluence.signal !== "BUY" && confluence.signal !== "SELL") {
+      return res.status(200).json({
+        success: true, status: confluence.status, system: "AI SMART TRADER",
+        mode, source: "Biquote", symbol, signal: "NO TRADE",
+        direction: null, confluence, precisionEntry: null,
+        reason: confluence.reason, dataQuality: quality,
+        limitations: confluence.limitations
+      });
+    }
+    const synchronized = synchronizeCandles(candlesByTimeframe);
+    if (!synchronized.success) {
+      return res.status(200).json({
+        success: true, status: "M1_ENTRY_DATA_UNAVAILABLE", system: "AI SMART TRADER",
+        mode, source: "Biquote", symbol, signal: "NO TRADE",
+        direction: null, confluence, precisionEntry: null,
+        reason: synchronized.error || "Synchronized M1 candles are unavailable",
+        dataQuality: quality
+      });
+    }
+    const precisionEntry = analyzeM1PrecisionEntry(
+      synchronized.candlesByTimeframe["1min"],
+      { direction: confluence.direction, minimumRiskReward }
+    );
+    const entryConfirmed = precisionEntry.success === true &&
+      ["BUY", "SELL"].includes(precisionEntry.signal);
     return res.status(200).json({
-      success: true, status: confluence.status, system: "AI SMART TRADER",
-      mode, source: "Biquote", symbol, signal: confluence.signal,
-      direction: confluence.direction,
+      success: true,
+      status: entryConfirmed ? "MULTI_TIMEFRAME_ENTRY_CONFIRMED" : precisionEntry.status,
+      system: "AI SMART TRADER", mode, source: "Biquote", symbol,
+      signal: entryConfirmed ? precisionEntry.signal : "NO TRADE",
+      direction: entryConfirmed ? precisionEntry.direction : null,
       analysisTimeframes: confluence.analysisTimeframes,
-      asOfTimestamp: confluence.asOfTimestamp,
+      asOfTimestamp: synchronized.asOfTimestamp,
       timeframeResults: confluence.timeframeResults,
-      reason: confluence.reason,
+      confluence, precisionEntry, minimumRiskReward,
+      reason: entryConfirmed
+        ? "All five timeframes align and the M1 sweep, structure shift, POI retest, and rejection are confirmed."
+        : precisionEntry.reason || "M1 precision entry conditions are not confirmed.",
       dataQuality: quality,
-      limitations: confluence.limitations
+      limitations: [...(confluence.limitations || []), ...(precisionEntry.limitations || [])]
     });
   }
 

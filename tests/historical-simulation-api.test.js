@@ -10,7 +10,10 @@ const state = {
   backtestCalls: [],
   simulationCalls: [],
   multiTimeframeResult: null,
-  multiTimeframeCalls: []
+  multiTimeframeCalls: [],
+  precisionEntryResult: null,
+  precisionEntryCalls: [],
+  synchronizedCandles: null
 };
 
 const originalLoad = Module._load;
@@ -49,6 +52,18 @@ Module._load = function(request, parent, isMain) {
       analyzeMultiTimeframeConfluence: candles => {
         state.multiTimeframeCalls.push(candles);
         return state.multiTimeframeResult;
+      },
+      synchronizeCandles: candles => ({
+        success: true, asOfTimestamp: Date.UTC(2026, 0, 1),
+        candlesByTimeframe: state.synchronizedCandles || candles
+      })
+    };
+  }
+  if (request === "../lib/m1-precision-entry") {
+    return {
+      analyzeM1PrecisionEntry: (candles, options) => {
+        state.precisionEntryCalls.push({ candles, options });
+        return state.precisionEntryResult;
       }
     };
   }
@@ -102,6 +117,13 @@ function reset() {
   state.backtestCalls = [];
   state.simulationCalls = [];
   state.multiTimeframeCalls = [];
+  state.precisionEntryCalls = [];
+  state.precisionEntryResult = {
+    success: true, status: "M1_PRECISION_ENTRY_CONFIRMED", signal: "BUY",
+    direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104,
+    riskReward: 2, minimumRiskReward: 2
+  };
+  state.synchronizedCandles = null;
   state.multiTimeframeResult = {
     success: true,
     status: "MULTI_TIMEFRAME_CONFLUENCE_CONFIRMED",
@@ -267,7 +289,10 @@ function reset() {
   assert.deepStrictEqual(state.marketCalls.map(call => call.interval), ["4h", "1h", "15min", "5min", "1min"]);
   assert.deepStrictEqual(state.marketCalls.map(call => call.options.limit), [180, 168, 192, 288, 300]);
   assert.strictEqual(state.multiTimeframeCalls.length, 1);
+  assert.strictEqual(state.precisionEntryCalls.length, 1);
+  assert.strictEqual(state.precisionEntryCalls[0].options.minimumRiskReward, 2);
   assert.strictEqual(res.body.signal, "BUY");
+  assert.strictEqual(res.body.status, "MULTI_TIMEFRAME_ENTRY_CONFIRMED");
   console.log("Test 16 passed");
 
   // TEST 17: A reported gap on any timeframe blocks the confluence calculation.
@@ -304,6 +329,51 @@ function reset() {
   assert.strictEqual(state.marketCalls.length, 0);
   console.log("Test 18 passed");
 
+  // TEST 19: The API exposes a configurable 3:1 minimum risk-to-reward.
+  reset();
+  state.precisionEntryResult = { success: true, status: "M1_PRECISION_ENTRY_CONFIRMED", signal: "BUY", direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 106, riskReward: 3, minimumRiskReward: 3 };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", minimumRiskReward: "3" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.precisionEntryCalls[0].options.minimumRiskReward, 3);
+  assert.strictEqual(res.body.minimumRiskReward, 3);
+  assert.strictEqual(res.body.precisionEntry.riskReward, 3);
+  console.log("Test 19 passed");
+
+  // TEST 20: Higher-timeframe alignment alone cannot produce a trade without M1 entry confirmation.
+  reset();
+  state.precisionEntryResult = { success: true, status: "M1_SWEEP_NOT_CONFIRMED", signal: "NO TRADE", direction: null, reason: "No confirmed M1 sweep" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence" } }, res);
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(res.body.status, "M1_SWEEP_NOT_CONFIRMED");
+  console.log("Test 20 passed");
+
+  // TEST 21: A conflicting five-timeframe result prevents the M1 entry analyzer from running.
+  reset();
+  state.multiTimeframeResult = { ...state.multiTimeframeResult, signal: "NO TRADE", direction: null, status: "MULTI_TIMEFRAME_CONFLUENCE_NOT_CONFIRMED" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence" } }, res);
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(state.precisionEntryCalls.length, 0);
+  console.log("Test 21 passed");
+
+  // TEST 22: Invalid risk-to-reward configuration is rejected before provider requests.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", minimumRiskReward: "NaN" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 22 passed");
+
+  // TEST 23: An M1 analyzer failure cannot leak the higher-timeframe BUY as an actionable signal.
+  reset();
+  state.precisionEntryResult = { success: false, status: "INVALID_M1_DATA", signal: "NO TRADE", error: "Invalid M1 candles" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence" } }, res);
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(res.body.direction, null);
+  console.log("Test 23 passed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
