@@ -147,7 +147,7 @@ function backtest(signals) { return { success: true, signals }; }
     [100, 104, 99, 103]
   ]);
   const result = simulateSweepStructureTrades(data, backtest([
-    signal("BULLISH", 1), signal("BULLISH", 2)
+    signal("BULLISH", 1), { ...signal("BULLISH", 2), sweepIndex: 1, structureIndex: 2, breakerConfirmationIndex: 2 }
   ]));
   assert.strictEqual(result.statistics.tradesExecuted, 2);
   assert.strictEqual(result.statistics.wins, 1);
