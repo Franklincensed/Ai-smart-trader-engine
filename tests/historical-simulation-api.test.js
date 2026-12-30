@@ -592,6 +592,60 @@ function reset() {
   );
   console.log("Test 43 passed");
 
+
+  // TEST 44: Lifecycle details and OHLC evidence include retest and rejection candles.
+  reset();
+  const candidate44 = state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0];
+  Object.assign(candidate44, {
+    invalidationIndex: 12, invalidationDatetime: makeCandles()[12].datetime,
+    retestIndex: 13, retestDatetime: makeCandles()[13].datetime,
+    rejectionIndex: 14, rejectionDatetime: makeCandles()[14].datetime,
+    rejectionClose: 101.25, rejectionTiming: "REJECTION_AFTER_SWEEP_AT_OR_BEFORE_STRUCTURE",
+    candidateKey: "BEARISH:8:10:12"
+  });
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  const candidateResult44 = res.body.breakerChronologyDetails[0].candidates[0];
+  assert.strictEqual(candidateResult44.rejectionIndex, 14);
+  assert.strictEqual(candidateResult44.rejectionDatetime, makeCandles()[14].datetime);
+  assert.strictEqual(candidateResult44.rejectionTiming, "REJECTION_AFTER_SWEEP_AT_OR_BEFORE_STRUCTURE");
+  assert.ok(res.body.breakerChronologyDetails[0].candleEvidence.some(item => item.index === 14));
+  console.log("Test 44 passed");
+
+  // TEST 45: Repeated walk-forward snapshots for one sweep do not count as reuse across independent sweep events.
+  reset();
+  state.backtestResult.snapshots.push({
+    ...state.backtestResult.snapshots[0], asOfIndex: 16,
+    breakerChronologyDiagnostics: JSON.parse(JSON.stringify(state.backtestResult.snapshots[0].breakerChronologyDiagnostics))
+  });
+  const candidate45 = state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0];
+  Object.assign(candidate45, { candidateKey: "BEARISH:8:10:12" });
+  state.backtestResult.snapshots[1].breakerChronologyDiagnostics.candidates[0].candidateKey = "BEARISH:8:10:12";
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  assert.strictEqual(res.body.breakerChronologyDetails[0].candidates[0].reusedAcrossSweepEvents, false);
+  assert.deepStrictEqual(res.body.breakerChronologyDetails[1].candidates[0].observedSweepIndices, [12]);
+  console.log("Test 45 passed");
+
+  // TEST 46: The same source Breaker across two distinct sweep indices is explicitly marked as reused.
+  reset();
+  const snapshot46 = {
+    ...state.backtestResult.snapshots[0], asOfIndex: 20,
+    breakerChronologyDiagnostics: JSON.parse(JSON.stringify(state.backtestResult.snapshots[0].breakerChronologyDiagnostics))
+  };
+  snapshot46.breakerChronologyDiagnostics.sweepIndex = 18;
+  snapshot46.breakerChronologyDiagnostics.structureIndex = 19;
+  snapshot46.breakerChronologyDiagnostics.candidates[0].candidateKey = "BEARISH:8:10:12";
+  state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0].candidateKey = "BEARISH:8:10:12";
+  state.backtestResult.snapshots.push(snapshot46);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  for (const detail of res.body.breakerChronologyDetails) {
+    assert.strictEqual(detail.candidates[0].reusedAcrossSweepEvents, true);
+    assert.deepStrictEqual(detail.candidates[0].observedSweepIndices, [12, 18]);
+  }
+  console.log("Test 46 passed");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
