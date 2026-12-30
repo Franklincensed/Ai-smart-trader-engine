@@ -1347,3 +1347,66 @@ function analyzeWithStubbedStructureEvents(events) {
   assert.match(result.breakerReason, /occurred before or at structure confirmation/);
   console.log("Test 61 passed");
 }
+
+
+// TEST 62: Breaker chronology diagnostics distinguish source displacement before the sweep, after structure, and inside the valid window.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [
+      eligibleBearishBreaker({ originIndex: 7, displacementIndex: 9 }),
+      eligibleBearishBreaker({ originIndex: 14, displacementIndex: 15 }),
+      eligibleBearishBreaker({ originIndex: 11, displacementIndex: 12 })
+    ] } },
+    10, 13
+  );
+  assert.deepStrictEqual(result.breakerChronologyDiagnostics.chronologyCounts, {
+    DISPLACEMENT_AT_OR_BEFORE_SWEEP: 1,
+    DISPLACEMENT_AFTER_STRUCTURE: 1,
+    CHRONOLOGY_QUALIFIED: 1
+  });
+  console.log("Test 62 passed");
+}
+
+// TEST 63: Chronology diagnostics preserve each candidate's source indices and invalidation index.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [
+      eligibleBearishBreaker({
+        originIndex: 8,
+        displacementIndex: 12,
+        invalidation: { index: 16 },
+        originalOrderBlockDirection: "BULLISH"
+      })
+    ] } },
+    10, 13
+  );
+  assert.deepStrictEqual(result.breakerChronologyDiagnostics.candidates[0], {
+    direction: "BEARISH",
+    originalOrderBlockDirection: "BULLISH",
+    originIndex: 8,
+    displacementIndex: 12,
+    invalidationIndex: 16,
+    status: "REJECTION_CONFIRMED",
+    chronologyStatus: "CHRONOLOGY_QUALIFIED"
+  });
+  console.log("Test 63 passed");
+}
+
+// TEST 64: Invalid source indices are counted separately and cannot qualify a Breaker.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [
+      eligibleBearishBreaker({ originIndex: 12, displacementIndex: 12 }),
+      eligibleBearishBreaker({ originIndex: null, displacementIndex: 12 })
+    ] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.deepStrictEqual(result.breakerChronologyDiagnostics.chronologyCounts, {
+    INVALID_SOURCE_INDICES: 2
+  });
+  console.log("Test 64 passed");
+}
