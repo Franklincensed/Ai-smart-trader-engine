@@ -7,16 +7,15 @@ on:
     paths:
       - "lib/telegram-alerts.js"
       - "api/market-data.js"
-      - "tests/telegram-alert-api.test.js"
-      - "api/market-data.js"
-      - "tests/telegram-alert-api.test.js"
       - "tests/telegram-alerts.test.js"
       - "tests/telegram-alert-api.test.js"
       - ".github/workflows/telegram-alert-tests.yml"
   pull_request:
     paths:
       - "lib/telegram-alerts.js"
+      - "api/market-data.js"
       - "tests/telegram-alerts.test.js"
+      - "tests/telegram-alert-api.test.js"
       - ".github/workflows/telegram-alert-tests.yml"
   workflow_dispatch:
 
