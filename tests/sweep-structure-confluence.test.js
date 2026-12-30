@@ -1204,6 +1204,7 @@ function analyzeWithStubbedStructureEvents(events) {
     "BEARISH_BREAK",
     "BEARISH_BOS"
   ]);
+  console.log("DEBUG TEST 52", JSON.stringify(result));
   assert.strictEqual(result.structureIndex, 17);
   assert.strictEqual(result.structure.event, "BEARISH_BOS");
   assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
