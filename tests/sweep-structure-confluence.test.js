@@ -7,7 +7,8 @@ const {
   evaluateSweepStructureConfluence,
   evaluateSweepStructureFVGConfluence,
   evaluateSweepStructureOrderBlockConfluence,
-  evaluateSweepStructureBreakerBlockConfluence
+  evaluateSweepStructureBreakerBlockConfluence,
+  evaluateSweepStructureBreakerBlockConfluenceAsOf
 } = require("../lib/sweep-structure-confluence");
 const { analyzeFVG } = require("../lib/fvg");
 const { analyzeBreakerBlocks } = require("../lib/breaker-blocks");
@@ -1015,4 +1016,102 @@ function realBearishBreakerFixture() {
   assert.strictEqual(result.orderBlockClusterSize, 1);
   assert.deepStrictEqual(result.overlappingOrderBlocks, []);
   console.log("Test 46 passed");
+}
+
+
+// Historical fixture: breaker retests first, then rejects at candle 25.
+function realBreakerAsOfFixture() {
+  const candles = realBearishBreakerFixture();
+  candles[22] = { open: 100.8, high: 101, low: 99.6, close: 100.5 };
+  candles[23] = { open: 100.4, high: 100.8, low: 100.2, close: 100.5 };
+  candles[24] = { open: 100.4, high: 100.8, low: 100.2, close: 100.5 };
+  candles.push(
+    { open: 100.8, high: 101, low: 99.6, close: 99.8 },
+    { open: 99.8, high: 100.2, low: 99.5, close: 99.9 }
+  );
+  return candles;
+}
+function realBreakerBase() {
+  return evaluateSweepStructureFVGConfluence(
+    bearishSweep, structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(19)]), 18, 20
+  );
+}
+
+// TEST 47: At candle 24, a retested breaker without rejection is not confirmed.
+{
+  const candles = realBreakerAsOfFixture();
+  const result = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    realBreakerBase(), candles, 18, 20, 24
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.strictEqual(result.breakerStatus, "AWAITING_BREAKER_CONFIRMATION");
+  assert.strictEqual(result.breakerAsOfIndex, 24);
+  assert.strictEqual(result.breakerConfirmationIndex, null);
+  console.log("Test 47 passed");
+}
+
+// TEST 48: The breaker becomes confirmed only when its later rejection candle is included.
+{
+  const candles = realBreakerAsOfFixture();
+  const result = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    realBreakerBase(), candles, 18, 20, 25
+  );
+  assert.strictEqual(result.breakerConfirmed, true);
+  assert.strictEqual(result.breakerConfirmationIndex, 25);
+  assert.strictEqual(result.breakerAsOfIndex, 25);
+  assert.strictEqual(result.breakerBlock.rejection.index, 25);
+  console.log("Test 48 passed");
+}
+
+// TEST 49: Future candles in the supplied array cannot leak into an earlier as-of decision.
+{
+  const candles = realBreakerAsOfFixture();
+  candles.push(
+    { open: 150, high: 180, low: 120, close: 170 },
+    { open: 170, high: 190, low: 160, close: 185 }
+  );
+  const beforeRejection = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    realBreakerBase(), candles, 18, 20, 24
+  );
+  const atRejection = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    realBreakerBase(), candles, 18, 20, 25
+  );
+  assert.strictEqual(beforeRejection.breakerConfirmed, false);
+  assert.strictEqual(beforeRejection.breakerConfirmationIndex, null);
+  assert.strictEqual(atRejection.breakerConfirmed, true);
+  assert.strictEqual(atRejection.breakerConfirmationIndex, 25);
+  console.log("Test 49 passed");
+}
+
+// TEST 50: Appending extreme later candles does not rewrite the recorded historical confirmation index.
+{
+  const candles = realBreakerAsOfFixture();
+  const baseline = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    realBreakerBase(), candles, 18, 20, 25
+  );
+  const extended = candles.concat([
+    { open: 40, high: 45, low: 35, close: 42 },
+    { open: 42, high: 50, low: 38, close: 48 }
+  ]);
+  const after = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    realBreakerBase(), extended, 18, 20, 25
+  );
+  assert.strictEqual(after.breakerConfirmed, true);
+  assert.strictEqual(after.breakerConfirmationIndex, baseline.breakerConfirmationIndex);
+  assert.strictEqual(after.breakerBlock.invalidation.index, baseline.breakerBlock.invalidation.index);
+  assert.strictEqual(after.breakerBlock.retest.index, baseline.breakerBlock.retest.index);
+  assert.strictEqual(after.breakerBlock.rejection.index, baseline.breakerBlock.rejection.index);
+  console.log("Test 50 passed");
+}
+
+// TEST 51: An as-of index beyond available history fails closed.
+{
+  const candles = realBreakerAsOfFixture();
+  const result = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    realBreakerBase(), candles, 18, 20, candles.length
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.strictEqual(result.breakerStatus, "BREAKER_UNAVAILABLE");
+  console.log("Test 51 passed");
 }
