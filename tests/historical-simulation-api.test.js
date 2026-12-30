@@ -243,7 +243,7 @@ function reset() {
   await handler({ method: "GET", query: { mode: "unknown", symbol: "XAU/USD" } }, res);
   assert.strictEqual(res.statusCode, 400);
   res = response();
-  await handler({ method: "GET", query: { mode: "historical-simulation", symbol: "EUR/USD", interval: "5min" } }, res);
+  await handler({ method: "GET", query: { mode: "historical-simulation", symbol: "FAKE/USD", interval: "5min" } }, res);
   assert.strictEqual(res.statusCode, 400);
   console.log("Test 11 passed");
 
