@@ -1123,15 +1123,19 @@ function analyzeWithStubbedStructureEvents(events) {
   const candles = flatCandles(16 + events.length);
   const dependencyStubs = {
     "../lib/liquidity": {
-      analyzeLiquidity: input => ({
+      analyzeLiquidity: input => {
+        console.log("DEBUG liquidity", input.length);
+        return {
         success: true,
         liquidity: { sweeps: input.length === 16 ? [bearishSweep] : [] }
-      })
+      };
+      }
     },
     "../lib/market-structure": {
       analyzeMarketStructure: input => {
         const entry = events[input.length - 17] || "NONE";
         const event = typeof entry === "string" ? entry : entry.event;
+        console.log("DEBUG structure", input.length, event);
         const direction = event.startsWith("BULLISH")
           ? "BULLISH"
           : event.startsWith("BEARISH")
@@ -1152,18 +1156,24 @@ function analyzeWithStubbedStructureEvents(events) {
       }
     },
     "../lib/fvg": {
-      analyzeFVG: () => ({
+      analyzeFVG: () => {
+        console.log("DEBUG fvg");
+        return {
         success: true,
         fairValueGaps: { all: [] },
         statistics: { totalFVGs: 0 }
-      })
+      };
+      }
     },
     "../lib/order-blocks": {
-      analyzeOrderBlocks: () => ({
+      analyzeOrderBlocks: () => {
+        console.log("DEBUG orderblocks");
+        return {
         success: true,
         orderBlocks: { all: [] },
         statistics: { atr: 1 }
-      })
+      };
+      }
     },
     "../lib/breaker-blocks": {
       analyzeBreakerBlocks: () => ({
