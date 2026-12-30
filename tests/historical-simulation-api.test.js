@@ -329,7 +329,7 @@ function reset() {
   // TEST 18: Unsupported symbols cannot trigger five provider requests.
   reset();
   res = response();
-  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "EUR/USD" } }, res);
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "FAKE/USD" } }, res);
   assert.strictEqual(res.statusCode, 400);
   assert.strictEqual(state.marketCalls.length, 0);
   console.log("Test 18 passed");
