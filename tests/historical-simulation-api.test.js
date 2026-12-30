@@ -538,6 +538,60 @@ function reset() {
   assert.strictEqual(state.marketCalls.length, 0);
   console.log("Test 38 passed");
 
+  // TEST 39: Opt-in chronology details map source, sweep, invalidation and structure indices to historical candles.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "1h", includeBreakerChronologyDetails: "true" } }, res);
+  const evidence39 = res.body.breakerChronologyDetails[0].candleEvidence;
+  assert.deepStrictEqual(evidence39.map(candle => candle.index), [8, 10, 12, 14]);
+  assert.strictEqual(evidence39.find(candle => candle.index === 8).datetime, makeCandles()[8].datetime);
+  console.log("Test 39 passed");
+
+  // TEST 40: Candle evidence exposes the original OHLC values without recalculation or rounding.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  const candle40 = res.body.breakerChronologyDetails[0].candleEvidence.find(item => item.index === 10);
+  assert.deepStrictEqual(
+    { open: candle40.open, high: candle40.high, low: candle40.low, close: candle40.close },
+    { open: 100, high: 102, low: 98, close: 101 }
+  );
+  console.log("Test 40 passed");
+
+  // TEST 41: Repeated candidate references produce one candle-evidence record per unique index.
+  reset();
+  state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates.push({
+    ...state.backtestResult.snapshots[0].breakerChronologyDiagnostics.candidates[0]
+  });
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  const indices41 = res.body.breakerChronologyDetails[0].candleEvidence.map(item => item.index);
+  assert.deepStrictEqual(indices41, [8, 10, 12, 14]);
+  console.log("Test 41 passed");
+
+  // TEST 42: Missing, negative and out-of-range diagnostic indices are safely omitted from candle evidence.
+  reset();
+  const diagnostics42 = state.backtestResult.snapshots[0].breakerChronologyDiagnostics;
+  diagnostics42.sweepIndex = 1000;
+  diagnostics42.structureIndex = -1;
+  diagnostics42.candidates[0].originIndex = null;
+  diagnostics42.candidates[0].displacementIndex = 1001;
+  diagnostics42.candidates[0].invalidationIndex = -5;
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "true" } }, res);
+  assert.deepStrictEqual(res.body.breakerChronologyDetails[0].candleEvidence, []);
+  console.log("Test 42 passed");
+
+  // TEST 43: Historical report mode includes the same source candle evidence when explicitly requested.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "historical-simulation-report", symbols: "GBP/USD", intervals: "1h",
+    limit: "1", includeBreakerChronologyDetails: "true"
+  } }, res);
+  assert.deepStrictEqual(
+    res.body.results[0].breakerChronologyDetails[0].candleEvidence.map(item => item.index),
+    [8, 10, 12, 14]
+  );
+  console.log("Test 43 passed");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
