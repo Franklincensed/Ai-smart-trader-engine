@@ -459,3 +459,79 @@ function controlledAnalyzer(confirmedAt = 17) {
   assert.strictEqual(sweep.reclaimDistanceATR, 0.2);
   console.log("Test 29 passed");
 }
+
+
+// TEST 30: Base-confirmed snapshots retain the separate Breaker status and rejection reason.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({
+      success: true,
+      status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true,
+      breakerConfirmed: false,
+      breakerStatus: "AWAITING_BREAKER_CONFIRMATION",
+      breakerReason: "No same-direction Breaker Block completed invalidation, retest and rejection after the structure confirmation"
+    })
+  });
+  assert.strictEqual(result.snapshots[0].status, "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK");
+  assert.strictEqual(result.snapshots[0].breakerStatus, "AWAITING_BREAKER_CONFIRMATION");
+  assert.match(result.snapshots[0].breakerReason, /invalidation, retest and rejection/);
+  console.log("Test 30 passed");
+}
+
+// TEST 31: Breaker status and reason counts account for every evaluated snapshot.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(17), {
+    analyzer: prefix => ({
+      success: true,
+      status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true,
+      breakerConfirmed: false,
+      breakerStatus: prefix.length === 15 ? "BREAKER_UNAVAILABLE" : "AWAITING_BREAKER_CONFIRMATION",
+      breakerReason: prefix.length === 15 ? "Breaker Block analysis is unavailable" : "No eligible rejection yet"
+    })
+  });
+  assert.deepStrictEqual(result.statistics.breakerStatusCounts, {
+    BREAKER_UNAVAILABLE: 1,
+    AWAITING_BREAKER_CONFIRMATION: 2
+  });
+  assert.deepStrictEqual(result.statistics.breakerReasonCounts, {
+    "Breaker Block analysis is unavailable": 1,
+    "No eligible rejection yet": 2
+  });
+  assert.strictEqual(Object.values(result.statistics.breakerStatusCounts).reduce((a, b) => a + b, 0), 3);
+  assert.strictEqual(Object.values(result.statistics.breakerReasonCounts).reduce((a, b) => a + b, 0), 3);
+  console.log("Test 31 passed");
+}
+
+// TEST 32: Missing Breaker diagnostics use explicit fallback buckets.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({ success: true, status: "NO_SWEEP", confirmed: false })
+  });
+  assert.deepStrictEqual(result.statistics.breakerStatusCounts, { NO_BREAKER_STATUS: 2 });
+  assert.deepStrictEqual(result.statistics.breakerReasonCounts, { NO_BREAKER_REASON: 2 });
+  console.log("Test 32 passed");
+}
+
+// TEST 33: Breaker diagnostics do not change full-sequence signal emission or de-duplication.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(21), {
+    analyzer: prefix => ({
+      success: true,
+      status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true,
+      breakerConfirmed: prefix.length >= 18,
+      breakerStatus: prefix.length >= 18 ? "CONFIRMED_BREAKER_BLOCK" : "AWAITING_BREAKER_CONFIRMATION",
+      breakerReason: prefix.length >= 18 ? "Later rejection confirmed" : "Waiting for later rejection",
+      direction: "BEARISH",
+      sweepIndex: 15,
+      structureIndex: 16,
+      breakerConfirmationIndex: prefix.length >= 18 ? 17 : null
+    })
+  });
+  assert.strictEqual(result.signals.length, 1);
+  assert.strictEqual(result.statistics.fullSequenceConfirmations, 1);
+  assert.strictEqual(result.statistics.breakerStatusCounts.CONFIRMED_BREAKER_BLOCK, 4);
+  console.log("Test 33 passed");
+}
