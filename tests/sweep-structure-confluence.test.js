@@ -1269,3 +1269,77 @@ function analyzeWithStubbedStructureEvents(events) {
   assert.strictEqual(result.confirmed, false);
   console.log("Test 56 passed");
 }
+
+
+// TEST 52: No same-direction invalidated source block is reported distinctly.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [eligibleBearishBreaker({ direction: "BULLISH" })] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.strictEqual(result.breakerStatus, "AWAITING_BREAKER_CONFIRMATION");
+  assert.match(result.breakerReason, /No same-direction Breaker Block/);
+  console.log("Test 52 passed");
+}
+
+// TEST 53: Same-direction Breakers outside the sweep-to-structure source window are diagnosed.
+{
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [
+      eligibleBearishBreaker({ originIndex: 8, displacementIndex: 9 }),
+      eligibleBearishBreaker({ originIndex: 13, displacementIndex: 14 })
+    ] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.match(result.breakerReason, /none have source displacement after the sweep/);
+  console.log("Test 53 passed");
+}
+
+// TEST 54: A qualifying source block awaiting a post-invalidation retest is identified.
+{
+  const breaker = eligibleBearishBreaker({
+    status: "WAITING_FOR_RETEST", retest: null, rejection: null
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.match(result.breakerReason, /awaiting a zone retest after invalidation/);
+  console.log("Test 54 passed");
+}
+
+// TEST 55: A retested qualifying source block without rejection is identified.
+{
+  const breaker = eligibleBearishBreaker({
+    status: "RETESTED", rejection: null
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.match(result.breakerReason, /has been retested but has not confirmed rejection/);
+  console.log("Test 55 passed");
+}
+
+// TEST 56: A rejection at or before structure confirmation is identified as too early.
+{
+  const breaker = eligibleBearishBreaker({
+    retest: { index: 12 }, rejection: { index: 13, close: 14.2 }
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.match(result.breakerReason, /occurred before or at structure confirmation/);
+  console.log("Test 56 passed");
+}
