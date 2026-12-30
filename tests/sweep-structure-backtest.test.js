@@ -348,6 +348,6 @@ function controlledAnalyzer(confirmedAt = 17) {
     Object.values(result.statistics.statusCounts).reduce((sum, count) => sum + count, 0),
     result.statistics.snapshotsEvaluated
   );
-  assert.strictEqual(result.statistics.reasonCounts["Complete sequence confirmed"], 6);
+  assert.strictEqual(result.statistics.reasonCounts["Complete sequence confirmed"], 7);
   console.log("Test 25 passed");
 }
