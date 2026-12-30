@@ -267,3 +267,87 @@ function controlledAnalyzer(confirmedAt = 17) {
   console.log("Test 20 passed");
 }
 
+ 
+// TEST 21: Reason counts distinguish different explanations hidden under one status.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(20), {
+    analyzer: prefix => ({
+      success: true,
+      status: "AWAITING_STRUCTURE_CONFIRMATION",
+      confirmed: false,
+      reason: prefix.length <= 17 ? "No structure event yet" : "First structure break is not BOS or CHOCH"
+    })
+  });
+  assert.deepStrictEqual(result.statistics.reasonCounts, {
+    "No structure event yet": 3,
+    "First structure break is not BOS or CHOCH": 3
+  });
+  console.log("Test 21 passed");
+}
+
+// TEST 22: Structure event type and broken price level are retained in each diagnostic snapshot.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({
+      success: true,
+      status: "AWAITING_STRUCTURE_CONFIRMATION",
+      confirmed: false,
+      reason: "Initial directional break observed",
+      structure: { event: "BULLISH_BREAK", brokenLevel: 101.25 }
+    })
+  });
+  assert.strictEqual(result.snapshots[0].structureEvent, "BULLISH_BREAK");
+  assert.strictEqual(result.snapshots[0].brokenLevel, 101.25);
+  assert.strictEqual(result.snapshots[0].reason, "Initial directional break observed");
+  console.log("Test 22 passed");
+}
+
+// TEST 23: Missing diagnostic reasons are grouped under NO_REASON.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({ success: true, status: "NO_SWEEP", confirmed: false })
+  });
+  assert.deepStrictEqual(result.statistics.reasonCounts, { NO_REASON: 2 });
+  console.log("Test 23 passed");
+}
+
+// TEST 24: Failure snapshots preserve their analyzer reason for data-quality diagnosis.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({
+      success: false,
+      status: "ANALYSIS_DATA_INVALID",
+      reason: "Invalid completed candle sequence"
+    })
+  });
+  assert.strictEqual(result.snapshots[0].reason, "Invalid completed candle sequence");
+  assert.deepStrictEqual(result.statistics.reasonCounts, {
+    "Invalid completed candle sequence": 2
+  });
+  console.log("Test 24 passed");
+}
+
+// TEST 25: Diagnostic fields do not alter signal de-duplication or status totals.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(21), {
+    analyzer: prefix => ({
+      success: true,
+      status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true,
+      breakerConfirmed: prefix.length >= 18,
+      direction: "BEARISH",
+      sweepIndex: 15,
+      structureIndex: 16,
+      breakerConfirmationIndex: prefix.length >= 18 ? 17 : null,
+      reason: "Complete sequence confirmed",
+      structure: { event: "BEARISH_CHOCH", brokenLevel: 99.5 }
+    })
+  });
+  assert.strictEqual(result.signals.length, 1);
+  assert.strictEqual(
+    Object.values(result.statistics.statusCounts).reduce((sum, count) => sum + count, 0),
+    result.statistics.snapshotsEvaluated
+  );
+  assert.strictEqual(result.statistics.reasonCounts["Complete sequence confirmed"], 6);
+  console.log("Test 25 passed");
+}
