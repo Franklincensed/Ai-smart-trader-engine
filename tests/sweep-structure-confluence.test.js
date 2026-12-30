@@ -1124,7 +1124,6 @@ function analyzeWithStubbedStructureEvents(events) {
   const dependencyStubs = {
     "../lib/liquidity": {
       analyzeLiquidity: input => {
-        console.log("DEBUG liquidity", input.length);
         return {
         success: true,
         liquidity: { sweeps: input.length === 16 ? [bearishSweep] : [] }
@@ -1135,7 +1134,6 @@ function analyzeWithStubbedStructureEvents(events) {
       analyzeMarketStructure: input => {
         const entry = events[input.length - 17] || "NONE";
         const event = typeof entry === "string" ? entry : entry.event;
-        console.log("DEBUG structure", input.length, event);
         const direction = event.startsWith("BULLISH")
           ? "BULLISH"
           : event.startsWith("BEARISH")
@@ -1157,17 +1155,15 @@ function analyzeWithStubbedStructureEvents(events) {
     },
     "../lib/fvg": {
       analyzeFVG: () => {
-        console.log("DEBUG fvg");
         return {
         success: true,
-        fairValueGaps: { all: [] },
+        fairValueGaps: { all: [], unfilled: [], partiallyFilled: [] },
         statistics: { totalFVGs: 0 }
       };
       }
     },
     "../lib/order-blocks": {
       analyzeOrderBlocks: () => {
-        console.log("DEBUG orderblocks");
         return {
         success: true,
         orderBlocks: { all: [] },
@@ -1214,7 +1210,6 @@ function analyzeWithStubbedStructureEvents(events) {
     "BEARISH_BREAK",
     "BEARISH_BOS"
   ]);
-  console.log("DEBUG TEST 52", JSON.stringify(result));
   assert.strictEqual(result.structureIndex, 17);
   assert.strictEqual(result.structure.event, "BEARISH_BOS");
   assert.strictEqual(result.status, "AWAITING_FVG_CONFIRMATION");
