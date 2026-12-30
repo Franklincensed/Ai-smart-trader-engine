@@ -13,7 +13,9 @@ const state = {
   multiTimeframeCalls: [],
   precisionEntryResult: null,
   precisionEntryCalls: [],
-  synchronizedCandles: null
+  synchronizedCandles: null,
+  auditResult: { success: true, method: "TEST_AUDIT", snapshots: [], summary: {} },
+  auditCalls: []
 };
 
 const originalLoad = Module._load;
@@ -57,6 +59,14 @@ Module._load = function(request, parent, isMain) {
         success: true, asOfTimestamp: Date.UTC(2026, 0, 1),
         candlesByTimeframe: state.synchronizedCandles || candles
       })
+    };
+  }
+  if (request === "../lib/order-block-breaker-audit") {
+    return {
+      buildOrderBlockBreakerAudit: (...args) => {
+        state.auditCalls.push(args);
+        return state.auditResult;
+      }
     };
   }
   if (request === "../lib/m1-precision-entry") {
@@ -142,6 +152,8 @@ function reset() {
     riskReward: 2, minimumRiskReward: 2
   };
   state.synchronizedCandles = null;
+  state.auditCalls = [];
+  state.auditResult = { success: true, method: "TEST_AUDIT", snapshots: [], summary: {} };
   state.multiTimeframeResult = {
     success: true,
     status: "MULTI_TIMEFRAME_CONFLUENCE_CONFIRMED",
@@ -688,6 +700,55 @@ function reset() {
   assert.strictEqual(lifecycle49.rejectionIndex, 14);
   assert.strictEqual(lifecycle49.rejectionConfirmationTiming, "CONFIRMED_ON_AS_OF_CANDLE");
   console.log("Test 49 passed");
+
+  // TEST 50: The Order Block/Breaker audit is omitted by default and performs no extra analysis.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation" } }, res);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(res.body, "orderBlockBreakerAudit"), false);
+  assert.strictEqual(state.auditCalls.length, 0);
+  console.log("Test 50 passed");
+
+  // TEST 51: The opt-in historical endpoint exposes the audit using the same completed candles and backtest.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "historical-simulation", includeOrderBlockBreakerAudit: "true"
+  } }, res);
+  assert.deepStrictEqual(res.body.orderBlockBreakerAudit, state.auditResult);
+  assert.strictEqual(state.auditCalls.length, 1);
+  assert.strictEqual(state.auditCalls[0][0].length, 15);
+  assert.strictEqual(state.auditCalls[0][1], state.backtestResult);
+  console.log("Test 51 passed");
+
+  // TEST 52: Historical report mode passes the opt-in audit through to each requested market/timeframe.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "historical-simulation-report", symbols: "GBP/USD", intervals: "1h",
+    limit: "1", includeOrderBlockBreakerAudit: "true"
+  } }, res);
+  assert.deepStrictEqual(res.body.results[0].orderBlockBreakerAudit, state.auditResult);
+  assert.strictEqual(state.auditCalls.length, 1);
+  assert.strictEqual(state.auditCalls[0][0].length, 15);
+  console.log("Test 52 passed");
+
+  // TEST 53: Invalid audit flags are rejected before any provider request.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "historical-simulation", includeOrderBlockBreakerAudit: "yes"
+  } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  assert.strictEqual(state.auditCalls.length, 0);
+  console.log("Test 53 passed");
+
+  // TEST 54: An explicit false audit flag preserves the default response shape.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "historical-simulation-report", symbols: "GBP/USD", intervals: "1h",
+    limit: "1", includeOrderBlockBreakerAudit: "false"
+  } }, res);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(res.body.results[0], "orderBlockBreakerAudit"), false);
+  assert.strictEqual(state.auditCalls.length, 0);
+  console.log("Test 54 passed");
 
 })().catch(error => {
   console.error(error);
