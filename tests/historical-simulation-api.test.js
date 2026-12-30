@@ -27,7 +27,7 @@ Module._load = function(request, parent, isMain) {
           ? state.marketResultSequence[index]
           : state.marketResult;
       },
-      allowedSymbols: ["XAU/USD"],
+      allowedSymbols: ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "EUR/JPY", "GBP/JPY", "BTC/USD", "ETH/USD"],
       allowedIntervals: ["1min", "5min", "15min", "1h", "4h"]
     };
   }
@@ -114,7 +114,7 @@ function reset() {
     riskRewardComparison: {
       method: "SAME_WALK_FORWARD_SIGNALS_AND_EXECUTION_DATA_PER_RR_VARIANT",
       riskRewardMultiples: [2, 3, 4, 5],
-      results: [2, 3, 4, 5].map(riskReward => ({ riskReward, statistics: { tradesExecuted: 1 } }))
+      results: [2, 3, 4, 5].map(riskReward => ({ riskReward, statistics: { tradesExecuted: 1, wins: 1, losses: 0, breakeven: 0, winRatePercent: 100, totalPnl: 2, averagePnl: 2, averageRealizedR: 2 } }))
     },
     intrabarData: { status: "INTRABAR_COVERAGE_COMPLETE", coveredIndices: [2] }
   };
@@ -415,6 +415,69 @@ function reset() {
   assert.strictEqual(res.statusCode, 400);
   assert.strictEqual(state.marketCalls.length, 0);
   console.log("Test 28 passed");
+
+
+  // TEST 29: Default report universe is 60 pairs and each request is bounded to five sequential combinations.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.pagination.totalCombinations, 60);
+  assert.strictEqual(res.body.pagination.returned, 5);
+  assert.strictEqual(res.body.pagination.nextOffset, 5);
+  assert.strictEqual(res.body.pagination.isComplete, false);
+  assert.strictEqual(state.marketCalls.length, 5);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.interval), ["1min", "5min", "15min", "1h", "4h"]);
+  console.log("Test 29 passed");
+
+  // TEST 30: Custom symbols and intervals form the expected Cartesian product and complete on the final page.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", symbols: "XAU/USD,EUR/USD", intervals: "5min,1h", limit: "4", offset: "0" } }, res);
+  assert.strictEqual(res.body.pagination.totalCombinations, 4);
+  assert.strictEqual(res.body.pagination.returned, 4);
+  assert.strictEqual(res.body.pagination.nextOffset, null);
+  assert.strictEqual(res.body.pagination.isComplete, true);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.symbol + ":" + call.interval), ["XAU/USD:5min", "XAU/USD:1h", "EUR/USD:5min", "EUR/USD:1h"]);
+  console.log("Test 30 passed");
+
+  // TEST 31: Unsupported symbols and intervals are rejected before any provider request.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", symbols: "XAU/USD,FAKE/USD" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", intervals: "5min,2min" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 31 passed");
+
+  // TEST 32: Invalid pagination is rejected before any provider request.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", limit: "6" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", offset: "-1" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 32 passed");
+
+  // TEST 33: Page aggregates combine per-pair trade counts and weighted statistics for every RR variant.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", symbols: "XAU/USD,EUR/USD", intervals: "5min,1h", limit: "4", riskRewardMultiples: "2,3" } }, res);
+  assert.strictEqual(res.body.aggregates.length, 2);
+  assert.strictEqual(res.body.aggregates[0].combinationsIncluded, 4);
+  assert.strictEqual(res.body.aggregates[0].tradesExecuted, 4);
+  assert.strictEqual(res.body.aggregates[0].wins, 4);
+  assert.strictEqual(res.body.aggregates[0].winRatePercent, 100);
+  assert.strictEqual(res.body.aggregates[0].totalPnl, 8);
+  assert.strictEqual(res.body.aggregates[0].averageRealizedR, 2);
+  assert.strictEqual(res.body.aggregates[1].riskReward, 3);
+  console.log("Test 33 passed");
 
 })().catch(error => {
   console.error(error);
