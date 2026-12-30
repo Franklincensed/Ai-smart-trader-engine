@@ -13,8 +13,6 @@ on:
       - "scripts/automated-market-scan.js"
       - "tests/automated-market-scan.test.js"
       - ".github/workflows/automated-market-scan.yml"
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 concurrency:
