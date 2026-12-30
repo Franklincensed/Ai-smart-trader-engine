@@ -314,3 +314,23 @@ function backtest(signals) { return { success: true, signals }; }
   assert.strictEqual(result.status, "INVALID_CANDLES");
   console.log("Test 25 passed");
 }
+
+
+// TEST 26: Executed historical trades retain the signal's setup evidence without changing execution.
+{
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 99, 110]]);
+  const setupEvidence = {
+    asOfIndex: 1,
+    sweep: { type: "BULLISH_SSL_SWEEP", index: 0 },
+    structure: { event: "BULLISH_BOS", brokenLevel: 100, index: 1 },
+    fvg: { formedAtIndex: 1 },
+    orderBlock: { originIndex: 0, displacementIndex: 1 },
+    breakerBlock: { invalidationIndex: 1, retestIndex: 1, rejectionIndex: 1 }
+  };
+  const result = simulateSweepStructureTrades(data, backtest([{ ...signal(), setupEvidence }]));
+  assert.strictEqual(result.trades.length, 1);
+  assert.deepStrictEqual(result.trades[0].setupEvidence, setupEvidence);
+  assert.strictEqual(result.trades[0].entryIndex, 2);
+  assert.strictEqual(result.trades[0].exitReason, "TAKE_PROFIT");
+  console.log("Test 26 passed");
+}
