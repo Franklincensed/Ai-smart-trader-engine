@@ -285,10 +285,13 @@ async function handleTelegramTestWebhook(req, res) {
 
 module.exports = async (req, res) => {
   if (req.method === "POST") {
-    if (req.body?.mode !== "telegram-alert") {
-      return res.status(405).json({ success: false, error: "Method not allowed" });
+    if (req.body?.mode === "telegram-alert") {
+      return handleTelegramAlertWebhook(req, res);
     }
-    return handleTelegramAlertWebhook(req, res);
+    if (req.body?.mode === "telegram-test") {
+      return handleTelegramTestWebhook(req, res);
+    }
+    return res.status(405).json({ success: false, error: "Method not allowed" });
   }
   if (req.method !== "GET") {
     return res.status(405).json({ success: false, error: "Method not allowed" });
