@@ -535,3 +535,59 @@ function controlledAnalyzer(confirmedAt = 17) {
   assert.strictEqual(result.statistics.breakerStatusCounts.CONFIRMED_BREAKER_BLOCK, 4);
   console.log("Test 33 passed");
 }
+
+
+// TEST 34: Walk-forward snapshots retain source chronology candidates for each as-of decision.
+{
+  const diagnostics = {
+    sweepIndex: 14,
+    structureIndex: 16,
+    sameDirectionBreakerCount: 2,
+    chronologyCounts: {
+      DISPLACEMENT_AT_OR_BEFORE_SWEEP: 1,
+      CHRONOLOGY_QUALIFIED: 1
+    },
+    candidates: [
+      { originIndex: 8, displacementIndex: 12, chronologyStatus: "DISPLACEMENT_AT_OR_BEFORE_SWEEP" },
+      { originIndex: 15, displacementIndex: 16, chronologyStatus: "CHRONOLOGY_QUALIFIED" }
+    ]
+  };
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({
+      success: true,
+      status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true,
+      breakerConfirmed: false,
+      breakerStatus: "AWAITING_BREAKER_CONFIRMATION",
+      breakerReason: "Source chronology needs inspection",
+      breakerChronologyDiagnostics: diagnostics
+    })
+  });
+  assert.deepStrictEqual(result.snapshots[0].breakerChronologyDiagnostics, diagnostics);
+  console.log("Test 34 passed");
+}
+
+// TEST 35: Chronology status totals aggregate candidate classifications without creating signals.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(17), {
+    analyzer: prefix => ({
+      success: true,
+      status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true,
+      breakerConfirmed: false,
+      breakerStatus: "AWAITING_BREAKER_CONFIRMATION",
+      breakerReason: "Source chronology needs inspection",
+      breakerChronologyDiagnostics: {
+        chronologyCounts: prefix.length === 15
+          ? { DISPLACEMENT_AT_OR_BEFORE_SWEEP: 1 }
+          : { DISPLACEMENT_AT_OR_BEFORE_SWEEP: 1, CHRONOLOGY_QUALIFIED: 1 }
+      }
+    })
+  });
+  assert.deepStrictEqual(result.statistics.breakerChronologyStatusCounts, {
+    DISPLACEMENT_AT_OR_BEFORE_SWEEP: 3,
+    CHRONOLOGY_QUALIFIED: 2
+  });
+  assert.strictEqual(result.signals.length, 0);
+  console.log("Test 35 passed");
+}
