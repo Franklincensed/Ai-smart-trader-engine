@@ -1271,7 +1271,7 @@ function analyzeWithStubbedStructureEvents(events) {
 }
 
 
-// TEST 52: No same-direction invalidated source block is reported distinctly.
+// TEST 57: No same-direction invalidated source block is reported distinctly.
 {
   const result = evaluateSweepStructureBreakerBlockConfluence(
     readyBearishFvgResultForBreaker(),
@@ -1281,10 +1281,10 @@ function analyzeWithStubbedStructureEvents(events) {
   assert.strictEqual(result.breakerConfirmed, false);
   assert.strictEqual(result.breakerStatus, "AWAITING_BREAKER_CONFIRMATION");
   assert.match(result.breakerReason, /No same-direction Breaker Block/);
-  console.log("Test 52 passed");
+  console.log("Test 57 passed");
 }
 
-// TEST 53: Same-direction Breakers outside the sweep-to-structure source window are diagnosed.
+// TEST 58: Same-direction Breakers outside the sweep-to-structure source window are diagnosed.
 {
   const result = evaluateSweepStructureBreakerBlockConfluence(
     readyBearishFvgResultForBreaker(),
@@ -1296,10 +1296,10 @@ function analyzeWithStubbedStructureEvents(events) {
   );
   assert.strictEqual(result.breakerConfirmed, false);
   assert.match(result.breakerReason, /none have source displacement after the sweep/);
-  console.log("Test 53 passed");
+  console.log("Test 58 passed");
 }
 
-// TEST 54: A qualifying source block awaiting a post-invalidation retest is identified.
+// TEST 59: A qualifying source block awaiting a post-invalidation retest is identified.
 {
   const breaker = eligibleBearishBreaker({
     status: "WAITING_FOR_RETEST", retest: null, rejection: null
@@ -1311,10 +1311,10 @@ function analyzeWithStubbedStructureEvents(events) {
   );
   assert.strictEqual(result.breakerConfirmed, false);
   assert.match(result.breakerReason, /awaiting a zone retest after invalidation/);
-  console.log("Test 54 passed");
+  console.log("Test 59 passed");
 }
 
-// TEST 55: A retested qualifying source block without rejection is identified.
+// TEST 60: A retested qualifying source block without rejection is identified.
 {
   const breaker = eligibleBearishBreaker({
     status: "RETESTED", rejection: null
@@ -1326,10 +1326,10 @@ function analyzeWithStubbedStructureEvents(events) {
   );
   assert.strictEqual(result.breakerConfirmed, false);
   assert.match(result.breakerReason, /has been retested but has not confirmed rejection/);
-  console.log("Test 55 passed");
+  console.log("Test 60 passed");
 }
 
-// TEST 56: A rejection at or before structure confirmation is identified as too early.
+// TEST 61: A rejection at or before structure confirmation is identified as too early.
 {
   const breaker = eligibleBearishBreaker({
     displacementIndex: 11,
@@ -1344,5 +1344,5 @@ function analyzeWithStubbedStructureEvents(events) {
   );
   assert.strictEqual(result.breakerConfirmed, false);
   assert.match(result.breakerReason, /occurred before or at structure confirmation/);
-  console.log("Test 56 passed");
+  console.log("Test 61 passed");
 }
