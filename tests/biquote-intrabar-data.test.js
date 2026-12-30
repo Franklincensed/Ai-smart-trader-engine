@@ -153,10 +153,10 @@ function backtest() { return { success: true, signals: [signal()] }; }
   console.log("Test 12 passed");
 
 
-  // TEST 13: The adapter refuses a parent timeframe it cannot map safely.
+  // TEST 13: The adapter refuses an unknown parent timeframe.
   const unsupportedInterval = await getBiquoteLowerTimeframeCandles(
     "XAU/USD", parentCandles(), [2],
-    { parentInterval: "15min", fetchImpl: fetchMock(childBars()) }
+    { parentInterval: "30min", fetchImpl: fetchMock(childBars()) }
   );
   assert.strictEqual(unsupportedInterval.status, "UNSUPPORTED_PARENT_INTERVAL");
   console.log("Test 13 passed");

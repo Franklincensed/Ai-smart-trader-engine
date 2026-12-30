@@ -102,12 +102,15 @@ function reset() {
   assert.strictEqual(state.simulationCalls[0][3].parentInterval, "5min");
   console.log("Test 1 passed");
 
-  // TEST 2: Historical mode rejects intervals that the M1 resolver does not support.
+  // TEST 2: Historical mode analyses the requested M15 candles and selects its own history cap.
   reset();
   res = response();
   await handler({ method: "GET", query: { mode: "historical-simulation", interval: "15min" } }, res);
-  assert.strictEqual(res.statusCode, 400);
-  assert.strictEqual(state.marketCalls.length, 0);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].interval, "15min");
+  assert.strictEqual(state.marketCalls[0].options.limit, 192);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "15min");
+  assert.strictEqual(res.body.analysisTimeframe, "15min");
   console.log("Test 2 passed");
 
   // TEST 3: Historical simulation can use stale completed bars but labels their freshness.
