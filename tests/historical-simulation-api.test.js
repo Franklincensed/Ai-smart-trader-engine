@@ -105,7 +105,20 @@ function reset() {
     success: true,
     method: "EXPANDING_WINDOW_COMPLETED_CANDLES",
     lookAheadProtected: true,
-    statistics: { snapshotsEvaluated: 1, fullSequenceConfirmations: 1 }
+    statistics: { snapshotsEvaluated: 1, fullSequenceConfirmations: 1 },
+    snapshots: [{
+      asOfIndex: 15, datetime: "2026-01-01 01:15:00",
+      status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      breakerChronologyDiagnostics: {
+        sweepIndex: 12, structureIndex: 14, sameDirectionBreakerCount: 1,
+        chronologyCounts: { DISPLACEMENT_AT_OR_BEFORE_SWEEP: 1 },
+        candidates: [{
+          direction: "BEARISH", originalOrderBlockDirection: "BULLISH",
+          originIndex: 8, displacementIndex: 10, invalidationIndex: 12,
+          status: "INVALID_SOURCE", chronologyStatus: "DISPLACEMENT_AT_OR_BEFORE_SWEEP"
+        }]
+      }
+    }]
   };
   state.simulationResult = {
     success: true,
@@ -478,6 +491,52 @@ function reset() {
   assert.strictEqual(res.body.aggregates[0].averageRealizedR, 2);
   assert.strictEqual(res.body.aggregates[1].riskReward, 3);
   console.log("Test 33 passed");
+
+
+  // TEST 34: Opt-in chronology details expose candidate source indices without changing backtest statistics.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "1h", includeBreakerChronologyDetails: "true" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.breakerChronologyDetails.length, 1);
+  assert.strictEqual(res.body.breakerChronologyDetails[0].sweepIndex, 12);
+  assert.strictEqual(res.body.breakerChronologyDetails[0].structureIndex, 14);
+  assert.strictEqual(res.body.breakerChronologyDetails[0].candidates[0].originIndex, 8);
+  assert.strictEqual(res.body.breakerChronologyDetails[0].candidates[0].displacementIndex, 10);
+  assert.strictEqual(res.body.breakerChronologyDetails[0].candidates[0].chronologyStatus, "DISPLACEMENT_AT_OR_BEFORE_SWEEP");
+  assert.strictEqual(res.body.backtest.statistics.fullSequenceConfirmations, 1);
+  console.log("Test 34 passed");
+
+  // TEST 35: Chronology candidate details remain omitted by default.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "1h" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(res.body, "breakerChronologyDetails"), false);
+  console.log("Test 35 passed");
+
+  // TEST 36: Invalid chronology-detail flags are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", includeBreakerChronologyDetails: "yes" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 36 passed");
+
+  // TEST 37: Historical report mode includes opt-in chronology candidate details.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "historical-simulation-report", symbols: "GBP/USD", intervals: "1h",
+    limit: "1", includeBreakerChronologyDetails: "true"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.results[0].breakerChronologyDetails.length, 1);
+  assert.strictEqual(res.body.results[0].breakerChronologyDetails[0].candidates[0].displacementIndex, 10);
+  console.log("Test 37 passed");
+
+  // TEST 38: Invalid report chronology-detail flags are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", includeBreakerChronologyDetails: "1" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 38 passed");
 
 })().catch(error => {
   console.error(error);
