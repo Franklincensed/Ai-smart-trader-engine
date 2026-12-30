@@ -15,6 +15,8 @@ on:
       - "tests/multi-timeframe-historical-simulation.test.js"
       - "lib/multi-timeframe-confluence.js"
       - "tests/multi-timeframe-confluence.test.js"
+      - "lib/m1-precision-entry.js"
+      - "tests/m1-precision-entry.test.js"
       - ".github/workflows/biquote-intrabar-data-tests.yml"
   pull_request:
     paths:
@@ -47,3 +49,5 @@ jobs:
         run: node tests/multi-timeframe-historical-simulation.test.js
       - name: Run multi-timeframe confluence tests
         run: node tests/multi-timeframe-confluence.test.js
+      - name: Run M1 precision entry tests
+        run: node tests/m1-precision-entry.test.js

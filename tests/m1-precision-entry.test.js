@@ -1,0 +1,81 @@
+const assert = require("assert");
+const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
+
+function candles(count = 20) {
+  return Array.from({ length: count }, (_, i) => ({
+    datetime: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+    open: 100, high: 101, low: 99, close: 100
+  }));
+}
+function analyzers(direction = "BULLISH", options = {}) {
+  return {
+    liquidity: data => data.length === 16 ? { success: true, liquidity: { sweeps: [{
+      type: direction === "BULLISH" ? "BULLISH_SSL_SWEEP" : "BEARISH_BSL_SWEEP",
+      confirmedByClose: true, sweepLow: 98, sweepHigh: 102, liquidityLevel: 99
+    }] } } : { success: true, liquidity: { sweeps: [] } },
+    marketStructure: data => data.length === 18 ? { success: true, marketStructure: {
+      structureEvent: direction === "BULLISH" ? "BULLISH_CHOCH" : "BEARISH_CHOCH"
+    } } : { success: true, marketStructure: { structureEvent: "NONE" } },
+    fvg: () => ({ success: true, fairValueGaps: { all: [{
+      direction, formedAtIndex: 17, top: 100.5, bottom: 99.5, midpoint: 100,
+      status: "UNFILLED"
+    }] } }),
+    ...options
+  };
+}
+
+// TEST 1: A bullish sweep, later bullish CHOCH, and bullish POI rejection produce a BUY plan.
+{
+  const data = candles();
+  data[19] = { ...data[19], open: 100, high: 101, low: 99.5, close: 100.4 };
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: analyzers() });
+  assert.strictEqual(result.signal, "BUY");
+  assert.strictEqual(result.status, "M1_PRECISION_ENTRY_CONFIRMED");
+  assert.strictEqual(result.entry, 100.4);
+  assert.strictEqual(result.stopLoss, 98);
+  assert.strictEqual(result.takeProfit, 105.2);
+  assert.strictEqual(result.riskReward, 2);
+  console.log("Test 1 passed");
+}
+
+// TEST 2: A bearish sweep, later bearish CHOCH, and bearish POI rejection produce a SELL plan.
+{
+  const data = candles();
+  data[19] = { ...data[19], open: 100.2, high: 100.5, low: 99, close: 99.6 };
+  const result = analyzeM1PrecisionEntry(data, { direction: "BEARISH", analyzers: analyzers("BEARISH") });
+  assert.strictEqual(result.signal, "SELL");
+  assert.strictEqual(result.stopLoss, 102);
+  assert.strictEqual(result.takeProfit, 94.8);
+  assert.strictEqual(result.riskReward, 2);
+  console.log("Test 2 passed");
+}
+
+// TEST 3: A sweep without a later aligned structure shift cannot create an entry.
+{
+  const data = candles();
+  const mocks = analyzers();
+  mocks.marketStructure = () => ({ success: true, marketStructure: { structureEvent: "NONE" } });
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.status, "M1_STRUCTURE_SHIFT_NOT_CONFIRMED");
+  console.log("Test 3 passed");
+}
+
+// TEST 4: A missing POI retest/rejection cannot create an entry.
+{
+  const data = candles();
+  data[19] = { ...data[19], open: 100.5, high: 101, low: 100.4, close: 100.8 };
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: analyzers() });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.status, "M1_POI_REJECTION_NOT_CONFIRMED");
+  console.log("Test 4 passed");
+}
+
+// TEST 5: A sweep opposite to the confirmed higher-timeframe direction is rejected.
+{
+  const data = candles();
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: analyzers("BEARISH") });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.status, "M1_SWEEP_NOT_CONFIRMED");
+  console.log("Test 5 passed");
+}
