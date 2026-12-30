@@ -428,3 +428,34 @@ function controlledAnalyzer(confirmedAt = 17) {
   }
   console.log("Test 28 passed");
 }
+
+
+// TEST 29: Preserve the actual liquidity engine sweep fields in audit evidence.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(17), {
+    analyzer: prefix => ({
+      success: true, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: prefix.length >= 16, breakerConfirmed: prefix.length >= 16,
+      direction: "BEARISH", sweepIndex: 14, structureIndex: 15,
+      breakerConfirmationIndex: prefix.length >= 16 ? 15 : null,
+      sweep: {
+        type: "BEARISH_BSL_SWEEP", liquidityLevel: 105.25,
+        sweepHigh: 106.1, close: 104.8, rejectionStrength: "STRONG",
+        reclaimDistance: 0.45, reclaimDistanceATR: 0.2,
+        closeLocation: 0.15, bodySizeATR: 0.8
+      },
+      structure: { event: "BEARISH_CHOCH", brokenLevel: 102 },
+      fvg: { direction: "BEARISH", top: 103, bottom: 101, midpoint: 102, gapSize: 2, formedAtIndex: 15, status: "UNFILLED" },
+      orderBlock: { direction: "BEARISH", zone: { high: 104, low: 102, midpoint: 103 }, originIndex: 14, displacementIndex: 15 },
+      breakerBlock: { direction: "BEARISH", zone: { high: 104, low: 102, midpoint: 103 }, originIndex: 14, displacementIndex: 15, invalidation: { index: 15 }, retest: { index: 15 }, rejection: { index: 15 } }
+    })
+  });
+  const sweep = result.signals[0].setupEvidence.sweep;
+  assert.strictEqual(sweep.price, 105.25);
+  assert.strictEqual(sweep.level, 105.25);
+  assert.strictEqual(sweep.liquidityLevel, 105.25);
+  assert.strictEqual(sweep.sweepHigh, 106.1);
+  assert.strictEqual(sweep.rejectionStrength, "STRONG");
+  assert.strictEqual(sweep.reclaimDistanceATR, 0.2);
+  console.log("Test 29 passed");
+}
