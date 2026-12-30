@@ -6,6 +6,8 @@ on:
       - "lib/biquote-intrabar-data.js"
       - "lib/biquote-historical-simulation.js"
       - "lib/historical-trade-simulator.js"
+      - "api/market-data.js"
+      - "tests/historical-simulation-api.test.js"
       - "tests/biquote-intrabar-data.test.js"
       - ".github/workflows/biquote-intrabar-data-tests.yml"
   pull_request:
