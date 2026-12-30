@@ -10,6 +10,7 @@ const {
   evaluateSweepStructureBreakerBlockConfluence
 } = require("../lib/sweep-structure-confluence");
 const { analyzeFVG } = require("../lib/fvg");
+const { analyzeBreakerBlocks } = require("../lib/breaker-blocks");
 
 function flatCandles(length = 20) {
   return Array.from({ length }, () => ({
@@ -797,4 +798,107 @@ function eligibleBearishBreaker(overrides = {}) {
   assert.strictEqual(result.confirmed, false);
   assert.strictEqual(result.breakerConfirmed, false);
   console.log("Test 36 passed");
+}
+
+
+// Real Breaker Block engine fixture: bullish source OB invalidates, then price retests and rejects it.
+function realBearishBreakerFixture() {
+  const candles = Array.from({ length: 25 }, () => ({
+    open: 100, high: 101, low: 99, close: 100
+  }));
+  candles[16] = { open: 100, high: 102, low: 99, close: 100 };
+  candles[19] = { open: 100.5, high: 101, low: 99.5, close: 100 };
+  candles[20] = { open: 100, high: 103.2, low: 99.8, close: 103 };
+  candles[21] = { open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[22] = { open: 100.8, high: 101, low: 99.6, close: 99.8 };
+  candles[23] = { open: 99.8, high: 100.2, low: 99.5, close: 99.9 };
+  candles[24] = { open: 99.8, high: 100.2, low: 99.5, close: 99.9 };
+  return candles;
+}
+
+// TEST 37: The real Breaker Block engine output is accepted by the confluence evaluator.
+{
+  const candles = realBearishBreakerFixture();
+  const breakerAnalysis = analyzeBreakerBlocks(candles);
+  assert.strictEqual(breakerAnalysis.success, true);
+  assert.strictEqual(breakerAnalysis.breakerBlocks.all.length, 1);
+  const base = evaluateSweepStructureFVGConfluence(
+    bearishSweep, structure("BEARISH_BOS", "BEARISH", "STRONG"),
+    fvgAnalysis([bearishFVG(19)]), 18, 20
+  );
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    base, breakerAnalysis, 18, 20
+  );
+  assert.strictEqual(result.breakerConfirmed, true);
+  assert.strictEqual(result.breakerBlock, breakerAnalysis.breakerBlocks.all[0]);
+  assert.strictEqual(result.breakerBlock.invalidation.index, 21);
+  assert.strictEqual(result.breakerBlock.retest.index, 22);
+  assert.strictEqual(result.breakerBlock.rejection.index, 22);
+  console.log("Test 37 passed");
+}
+
+// TEST 38: Appending later candles cannot change the historical breaker lifecycle indices.
+{
+  const baseline = realBearishBreakerFixture();
+  const extended = baseline.concat([
+    { open: 99.8, high: 100.2, low: 99.5, close: 99.9 },
+    { open: 99.7, high: 100.1, low: 99.4, close: 99.8 }
+  ]);
+  const before = analyzeBreakerBlocks(baseline).breakerBlocks.all[0];
+  const after = analyzeBreakerBlocks(extended).breakerBlocks.all[0];
+  assert.strictEqual(after.invalidation.index, before.invalidation.index);
+  assert.strictEqual(after.retest.index, before.retest.index);
+  assert.strictEqual(after.rejection.index, before.rejection.index);
+  console.log("Test 38 passed");
+}
+
+// TEST 39: When several valid breakers qualify, the earliest rejection is selected deterministically.
+{
+  const later = eligibleBearishBreaker({
+    originIndex: 10, displacementIndex: 11,
+    invalidation: { index: 15 }, retest: { index: 17 },
+    rejection: { index: 18, close: 14.1 }
+  });
+  const earlier = eligibleBearishBreaker({
+    originIndex: 11, displacementIndex: 12,
+    invalidation: { index: 14 }, retest: { index: 15 },
+    rejection: { index: 16, close: 14.2 }
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [later, earlier] } }, 10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, true);
+  assert.strictEqual(result.breakerBlock, earlier);
+  console.log("Test 39 passed");
+}
+
+// TEST 40: A malformed breaker zone cannot be used as confirmation.
+{
+  const malformed = eligibleBearishBreaker({
+    zone: { high: 14, low: 15, midpoint: 14.5 }
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [malformed] } }, 10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.strictEqual(result.breakerStatus, "AWAITING_BREAKER_CONFIRMATION");
+  console.log("Test 40 passed");
+}
+
+// TEST 41: Missing or malformed breaker analysis fails closed without changing base confirmation.
+{
+  const base = readyBearishFvgResultForBreaker();
+  const missing = evaluateSweepStructureBreakerBlockConfluence(base, null, 10, 13);
+  const malformed = evaluateSweepStructureBreakerBlockConfluence(
+    base, { success: true, breakerBlocks: { all: null } }, 10, 13
+  );
+  assert.strictEqual(missing.breakerStatus, "BREAKER_UNAVAILABLE");
+  assert.strictEqual(malformed.breakerStatus, "BREAKER_UNAVAILABLE");
+  assert.strictEqual(missing.confirmed, true);
+  assert.strictEqual(malformed.confirmed, true);
+  assert.strictEqual(missing.breakerConfirmed, false);
+  assert.strictEqual(malformed.breakerConfirmed, false);
+  console.log("Test 41 passed");
 }
