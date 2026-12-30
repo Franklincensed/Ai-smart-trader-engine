@@ -122,6 +122,31 @@ async function getBinanceCandles(symbol, interval) {
     };
   }
 
+  // Validate the raw kline structure before reading array positions or
+  // converting values. Malformed provider rows must fail closed as data
+  // errors instead of throwing an unexpected runtime exception.
+  const requiredKlineIndexes = [0, 1, 2, 3, 4, 5, 6];
+
+  if (
+    data.some(candle =>
+      !Array.isArray(candle) ||
+      candle.length < 7 ||
+      requiredKlineIndexes.some(index =>
+        candle[index] === null ||
+        candle[index] === undefined ||
+        (typeof candle[index] !== "number" &&
+          typeof candle[index] !== "string") ||
+        (typeof candle[index] === "string" &&
+          candle[index].trim() === "")
+      )
+    )
+  ) {
+    return {
+      success: false,
+      error: "Invalid Binance candle values"
+    };
+  }
+
   const now = Date.now();
 
   const candles = data.map(candle => ({
@@ -160,6 +185,9 @@ async function getBinanceCandles(symbol, interval) {
 
     if (
       candle.open <= 0 ||
+      candle.high <= 0 ||
+      candle.low <= 0 ||
+      candle.close <= 0 ||
       candle.high < candle.low ||
       candle.open > candle.high ||
       candle.open < candle.low ||
@@ -169,6 +197,18 @@ async function getBinanceCandles(symbol, interval) {
       return {
         success: false,
         error: "Invalid Binance OHLC data"
+      };
+    }
+
+    if (
+      !Number.isSafeInteger(candle.openTime) ||
+      !Number.isSafeInteger(candle.closeTime) ||
+      candle.openTime < 0 ||
+      candle.closeTime < 0
+    ) {
+      return {
+        success: false,
+        error: "Invalid Binance candle timestamps"
       };
     }
 
@@ -519,7 +559,8 @@ module.exports = async (req, res) => {
     if (
       marketData.isValid !== true ||
       marketData.freshness !== "FRESH" ||
-      dataQuality.hasMissingCandles !== false
+      dataQuality.hasMissingCandles !== false ||
+      dataQuality.allCandlesValid !== true
     ) {
       return res.status(200).json({
         success: false,
@@ -533,9 +574,19 @@ module.exports = async (req, res) => {
       });
     }
 
-    const completedCandles = (
-      market.values || []
-    ).filter(
+    if (!Array.isArray(market.values)) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNRELIABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        reason: "Provider candle values are malformed",
+        dataQuality
+      });
+    }
+
+    const completedCandles = market.values.filter(
       candle => candle.isOpen !== true
     );
 

@@ -1,0 +1,485 @@
+const assert = require("assert");
+const Module = require("module");
+
+const state = {
+  marketResult: null,
+  marketResultSequence: null,
+  backtestResult: null,
+  simulationResult: null,
+  marketCalls: [],
+  backtestCalls: [],
+  simulationCalls: [],
+  multiTimeframeResult: null,
+  multiTimeframeCalls: [],
+  precisionEntryResult: null,
+  precisionEntryCalls: [],
+  synchronizedCandles: null
+};
+
+const originalLoad = Module._load;
+Module._load = function(request, parent, isMain) {
+  if (request === "../lib/biquote-market-data") {
+    return {
+      getBiquoteMarketData: async (symbol, interval, options) => {
+        const index = state.marketCalls.length;
+        state.marketCalls.push({ symbol, interval, options });
+        return state.marketResultSequence
+          ? state.marketResultSequence[index]
+          : state.marketResult;
+      },
+      allowedSymbols: ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "EUR/JPY", "GBP/JPY", "BTC/USD", "ETH/USD"],
+      allowedIntervals: ["1min", "5min", "15min", "1h", "4h"]
+    };
+  }
+  if (request === "../lib/sweep-structure-backtest") {
+    return {
+      backtestSweepStructureConfluence: candles => {
+        state.backtestCalls.push(candles);
+        return state.backtestResult;
+      }
+    };
+  }
+  if (request === "../lib/biquote-historical-simulation") {
+    return {
+      simulateSweepStructureTradesWithBiquoteData: async (...args) => {
+        state.simulationCalls.push(args);
+        return state.simulationResult;
+      }
+    };
+  }
+  if (request === "../lib/multi-timeframe-confluence") {
+    return {
+      analyzeMultiTimeframeConfluence: candles => {
+        state.multiTimeframeCalls.push(candles);
+        return state.multiTimeframeResult;
+      },
+      synchronizeCandles: candles => ({
+        success: true, asOfTimestamp: Date.UTC(2026, 0, 1),
+        candlesByTimeframe: state.synchronizedCandles || candles
+      })
+    };
+  }
+  if (request === "../lib/m1-precision-entry") {
+    return {
+      analyzeM1PrecisionEntry: (candles, options) => {
+        state.precisionEntryCalls.push({ candles, options });
+        return state.precisionEntryResult;
+      }
+    };
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+const apiPath = require.resolve("../api/market-data");
+delete require.cache[apiPath];
+const handler = require("../api/market-data");
+Module._load = originalLoad;
+
+function makeCandles(count = 15) {
+  return Array.from({ length: count }, (_, index) => ({
+    datetime: new Date(Date.UTC(2026, 0, 1, 0, index * 5)).toISOString().replace("T", " ").slice(0, 19),
+    open: 100, high: 102, low: 98, close: 101,
+    isOpen: false
+  }));
+}
+function response() {
+  return {
+    statusCode: null,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+}
+function reset() {
+  state.marketResultSequence = null;
+  state.marketResult = {
+    status: 200,
+    body: {
+      success: true,
+      values: makeCandles(),
+      dataQuality: { hasMissingCandles: false, allCandlesValid: true },
+      marketData: { freshness: "STALE", dataDelaySeconds: 5000, latestCandle: "2026-01-01 01:10:00" }
+    }
+  };
+  state.backtestResult = {
+    success: true,
+    method: "EXPANDING_WINDOW_COMPLETED_CANDLES",
+    lookAheadProtected: true,
+    statistics: { snapshotsEvaluated: 1, fullSequenceConfirmations: 1 }
+  };
+  state.simulationResult = {
+    success: true,
+    status: "SIMULATION_COMPLETE",
+    trades: [{ exitReason: "TAKE_PROFIT_LOWER_TIMEFRAME" }],
+    riskRewardComparison: {
+      method: "SAME_WALK_FORWARD_SIGNALS_AND_EXECUTION_DATA_PER_RR_VARIANT",
+      riskRewardMultiples: [2, 3, 4, 5],
+      results: [2, 3, 4, 5].map(riskReward => ({ riskReward, statistics: { tradesExecuted: 1, wins: 1, losses: 0, breakeven: 0, winRatePercent: 100, totalPnl: 2, averagePnl: 2, averageRealizedR: 2 } }))
+    },
+    intrabarData: { status: "INTRABAR_COVERAGE_COMPLETE", coveredIndices: [2] }
+  };
+  state.marketCalls = [];
+  state.backtestCalls = [];
+  state.simulationCalls = [];
+  state.multiTimeframeCalls = [];
+  state.precisionEntryCalls = [];
+  state.precisionEntryResult = {
+    success: true, status: "M1_PRECISION_ENTRY_CONFIRMED", signal: "BUY",
+    direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104,
+    riskReward: 2, minimumRiskReward: 2
+  };
+  state.synchronizedCandles = null;
+  state.multiTimeframeResult = {
+    success: true,
+    status: "MULTI_TIMEFRAME_CONFLUENCE_CONFIRMED",
+    signal: "BUY",
+    direction: "BULLISH",
+    analysisTimeframes: ["4h", "1h", "15min", "5min", "1min"],
+    asOfTimestamp: Date.UTC(2026, 0, 1),
+    timeframeResults: {},
+    reason: "All five timeframes align",
+    limitations: []
+  };
+}
+
+(async () => {
+  // TEST 1: Historical mode fetches 5m candles, backtests, then invokes Biquote M1 simulation.
+  reset();
+  let res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", symbol: "XAU/USD", interval: "5min" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "HISTORICAL_SIMULATION_COMPLETE");
+  assert.strictEqual(state.marketCalls[0].interval, "5min");
+  assert.strictEqual(state.marketCalls[0].options.limit, 288);
+  assert.strictEqual(state.backtestCalls[0].length, 15);
+  assert.strictEqual(state.simulationCalls[0][0], "XAU/USD");
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "5min");
+  console.log("Test 1 passed");
+
+  // TEST 2: Historical mode analyses the requested M15 candles and selects its own history cap.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "15min" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].interval, "15min");
+  assert.strictEqual(state.marketCalls[0].options.limit, 192);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "15min");
+  assert.strictEqual(res.body.analysisTimeframe, "15min");
+  console.log("Test 2 passed");
+
+  // TEST 3: Historical simulation can use stale completed bars but labels their freshness.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.marketData.freshness, "STALE");
+  assert.strictEqual(res.body.marketData.historicalSimulation, true);
+  assert.strictEqual(res.body.status, "HISTORICAL_SIMULATION_COMPLETE");
+  console.log("Test 3 passed");
+
+  // TEST 4: Missing parent candles fail closed before the backtest.
+  reset();
+  state.marketResult.body.dataQuality.hasMissingCandles = true;
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "HISTORICAL_DATA_FAILED_INTEGRITY");
+  assert.strictEqual(state.backtestCalls.length, 0);
+  console.log("Test 4 passed");
+
+  // TEST 5: Fewer than 15 completed candles fail closed.
+  reset();
+  state.marketResult.body.values = makeCandles(14);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "HISTORICAL_DATA_FAILED_INTEGRITY");
+  console.log("Test 5 passed");
+
+  // TEST 6: A forming candle is excluded before historical analysis.
+  reset();
+  state.marketResult.body.values = [...makeCandles(15), { ...makeCandles(1)[0], isOpen: true }];
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(state.backtestCalls[0].length, 15);
+  assert.strictEqual(res.body.dataIntegrity.liveCandlesExcluded, true);
+  console.log("Test 6 passed");
+
+  // TEST 7: Provider errors return a safe no-trade response.
+  reset();
+  state.marketResult = { status: 502, body: { success: false, error: "provider unavailable" } };
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "HISTORICAL_DATA_UNAVAILABLE");
+  assert.strictEqual(state.backtestCalls.length, 0);
+  console.log("Test 7 passed");
+
+  // TEST 8: A failed walk-forward backtest does not invoke trade simulation.
+  reset();
+  state.backtestResult = { success: false, error: "not enough data" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "BACKTEST_UNAVAILABLE");
+  assert.strictEqual(state.simulationCalls.length, 0);
+  console.log("Test 8 passed");
+
+  // TEST 9: A failed simulator is reported as unavailable, not as a completed result.
+  reset();
+  state.simulationResult = { success: false, error: "bad simulation input" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "SIMULATION_UNAVAILABLE");
+  console.log("Test 9 passed");
+
+  // TEST 10: The existing market-data mode remains backward-compatible.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "1min" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body, state.marketResult.body);
+  assert.strictEqual(state.backtestCalls.length, 0);
+  console.log("Test 10 passed");
+
+  // TEST 11: Unsupported modes and symbols are rejected.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "unknown", symbol: "XAU/USD" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", symbol: "FAKE/USD", interval: "5min" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  console.log("Test 11 passed");
+
+  // TEST 12: Non-GET requests are rejected.
+  reset();
+  res = response();
+  await handler({ method: "POST", query: {} }, res);
+  assert.strictEqual(res.statusCode, 405);
+  console.log("Test 12 passed");
+  // TEST 13: M1 historical analysis uses the M1 history cap and preserves tick-resolution mode.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "1min" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].options.limit, 300);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "1min");
+  assert.strictEqual(res.body.analysisTimeframe, "1min");
+  console.log("Test 13 passed");
+
+  // TEST 14: H1 historical analysis uses H1 candles and its documented history cap.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "1h" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].interval, "1h");
+  assert.strictEqual(state.marketCalls[0].options.limit, 168);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "1h");
+  assert.strictEqual(res.body.analysisTimeframe, "1h");
+  console.log("Test 14 passed");
+
+  // TEST 15: H4 historical analysis uses H4 candles and its documented history cap.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "4h" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].interval, "4h");
+  assert.strictEqual(state.marketCalls[0].options.limit, 180);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "4h");
+  assert.strictEqual(res.body.analysisTimeframe, "4h");
+  console.log("Test 15 passed");
+
+  // TEST 16: Multi-timeframe mode fetches all five candle sets with their individual history caps.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "XAU/USD" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls.length, 5);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.interval), ["4h", "1h", "15min", "5min", "1min"]);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.options.limit), [180, 168, 192, 288, 300]);
+  assert.strictEqual(state.multiTimeframeCalls.length, 1);
+  assert.strictEqual(state.precisionEntryCalls.length, 1);
+  assert.strictEqual(state.precisionEntryCalls[0].options.minimumRiskReward, 2);
+  assert.strictEqual(res.body.signal, "BUY");
+  assert.strictEqual(res.body.status, "MULTI_TIMEFRAME_ENTRY_CONFIRMED");
+  console.log("Test 16 passed");
+
+  // TEST 17: A reported gap on any timeframe blocks the confluence calculation.
+  reset();
+  state.marketResultSequence = Array.from({ length: 5 }, () => ({
+    status: 200,
+    body: {
+      ...state.marketResult.body,
+      values: makeCandles(),
+      dataQuality: { hasMissingCandles: false, allCandlesValid: true }
+    }
+  }));
+  state.marketResultSequence[3] = {
+    status: 200,
+    body: {
+      ...state.marketResult.body,
+      values: makeCandles(),
+      dataQuality: { hasMissingCandles: true, allCandlesValid: false }
+    }
+  };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "XAU/USD" } }, res);
+  assert.strictEqual(res.body.status, "MULTI_TIMEFRAME_DATA_UNAVAILABLE");
+  assert.strictEqual(res.body.unavailableTimeframe, "5min");
+  assert.strictEqual(state.marketCalls.length, 5);
+  assert.strictEqual(state.multiTimeframeCalls.length, 0);
+  console.log("Test 17 passed");
+
+  // TEST 18: Unsupported symbols cannot trigger five provider requests.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "FAKE/USD" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 18 passed");
+
+  // TEST 19: The API exposes a configurable 3:1 minimum risk-to-reward.
+  reset();
+  state.precisionEntryResult = { success: true, status: "M1_PRECISION_ENTRY_CONFIRMED", signal: "BUY", direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 106, riskReward: 3, minimumRiskReward: 3 };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", minimumRiskReward: "3" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.precisionEntryCalls[0].options.minimumRiskReward, 3);
+  assert.strictEqual(res.body.minimumRiskReward, 3);
+  assert.strictEqual(res.body.precisionEntry.riskReward, 3);
+  console.log("Test 19 passed");
+
+  // TEST 20: Higher-timeframe alignment alone cannot produce a trade without M1 entry confirmation.
+  reset();
+  state.precisionEntryResult = { success: true, status: "M1_SWEEP_NOT_CONFIRMED", signal: "NO TRADE", direction: null, reason: "No confirmed M1 sweep" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence" } }, res);
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(res.body.status, "M1_SWEEP_NOT_CONFIRMED");
+  console.log("Test 20 passed");
+
+  // TEST 21: A conflicting five-timeframe result prevents the M1 entry analyzer from running.
+  reset();
+  state.multiTimeframeResult = { ...state.multiTimeframeResult, signal: "NO TRADE", direction: null, status: "MULTI_TIMEFRAME_CONFLUENCE_NOT_CONFIRMED" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence" } }, res);
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(state.precisionEntryCalls.length, 0);
+  console.log("Test 21 passed");
+
+  // TEST 22: Invalid risk-to-reward configuration is rejected before provider requests.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", minimumRiskReward: "NaN" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 22 passed");
+
+  // TEST 23: An M1 analyzer failure cannot leak the higher-timeframe BUY as an actionable signal.
+  reset();
+  state.precisionEntryResult = { success: false, status: "INVALID_M1_DATA", signal: "NO TRADE", error: "Invalid M1 candles" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence" } }, res);
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(res.body.direction, null);
+  console.log("Test 23 passed");
+
+  // TEST 24: Historical simulation defaults to a shared 2:1–5:1 comparison.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.deepStrictEqual(state.simulationCalls[0][3].riskRewardMultiples, [2, 3, 4, 5]);
+  assert.deepStrictEqual(res.body.riskRewardComparison.riskRewardMultiples, [2, 3, 4, 5]);
+  assert.strictEqual(res.body.primaryRiskReward, 2);
+  console.log("Test 24 passed");
+
+  // TEST 25: A custom RR list is passed to the simulator unchanged.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min", riskRewardMultiples: "3,4,5" } }, res);
+  assert.deepStrictEqual(state.simulationCalls[0][3].riskRewardMultiples, [3, 4, 5]);
+  assert.strictEqual(res.body.primaryRiskReward, 3);
+  console.log("Test 25 passed");
+
+  // TEST 26: Invalid RR values are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", riskRewardMultiples: "2,NaN,4" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 26 passed");
+
+  // TEST 27: Duplicate RR values are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", riskRewardMultiples: "2,3,2" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 27 passed");
+
+  // TEST 28: RR values above the supported maximum are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", riskRewardMultiples: "2,21" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 28 passed");
+
+
+  // TEST 29: Default report universe is 60 pairs and each request is bounded to five sequential combinations.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.pagination.totalCombinations, 60);
+  assert.strictEqual(res.body.pagination.returned, 5);
+  assert.strictEqual(res.body.pagination.nextOffset, 5);
+  assert.strictEqual(res.body.pagination.isComplete, false);
+  assert.strictEqual(state.marketCalls.length, 5);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.interval), ["1min", "5min", "15min", "1h", "4h"]);
+  console.log("Test 29 passed");
+
+  // TEST 30: Custom symbols and intervals form the expected Cartesian product and complete on the final page.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", symbols: "XAU/USD,EUR/USD", intervals: "5min,1h", limit: "4", offset: "0" } }, res);
+  assert.strictEqual(res.body.pagination.totalCombinations, 4);
+  assert.strictEqual(res.body.pagination.returned, 4);
+  assert.strictEqual(res.body.pagination.nextOffset, null);
+  assert.strictEqual(res.body.pagination.isComplete, true);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.symbol + ":" + call.interval), ["XAU/USD:5min", "XAU/USD:1h", "EUR/USD:5min", "EUR/USD:1h"]);
+  console.log("Test 30 passed");
+
+  // TEST 31: Unsupported symbols and intervals are rejected before any provider request.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", symbols: "XAU/USD,FAKE/USD" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", intervals: "5min,2min" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 31 passed");
+
+  // TEST 32: Invalid pagination is rejected before any provider request.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", limit: "6" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", offset: "-1" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 32 passed");
+
+  // TEST 33: Page aggregates combine per-pair trade counts and weighted statistics for every RR variant.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation-report", symbols: "XAU/USD,EUR/USD", intervals: "5min,1h", limit: "4", riskRewardMultiples: "2,3" } }, res);
+  assert.strictEqual(res.body.aggregates.length, 2);
+  assert.strictEqual(res.body.aggregates[0].combinationsIncluded, 4);
+  assert.strictEqual(res.body.aggregates[0].tradesExecuted, 4);
+  assert.strictEqual(res.body.aggregates[0].wins, 4);
+  assert.strictEqual(res.body.aggregates[0].winRatePercent, 100);
+  assert.strictEqual(res.body.aggregates[0].totalPnl, 8);
+  assert.strictEqual(res.body.aggregates[0].averageRealizedR, 2);
+  assert.strictEqual(res.body.aggregates[1].riskReward, 3);
+  console.log("Test 33 passed");
+
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

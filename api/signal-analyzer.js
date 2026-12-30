@@ -4,6 +4,10 @@ const {
   allowedIntervals
 } = require("../lib/biquote-market-data");
 
+const {
+  analyzeSweepStructureConfluence
+} = require("../lib/sweep-structure-confluence");
+
 module.exports = async (req, res) => {
   if (req.method !== "GET") {
     return res.status(405).json({
@@ -145,7 +149,8 @@ module.exports = async (req, res) => {
       crt: "PENDING",
       volumeProfile: "PENDING",
       ict: "PENDING",
-      marketStructure: "PENDING"
+      marketStructure: "PENDING",
+      liquidityStructureConfluence: analyzeSweepStructureConfluence(completedCandles)
     };
 
     return res.status(200).json({

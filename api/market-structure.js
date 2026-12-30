@@ -1,5 +1,7 @@
 const {
-  getBiquoteMarketData
+  getBiquoteMarketData,
+  allowedSymbols,
+  allowedIntervals
 } = require("../lib/biquote-market-data");
 
 const {
@@ -14,8 +16,27 @@ module.exports = async (req, res) => {
     });
   }
 
-  const symbol = req.query.symbol || "XAU/USD";
-  const interval = req.query.interval || "5min";
+  const query = req.query && typeof req.query === "object"
+    ? req.query
+    : {};
+
+  const symbol = query.symbol || "XAU/USD";
+  const interval = query.interval || "5min";
+
+  // Reject malformed or unsupported requests before calling the data provider.
+  if (
+    typeof symbol !== "string" ||
+    typeof interval !== "string" ||
+    !allowedSymbols.includes(symbol) ||
+    !allowedIntervals.includes(interval)
+  ) {
+    return res.status(400).json({
+      success: false,
+      status: "INVALID_REQUEST",
+      signal: "NO TRADE",
+      error: "Unsupported or invalid market symbol or timeframe"
+    });
+  }
 
   try {
     // Retrieve market data directly from Biquote.
@@ -24,12 +45,33 @@ module.exports = async (req, res) => {
       interval
     );
 
+    // Validate the provider response envelope before reading its fields.
+    if (
+      result == null ||
+      typeof result !== "object" ||
+      result.body == null ||
+      typeof result.body !== "object" ||
+      Array.isArray(result.body)
+    ) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNAVAILABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        error: "Market data provider returned an invalid response"
+      });
+    }
+
     const market = result.body;
 
     if (result.status !== 200 || market.success !== true) {
       return res.status(200).json({
         success: false,
         status: "DATA_UNAVAILABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
         error: market.error || "Market data unavailable"
       });
     }
@@ -41,7 +83,8 @@ module.exports = async (req, res) => {
     if (
       marketData.isValid !== true ||
       marketData.freshness !== "FRESH" ||
-      dataQuality.hasMissingCandles !== false
+      dataQuality.hasMissingCandles !== false ||
+      dataQuality.allCandlesValid !== true
     ) {
       return res.status(200).json({
         success: false,
@@ -55,9 +98,26 @@ module.exports = async (req, res) => {
       });
     }
 
+    // A missing collection is empty; a non-array collection is malformed.
+    const receivedCandles = market.values == null ? [] : market.values;
+
+    if (!Array.isArray(receivedCandles)) {
+      return res.status(200).json({
+        success: false,
+        status: "DATA_UNRELIABLE",
+        signal: "NO TRADE",
+        symbol,
+        interval,
+        reason: "Market data values must be an array of candles"
+      });
+    }
+
     // Use completed candles only.
-    const completedCandles = (market.values || []).filter(
-      candle => candle.isOpen !== true
+    const liveCandleExcluded = receivedCandles.some(
+      candle => candle != null && candle.isOpen === true
+    );
+    const completedCandles = receivedCandles.filter(
+      candle => candle == null || candle.isOpen !== true
     );
 
     if (completedCandles.length < 12) {
@@ -85,10 +145,10 @@ module.exports = async (req, res) => {
       signal: "NO TRADE",
       analysis,
       dataIntegrity: {
-        passed: true,
-        candlesReceived: market.values.length,
+        passed: analysis.success === true,
+        candlesReceived: receivedCandles.length,
         completedCandlesAnalyzed: completedCandles.length,
-        liveCandleExcluded: true,
+        liveCandleExcluded,
         missingCandles: false
       }
     });
@@ -98,6 +158,9 @@ module.exports = async (req, res) => {
       success: false,
       system: "AI SMART TRADER",
       module: "MARKET STRUCTURE ENGINE",
+      signal: "NO TRADE",
+      symbol,
+      interval,
       error: "Market structure analysis failed",
       details: error.message
     });

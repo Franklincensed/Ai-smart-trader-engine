@@ -1,0 +1,30 @@
+name: Market Structure Tests
+
+on:
+  push:
+    paths:
+      - "lib/market-structure.js"
+      - "tests/market-structure.test.js"
+      - ".github/workflows/market-structure-tests.yml"
+  pull_request:
+    paths:
+      - "lib/market-structure.js"
+      - "tests/market-structure.test.js"
+      - ".github/workflows/market-structure-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run Market Structure tests
+        run: node tests/market-structure.test.js

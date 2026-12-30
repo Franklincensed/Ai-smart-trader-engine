@@ -1,0 +1,39 @@
+name: Historical Trade Simulator Tests
+
+on:
+  push:
+    branches:
+      - "historical-simulator-five-timeframes"
+    paths:
+      - "lib/historical-trade-simulator.js"
+      - "lib/biquote-historical-simulation.js"
+      - "api/market-data.js"
+      - "lib/sweep-structure-backtest.js"
+      - "tests/historical-trade-simulator.test.js"
+      - "tests/historical-simulation-api.test.js"
+      - ".github/workflows/historical-trade-simulator-tests.yml"
+  pull_request:
+    paths:
+      - "lib/historical-trade-simulator.js"
+      - "lib/biquote-historical-simulation.js"
+      - "api/market-data.js"
+      - "lib/sweep-structure-backtest.js"
+      - "tests/historical-trade-simulator.test.js"
+      - "tests/historical-simulation-api.test.js"
+      - ".github/workflows/historical-trade-simulator-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run Historical Trade Simulator tests
+        run: node tests/historical-trade-simulator.test.js
+      - name: Run historical simulation API tests
+        run: node tests/historical-simulation-api.test.js
