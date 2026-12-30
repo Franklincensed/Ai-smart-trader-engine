@@ -12,58 +12,132 @@ function validAlert(overrides = {}) {
   };
 }
 
-// TEST 1: A valid BUY alert includes validated prices, calculated RR, and the key signal context.
-{
-  const result = formatTelegramAlert(validAlert());
-  assert.strictEqual(result.success, true);
-  assert.strictEqual(result.status, "ALERT_FORMATTED");
-  assert.match(result.message, /BUY XAU\/USD/);
-  assert.match(result.message, /Risk\/Reward: 1:2\.00/);
-  assert.match(result.message, /87\.5%/);
-  assert.match(result.message, /Broker spread may differ/);
-  console.log("Test 1 passed");
-}
+(async () => {
+  // TEST 1: A valid BUY alert includes validated prices, calculated RR, and the key signal context.
+  {
+    const result = formatTelegramAlert(validAlert());
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(result.status, "ALERT_FORMATTED");
+    assert.match(result.message, /BUY XAU\\/USD/);
+    assert.match(result.message, /Risk\\/Reward: 1:2\\.00/);
+    assert.match(result.message, /87\\.5%/);
+    assert.match(result.message, /Broker spread may differ/);
+    console.log("Test 1 passed");
+  }
 
-// TEST 2: A valid SELL alert uses the same risk/reward calculation and directional price validation.
-{
-  const result = formatTelegramAlert(validAlert({
-    signal: "SELL", entry: 2000, stopLoss: 2010, takeProfit: 1970
-  }));
-  assert.strictEqual(result.success, true);
-  assert.match(result.message, /SELL XAU\/USD/);
-  assert.match(result.message, /Risk\/Reward: 1:3\.00/);
-  console.log("Test 2 passed");
-}
+  // TEST 2: A valid SELL alert uses the same risk/reward calculation and directional price validation.
+  {
+    const result = formatTelegramAlert(validAlert({
+      signal: "SELL", entry: 2000, stopLoss: 2010, takeProfit: 1970
+    }));
+    assert.strictEqual(result.success, true);
+    assert.match(result.message, /SELL XAU\\/USD/);
+    assert.match(result.message, /Risk\\/Reward: 1:3\\.00/);
+    console.log("Test 2 passed");
+  }
 
-// TEST 3: NO TRADE is deliberately skipped and never produces a notification body.
-{
-  const result = formatTelegramAlert(validAlert({ signal: "NO TRADE" }));
-  assert.strictEqual(result.success, true);
-  assert.strictEqual(result.skipped, true);
-  assert.strictEqual(result.message, null);
-  console.log("Test 3 passed");
-}
+  // TEST 3: NO TRADE is deliberately skipped and never produces a notification body.
+  {
+    const result = formatTelegramAlert(validAlert({ signal: "NO TRADE" }));
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(result.skipped, true);
+    assert.strictEqual(result.message, null);
+    console.log("Test 3 passed");
+  }
 
-// TEST 4: Invalid signal direction and inconsistent stop/target geometry fail closed.
-{
-  assert.strictEqual(formatTelegramAlert(validAlert({ signal: "HOLD" })).status, "INVALID_SIGNAL");
-  assert.strictEqual(formatTelegramAlert(validAlert({ stopLoss: 2005 })).status, "INVALID_PRICE_GEOMETRY");
-  assert.strictEqual(formatTelegramAlert(validAlert({ signal: "SELL", stopLoss: 1990, takeProfit: 2020 })).status, "INVALID_PRICE_GEOMETRY");
-  console.log("Test 4 passed");
-}
+  // TEST 4: Invalid signal direction and inconsistent stop/target geometry fail closed.
+  {
+    assert.strictEqual(formatTelegramAlert(validAlert({ signal: "HOLD" })).status, "INVALID_SIGNAL");
+    assert.strictEqual(formatTelegramAlert(validAlert({ stopLoss: 2005 })).status, "INVALID_PRICE_GEOMETRY");
+    assert.strictEqual(formatTelegramAlert(validAlert({ signal: "SELL", stopLoss: 1990, takeProfit: 2020 })).status, "INVALID_PRICE_GEOMETRY");
+    console.log("Test 4 passed");
+  }
 
-// TEST 5: Telegram credentials are required before any network request is attempted.
-{
-  let calls = 0;
-  sendTelegramAlert(validAlert(), {
-    botToken: "", chatId: "", fetch: async () => { calls++; }
-  }).then(result => {
+  // TEST 5: Telegram credentials are required before any network request is attempted.
+  {
+    let calls = 0;
+    const result = await sendTelegramAlert(validAlert(), {
+      botToken: "", chatId: "", fetch: async () => { calls++; }
+    });
     assert.strictEqual(result.success, false);
     assert.strictEqual(result.status, "TELEGRAM_NOT_CONFIGURED");
     assert.strictEqual(calls, 0);
     console.log("Test 5 passed");
-  }).catch(error => {
-    console.error(error);
-    process.exitCode = 1;
-  });
-}
+  }
+
+  // TEST 6: A successful Telegram API response sends the formatted message and returns its message ID.
+  {
+    let requestUrl = "";
+    let requestOptions = null;
+    const result = await sendTelegramAlert(validAlert(), {
+      botToken: "test-token", chatId: "12345",
+      fetch: async (url, options) => {
+        requestUrl = url;
+        requestOptions = options;
+        return { ok: true, json: async () => ({ ok: true, result: { message_id: 77 } }) };
+      }
+    });
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(result.status, "TELEGRAM_ALERT_SENT");
+    assert.strictEqual(result.messageId, 77);
+    assert.match(requestUrl, /bottest-token\\/sendMessage$/);
+    const body = JSON.parse(requestOptions.body);
+    assert.strictEqual(body.chat_id, "12345");
+    assert.strictEqual(body.parse_mode, "HTML");
+    assert.match(body.text, /BUY XAU/);
+    console.log("Test 6 passed");
+  }
+
+  // TEST 7: Telegram API rejection is reported as a send failure without exposing the bot token.
+  {
+    const result = await sendTelegramAlert(validAlert(), {
+      botToken: "private-test-token", chatId: "12345",
+      fetch: async () => ({
+        ok: false, json: async () => ({ ok: false, description: "Chat not found" })
+      })
+    });
+    assert.strictEqual(result.success, false);
+    assert.strictEqual(result.status, "TELEGRAM_SEND_FAILED");
+    assert.match(result.error, /Chat not found/);
+    assert.ok(!JSON.stringify(result).includes("private-test-token"));
+    console.log("Test 7 passed");
+  }
+
+  // TEST 8: User-controlled text is HTML-escaped and confidence is bounded to 0–100.
+  {
+    const result = formatTelegramAlert(validAlert({
+      strategy: "<script>alert('x')</script>", confidence: 150,
+      warnings: ["<b>unsafe</b> & untrusted"]
+    }));
+    assert.strictEqual(result.success, true);
+    assert.match(result.message, /&lt;script&gt;/);
+    assert.match(result.message, /100\\.0%/);
+    assert.match(result.message, /&lt;b&gt;unsafe&lt;\\/b&gt; &amp; untrusted/);
+    assert.ok(!result.message.includes("<script>"));
+    console.log("Test 8 passed");
+  }
+
+  // TEST 9: Missing market fields and non-finite or non-positive prices are rejected.
+  {
+    assert.strictEqual(formatTelegramAlert(validAlert({ symbol: "" })).status, "INVALID_MARKET");
+    assert.strictEqual(formatTelegramAlert(validAlert({ entry: Infinity })).status, "INVALID_PRICES");
+    assert.strictEqual(formatTelegramAlert(validAlert({ takeProfit: 0 })).status, "INVALID_PRICES");
+    console.log("Test 9 passed");
+  }
+
+  // TEST 10: Network exceptions return a safe failure without leaking transport details.
+  {
+    const result = await sendTelegramAlert(validAlert(), {
+      botToken: "secret-token", chatId: "12345",
+      fetch: async () => { throw new Error("private network detail"); }
+    });
+    assert.strictEqual(result.success, false);
+    assert.strictEqual(result.status, "TELEGRAM_REQUEST_FAILED");
+    assert.ok(!JSON.stringify(result).includes("private network detail"));
+    assert.ok(!JSON.stringify(result).includes("secret-token"));
+    console.log("Test 10 passed");
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
