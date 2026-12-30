@@ -120,6 +120,145 @@ function jsonResponse(body, status = 200) {
     assert.strictEqual(calls, 0);
     console.log("Test 5 passed");
   }
+
+  // TEST 6: A confirmed BUY setup reaches the protected webhook with the correct alert fields.
+  {
+    const requests = [];
+    const fetch = async (url, options) => {
+      requests.push({ url, options });
+      if (options.method === "GET") return jsonResponse(validPayload());
+      return jsonResponse({ success: true, status: "TELEGRAM_ALERT_SENT", messageId: 101 });
+    };
+    const result = await scanMarkets({
+      endpoint: "https://example.vercel.app/api/market-data",
+      webhookSecret: "test-secret", symbols: ["XAU/USD"], state: {}, fetch
+    });
+    assert.strictEqual(result.alertsSent, 1);
+    assert.strictEqual(requests.length, 2);
+    const post = requests.find(item => item.options.method === "POST");
+    assert.ok(post);
+    assert.strictEqual(post.options.headers.authorization, "Bearer test-secret");
+    const body = JSON.parse(post.options.body);
+    assert.strictEqual(body.mode, "telegram-alert");
+    assert.strictEqual(body.alert.signal, "BUY");
+    assert.strictEqual(body.alert.symbol, "XAU/USD");
+    assert.strictEqual(body.alert.interval, "1min");
+    assert.strictEqual(body.alert.entry, 2000);
+    assert.strictEqual(body.alert.stopLoss, 1990);
+    assert.strictEqual(body.alert.takeProfit, 2020);
+    assert.strictEqual(body.alert.asOfTimestamp, "2026-12-30T12:00:00.000Z");
+    console.log("Test 6 passed");
+  }
+
+  // TEST 7: A confirmed SELL setup is delivered with correctly oriented stop-loss and take-profit values.
+  {
+    const sellPayload = validPayload("XAU/USD", {
+      signal: "SELL",
+      precisionEntry: {
+        ...validPayload().precisionEntry,
+        signal: "SELL", entry: 2000, stopLoss: 2010, takeProfit: 1970
+      }
+    });
+    let postedAlert = null;
+    const fetch = async (url, options) => {
+      if (options.method === "GET") return jsonResponse(sellPayload);
+      postedAlert = JSON.parse(options.body).alert;
+      return jsonResponse({ success: true, status: "TELEGRAM_ALERT_SENT", messageId: 102 });
+    };
+    const result = await scanMarkets({
+      endpoint: "https://example.vercel.app/api/market-data",
+      webhookSecret: "test-secret", symbols: ["XAU/USD"], state: {}, fetch
+    });
+    assert.strictEqual(result.alertsSent, 1);
+    assert.strictEqual(postedAlert.signal, "SELL");
+    assert.strictEqual(postedAlert.entry, 2000);
+    assert.strictEqual(postedAlert.stopLoss, 2010);
+    assert.strictEqual(postedAlert.takeProfit, 1970);
+    console.log("Test 7 passed");
+  }
+
+  // TEST 8: Invalid entry, stop-loss, or take-profit values are rejected before webhook delivery.
+  {
+    const invalidPayloads = [
+      validPayload("XAU/USD", {
+        precisionEntry: { ...validPayload().precisionEntry, entry: 0 }
+      }),
+      validPayload("XAU/USD", {
+        precisionEntry: { ...validPayload().precisionEntry, stopLoss: 2005 }
+      }),
+      validPayload("XAU/USD", {
+        precisionEntry: { ...validPayload().precisionEntry, takeProfit: 1995 }
+      })
+    ];
+    for (const payload of invalidPayloads) {
+      let posts = 0;
+      const fetch = async (url, options) => {
+        if (options.method === "GET") return jsonResponse(payload);
+        posts++;
+        return jsonResponse({ success: true, status: "TELEGRAM_ALERT_SENT" });
+      };
+      const result = await scanMarkets({
+        endpoint: "https://example.vercel.app/api/market-data",
+        webhookSecret: "test-secret", symbols: ["XAU/USD"], state: {}, fetch
+      });
+      assert.strictEqual(result.alertsSent, 0);
+      assert.strictEqual(result.results[0].status, "REJECTED_DATA_OR_ENTRY");
+      assert.strictEqual(posts, 0);
+    }
+    console.log("Test 8 passed");
+  }
+
+  // TEST 9: Stale or gap-affected timeframe data never reaches the Telegram webhook.
+  {
+    const badPayloads = [];
+    const stale = validPayload();
+    stale.dataQuality["5min"].freshness = "STALE";
+    badPayloads.push(stale);
+    const gap = validPayload();
+    gap.dataQuality["4h"].hasMissingCandles = true;
+    badPayloads.push(gap);
+    for (const payload of badPayloads) {
+      let posts = 0;
+      const fetch = async (url, options) => {
+        if (options.method === "GET") return jsonResponse(payload);
+        posts++;
+        return jsonResponse({ success: true, status: "TELEGRAM_ALERT_SENT" });
+      };
+      const result = await scanMarkets({
+        endpoint: "https://example.vercel.app/api/market-data",
+        webhookSecret: "test-secret", symbols: ["XAU/USD"], state: {}, fetch
+      });
+      assert.strictEqual(result.alertsSent, 0);
+      assert.strictEqual(result.results[0].status, "REJECTED_DATA_OR_ENTRY");
+      assert.strictEqual(posts, 0);
+    }
+    console.log("Test 9 passed");
+  }
+
+  // TEST 10: A mismatched M1 direction or invalid analysis timestamp is rejected before delivery.
+  {
+    const mismatched = validPayload("XAU/USD", {
+      precisionEntry: { ...validPayload().precisionEntry, signal: "SELL" }
+    });
+    const invalidTimestamp = validPayload("XAU/USD", { asOfTimestamp: "not-a-date" });
+    for (const payload of [mismatched, invalidTimestamp]) {
+      let posts = 0;
+      const fetch = async (url, options) => {
+        if (options.method === "GET") return jsonResponse(payload);
+        posts++;
+        return jsonResponse({ success: true, status: "TELEGRAM_ALERT_SENT" });
+      };
+      const result = await scanMarkets({
+        endpoint: "https://example.vercel.app/api/market-data",
+        webhookSecret: "test-secret", symbols: ["XAU/USD"], state: {}, fetch
+      });
+      assert.strictEqual(result.alertsSent, 0);
+      assert.strictEqual(result.results[0].status, "REJECTED_DATA_OR_ENTRY");
+      assert.strictEqual(posts, 0);
+    }
+    console.log("Test 10 passed");
+  }
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
