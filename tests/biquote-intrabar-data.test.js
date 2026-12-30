@@ -138,7 +138,9 @@ function backtest() { return { success: true, signals: [signal()] }; }
   );
   assert.strictEqual(simulation.success, true);
   assert.strictEqual(simulation.trades[0].exitReason, "TAKE_PROFIT_LOWER_TIMEFRAME");
-  assert.strictEqual(simulation.intrabarData.status, "INTRABAR_COVERAGE_COMPLETE");
+  assert.strictEqual(simulation.intrabarData.status, "PARTIAL_INTRABAR_COVERAGE");
+  assert.deepStrictEqual(simulation.intrabarData.coveredIndices, [2]);
+  assert.deepStrictEqual(simulation.intrabarData.unresolvedIndices, [0, 1]);
   console.log("Test 11 passed");
 
   // TEST 12: Unavailable M1 data preserves stop-first fallback and reports the gap.
