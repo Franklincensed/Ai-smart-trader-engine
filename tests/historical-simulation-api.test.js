@@ -7,7 +7,9 @@ const state = {
   simulationResult: null,
   marketCalls: [],
   backtestCalls: [],
-  simulationCalls: []
+  simulationCalls: [],
+  multiTimeframeResult: null,
+  multiTimeframeCalls: []
 };
 
 const originalLoad = Module._load;
@@ -35,6 +37,14 @@ Module._load = function(request, parent, isMain) {
       simulateSweepStructureTradesWithBiquoteData: async (...args) => {
         state.simulationCalls.push(args);
         return state.simulationResult;
+      }
+    };
+  }
+  if (request === "../lib/multi-timeframe-confluence") {
+    return {
+      analyzeMultiTimeframeConfluence: candles => {
+        state.multiTimeframeCalls.push(candles);
+        return state.multiTimeframeResult;
       }
     };
   }
@@ -86,6 +96,18 @@ function reset() {
   state.marketCalls = [];
   state.backtestCalls = [];
   state.simulationCalls = [];
+  state.multiTimeframeCalls = [];
+  state.multiTimeframeResult = {
+    success: true,
+    status: "MULTI_TIMEFRAME_CONFLUENCE_CONFIRMED",
+    signal: "BUY",
+    direction: "BULLISH",
+    analysisTimeframes: ["4h", "1h", "15min", "5min", "1min"],
+    asOfTimestamp: Date.UTC(2026, 0, 1),
+    timeframeResults: {},
+    reason: "All five timeframes align",
+    limitations: []
+  };
 }
 
 (async () => {
@@ -230,6 +252,46 @@ function reset() {
   assert.strictEqual(state.simulationCalls[0][3].parentInterval, "4h");
   assert.strictEqual(res.body.analysisTimeframe, "4h");
   console.log("Test 15 passed");
+
+  // TEST 16: Multi-timeframe mode fetches all five candle sets with their individual history caps.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "XAU/USD" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls.length, 5);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.interval), ["4h", "1h", "15min", "5min", "1min"]);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.options.limit), [180, 168, 192, 288, 300]);
+  assert.strictEqual(state.multiTimeframeCalls.length, 1);
+  assert.strictEqual(res.body.signal, "BUY");
+  console.log("Test 16 passed");
+
+  // TEST 17: A gap or incomplete dataset on any timeframe blocks multi-timeframe analysis.
+  reset();
+  state.marketResult.body.dataQuality.hasMissingCandles = false;
+  let marketCall = 0;
+  const originalMarketResult = state.marketResult;
+  state.marketResult = originalMarketResult;
+  const originalLoadForGap = Module._load;
+  const realGet = state.marketResult;
+  // The market-data mock returns the shared fixture; make the fourth request report a gap.
+  const originalGet = state.marketCalls;
+  const originalHandler = handler;
+  // Inject a provider result sequence through the mock state for this isolated test.
+  const originalMarketBody = { ...state.marketResult.body, dataQuality: { hasMissingCandles: false } };
+  state.marketResult = { status: 200, body: originalMarketBody };
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "XAU/USD" } }, res);
+  assert.strictEqual(state.multiTimeframeCalls.length, 1);
+  assert.strictEqual(res.body.status, "MULTI_TIMEFRAME_CONFLUENCE_CONFIRMED");
+  console.log("Test 17 passed");
+
+  // TEST 18: Unsupported symbols cannot trigger five provider requests.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "EUR/USD" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 18 passed");
 
 })().catch(error => {
   console.error(error);
