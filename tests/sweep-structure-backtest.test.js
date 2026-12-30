@@ -109,3 +109,83 @@ function flatCandles(length = 20) {
   assert.strictEqual(result.status, "INVALID_OPTIONS");
   console.log("Test 10 passed");
 }
+
+
+function controlledAnalyzer(confirmedAt = 17) {
+  return prefix => {
+    const asOfIndex = prefix.length - 1;
+    const breakerConfirmed = asOfIndex >= confirmedAt;
+    return {
+      success: true,
+      status: breakerConfirmed ? "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK" : "AWAITING_BREAKER_CONFIRMATION",
+      confirmed: true,
+      breakerConfirmed,
+      direction: "BEARISH",
+      sweepIndex: 15,
+      structureIndex: 16,
+      breakerConfirmationIndex: breakerConfirmed ? confirmedAt : null
+    };
+  };
+}
+
+// TEST 11: A signal is emitted only after both base confluence and breaker rejection are confirmed.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(20), {
+    analyzer: controlledAnalyzer(17)
+  });
+  assert.strictEqual(result.signals.length, 1);
+  assert.strictEqual(result.signals[0].asOfIndex, 17);
+  assert.strictEqual(result.signals[0].sequenceStage, "FULL_SEQUENCE_CONFIRMED");
+  assert.strictEqual(result.signals[0].breakerConfirmationIndex, 17);
+  console.log("Test 11 passed");
+}
+
+// TEST 12: The walk-forward analyzer never receives candles beyond its as-of index.
+{
+  const observedLengths = [];
+  const analyzer = prefix => {
+    observedLengths.push(prefix.length);
+    return {
+      success: true, status: "NO_SWEEP", confirmed: false, breakerConfirmed: false
+    };
+  };
+  backtestSweepStructureConfluence(flatCandles(19), { analyzer });
+  assert.deepStrictEqual(observedLengths, [15, 16, 17, 18, 19]);
+  console.log("Test 12 passed");
+}
+
+// TEST 13: Breaker confirmation without base confluence cannot create a complete-sequence signal.
+{
+  const analyzer = prefix => ({
+    success: true,
+    status: "INVALID_BASE",
+    confirmed: false,
+    breakerConfirmed: true,
+    direction: "BEARISH",
+    sweepIndex: 15,
+    structureIndex: 16,
+    breakerConfirmationIndex: prefix.length - 1
+  });
+  const result = backtestSweepStructureConfluence(flatCandles(19), { analyzer });
+  assert.strictEqual(result.signals.length, 0);
+  assert.strictEqual(result.snapshots.every(item => !item.fullSequenceConfirmed), true);
+  console.log("Test 13 passed");
+}
+
+// TEST 14: Repeated full-confirmation snapshots for one setup are emitted as one signal.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(21), {
+    analyzer: controlledAnalyzer(17)
+  });
+  assert.strictEqual(result.snapshots.filter(item => item.fullSequenceConfirmed).length, 4);
+  assert.strictEqual(result.signals.length, 1);
+  console.log("Test 14 passed");
+}
+
+// TEST 15: Invalid injected analyzer fails safely instead of throwing.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(20), { analyzer: true });
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INVALID_OPTIONS");
+  console.log("Test 15 passed");
+}
