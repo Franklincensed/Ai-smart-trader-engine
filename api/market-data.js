@@ -47,7 +47,7 @@ function parseOptionalBooleanQuery(value, label) {
 
 function extractBreakerChronologyDetails(backtest, candles) {
   const snapshots = Array.isArray(backtest?.snapshots) ? backtest.snapshots : [];
-  return snapshots.flatMap(snapshot => {
+  const details = snapshots.flatMap(snapshot => {
     const diagnostics = snapshot?.breakerChronologyDiagnostics;
     if (!diagnostics || !Array.isArray(diagnostics.candidates) || diagnostics.candidates.length === 0) return [];
     const candidates = diagnostics.candidates.map(candidate => ({
@@ -56,6 +56,16 @@ function extractBreakerChronologyDetails(backtest, candles) {
       originIndex: candidate.originIndex ?? null,
       displacementIndex: candidate.displacementIndex ?? null,
       invalidationIndex: candidate.invalidationIndex ?? null,
+      invalidationDatetime: candidate.invalidationDatetime || null,
+      retestIndex: candidate.retestIndex ?? null,
+      retestDatetime: candidate.retestDatetime || null,
+      rejectionIndex: candidate.rejectionIndex ?? null,
+      rejectionDatetime: candidate.rejectionDatetime || null,
+      rejectionClose: Number.isFinite(candidate.rejectionClose) ? candidate.rejectionClose : null,
+      rejectionTiming: candidate.rejectionTiming || "REJECTION_TIMING_UNAVAILABLE",
+      candidateKey: candidate.candidateKey || null,
+      reusedAcrossSweepEvents: false,
+      observedSweepIndices: [],
       status: candidate.status || null,
       chronologyStatus: candidate.chronologyStatus || null
     }));
@@ -65,7 +75,9 @@ function extractBreakerChronologyDetails(backtest, candles) {
       ...candidates.flatMap(candidate => [
         candidate.originIndex,
         candidate.displacementIndex,
-        candidate.invalidationIndex
+        candidate.invalidationIndex,
+        candidate.retestIndex,
+        candidate.rejectionIndex
       ])
     ]);
     const candleEvidence = [...candleIndices]
@@ -94,6 +106,28 @@ function extractBreakerChronologyDetails(backtest, candles) {
       candleEvidence
     }];
   });
+
+  // A source Breaker is reused when the same underlying Order Block lifecycle
+  // appears against more than one distinct liquidity-sweep event. Repeated
+  // walk-forward snapshots for the same sweep are counted only once.
+  const candidateSweeps = new Map();
+  for (const detail of details) {
+    for (const candidate of detail.candidates) {
+      if (!candidate.candidateKey || !Number.isInteger(detail.sweepIndex)) continue;
+      if (!candidateSweeps.has(candidate.candidateKey)) candidateSweeps.set(candidate.candidateKey, new Set());
+      candidateSweeps.get(candidate.candidateKey).add(detail.sweepIndex);
+    }
+  }
+  for (const detail of details) {
+    for (const candidate of detail.candidates) {
+      const sweepIndices = candidate.candidateKey
+        ? [...(candidateSweeps.get(candidate.candidateKey) || [])].sort((a, b) => a - b)
+        : [];
+      candidate.observedSweepIndices = sweepIndices;
+      candidate.reusedAcrossSweepEvents = sweepIndices.length > 1;
+    }
+  }
+  return details;
 }
 
 const REPORT_DEFAULT_LIMIT = 5;
