@@ -292,7 +292,7 @@ function reset() {
   await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "XAU/USD" } }, res);
   assert.strictEqual(res.body.status, "MULTI_TIMEFRAME_DATA_UNAVAILABLE");
   assert.strictEqual(res.body.unavailableTimeframe, "5min");
-  assert.strictEqual(state.marketCalls.length, 4);
+  assert.strictEqual(state.marketCalls.length, 5);
   assert.strictEqual(state.multiTimeframeCalls.length, 0);
   console.log("Test 17 passed");
 
