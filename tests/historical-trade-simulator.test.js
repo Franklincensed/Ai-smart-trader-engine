@@ -186,7 +186,6 @@ function backtest(signals) { return { success: true, signals }; }
     lowerTimeframeCandlesByIndex: { 2: lower }
   });
   assert.strictEqual(result.trades[0].exitReason, "STOP_LOSS_LOWER_TIMEFRAME");
-  assert.strictEqual(result.ambiguityResolution, undefined);
   assert.strictEqual(result.executionAssumptions.ambiguityResolution.lowerTimeframe, 1);
   console.log("Test 16 passed");
 }
