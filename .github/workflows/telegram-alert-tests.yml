@@ -6,7 +6,12 @@ on:
       - "historical-simulator-five-timeframes"
     paths:
       - "lib/telegram-alerts.js"
+      - "api/market-data.js"
+      - "tests/telegram-alert-api.test.js"
+      - "api/market-data.js"
+      - "tests/telegram-alert-api.test.js"
       - "tests/telegram-alerts.test.js"
+      - "tests/telegram-alert-api.test.js"
       - ".github/workflows/telegram-alert-tests.yml"
   pull_request:
     paths:
@@ -27,3 +32,5 @@ jobs:
           node-version: 20
       - name: Run Telegram alert tests
         run: node tests/telegram-alerts.test.js
+      - name: Run Telegram alert API tests
+        run: node tests/telegram-alert-api.test.js
