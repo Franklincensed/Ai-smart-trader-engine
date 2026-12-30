@@ -15,7 +15,7 @@ const {
 } = require("../lib/multi-timeframe-confluence");
 const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
 const crypto = require("crypto");
-const { sendTelegramAlert } = require("../lib/telegram-alerts");
+const { sendTelegramAlert, sendTelegramTestMessage } = require("../lib/telegram-alerts");
 
 const HISTORICAL_LIMITS = {
   "1min": 300, "5min": 288, "15min": 192, "1h": 168, "4h": 180
@@ -268,12 +268,30 @@ async function handleTelegramAlertWebhook(req, res) {
   });
 }
 
+
+async function handleTelegramTestWebhook(req, res) {
+  if (!isAuthorizedTelegramWebhook(req)) {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+  const result = await sendTelegramTestMessage();
+  if (result.success) return res.status(200).json(result);
+  const statusCode = result.status === "TELEGRAM_NOT_CONFIGURED" ? 503 : 502;
+  return res.status(statusCode).json({
+    success: false,
+    status: result.status,
+    error: result.error
+  });
+}
+
 module.exports = async (req, res) => {
   if (req.method === "POST") {
-    if (req.body?.mode !== "telegram-alert") {
-      return res.status(405).json({ success: false, error: "Method not allowed" });
+    if (req.body?.mode === "telegram-alert") {
+      return handleTelegramAlertWebhook(req, res);
     }
-    return handleTelegramAlertWebhook(req, res);
+    if (req.body?.mode === "telegram-test") {
+      return handleTelegramTestWebhook(req, res);
+    }
+    return res.status(405).json({ success: false, error: "Method not allowed" });
   }
   if (req.method !== "GET") {
     return res.status(405).json({ success: false, error: "Method not allowed" });
