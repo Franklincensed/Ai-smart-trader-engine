@@ -14,8 +14,8 @@ const originalLoad = Module._load;
 Module._load = function(request, parent, isMain) {
   if (request === "../lib/biquote-market-data") {
     return {
-      getBiquoteMarketData: async (symbol, interval) => {
-        state.marketCalls.push({ symbol, interval });
+      getBiquoteMarketData: async (symbol, interval, options) => {
+        state.marketCalls.push({ symbol, interval, options });
         return state.marketResult;
       },
       allowedSymbols: ["XAU/USD"],
@@ -96,6 +96,7 @@ function reset() {
   assert.strictEqual(res.statusCode, 200);
   assert.strictEqual(res.body.status, "HISTORICAL_SIMULATION_COMPLETE");
   assert.strictEqual(state.marketCalls[0].interval, "5min");
+  assert.strictEqual(state.marketCalls[0].options.limit, 288);
   assert.strictEqual(state.backtestCalls[0].length, 15);
   assert.strictEqual(state.simulationCalls[0][0], "XAU/USD");
   assert.strictEqual(state.simulationCalls[0][3].parentInterval, "5min");
