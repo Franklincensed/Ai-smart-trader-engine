@@ -189,3 +189,81 @@ function controlledAnalyzer(confirmedAt = 17) {
   assert.strictEqual(result.status, "INVALID_OPTIONS");
   console.log("Test 15 passed");
 }
+
+// TEST 16: A flat market exposes its repeated NO_SWEEP state instead of only reporting zero signals.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(20));
+  assert.deepStrictEqual(result.statistics.statusCounts, { NO_SWEEP: 6 });
+  console.log("Test 16 passed");
+}
+
+// TEST 17: Different setup stages are counted independently across walk-forward snapshots.
+{
+  const statuses = [
+    "NO_SWEEP",
+    "AWAITING_STRUCTURE_CONFIRMATION",
+    "AWAITING_FVG_CONFIRMATION",
+    "AWAITING_ORDER_BLOCK_CONFIRMATION",
+    "AWAITING_BREAKER_CONFIRMATION",
+    "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK"
+  ];
+  const result = backtestSweepStructureConfluence(flatCandles(20), {
+    analyzer: prefix => ({
+      success: true,
+      status: statuses[prefix.length - 15],
+      confirmed: prefix.length === 20,
+      breakerConfirmed: prefix.length === 20,
+      direction: "BULLISH",
+      sweepIndex: 15,
+      structureIndex: 16,
+      breakerConfirmationIndex: prefix.length === 20 ? 19 : null
+    })
+  });
+  assert.deepStrictEqual(result.statistics.statusCounts, {
+    NO_SWEEP: 1,
+    AWAITING_STRUCTURE_CONFIRMATION: 1,
+    AWAITING_FVG_CONFIRMATION: 1,
+    AWAITING_ORDER_BLOCK_CONFIRMATION: 1,
+    AWAITING_BREAKER_CONFIRMATION: 1,
+    CONFIRMED_WITH_FVG_AND_ORDER_BLOCK: 1
+  });
+  assert.strictEqual(result.statistics.snapshotsEvaluated, 6);
+  console.log("Test 17 passed");
+}
+
+// TEST 18: Analyzer failures retain their reported status in the diagnostic breakdown.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(17), {
+    analyzer: () => ({ success: false, status: "ANALYSIS_DATA_INVALID" })
+  });
+  assert.deepStrictEqual(result.statistics.statusCounts, {
+    ANALYSIS_DATA_INVALID: 3
+  });
+  assert.strictEqual(result.statistics.fullSequenceConfirmations, 0);
+  console.log("Test 18 passed");
+}
+
+// TEST 19: Missing analyzer status is grouped under the explicit ANALYSIS_UNAVAILABLE fallback.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({ success: false })
+  });
+  assert.deepStrictEqual(result.statistics.statusCounts, {
+    ANALYSIS_UNAVAILABLE: 2
+  });
+  console.log("Test 19 passed");
+}
+
+// TEST 20: Status counts cover every evaluated snapshot without changing signal de-duplication.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(21), {
+    analyzer: controlledAnalyzer(17)
+  });
+  const countedSnapshots = Object.values(result.statistics.statusCounts)
+    .reduce((total, count) => total + count, 0);
+  assert.strictEqual(countedSnapshots, result.statistics.snapshotsEvaluated);
+  assert.strictEqual(result.signals.length, 1);
+  assert.strictEqual(result.statistics.fullSequenceConfirmations, 1);
+  console.log("Test 20 passed");
+}
+
