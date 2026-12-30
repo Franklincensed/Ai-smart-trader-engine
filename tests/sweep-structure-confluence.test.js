@@ -902,3 +902,114 @@ function realBearishBreakerFixture() {
   assert.strictEqual(malformed.breakerConfirmed, false);
   console.log("Test 41 passed");
 }
+
+
+// TEST 42: Overlapping same-direction Order Blocks form one cluster, not multiple independent confirmations.
+{
+  const strongest = eligibleBearishBlock({
+    originIndex: 11, displacementIndex: 12,
+    zone: { high: 15, low: 14, midpoint: 14.5 },
+    displacement: { strengthRating: "STRONG" }
+  });
+  const overlapping = eligibleBearishBlock({
+    originIndex: 12, displacementIndex: 13,
+    zone: { high: 14.8, low: 13.8, midpoint: 14.3 },
+    displacement: { strengthRating: "MODERATE" }
+  });
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [strongest, overlapping] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlock, strongest);
+  assert.strictEqual(result.orderBlockClusterSize, 2);
+  assert.deepStrictEqual(result.overlappingOrderBlocks, [overlapping]);
+  console.log("Test 42 passed");
+}
+
+// TEST 43: A separate non-overlapping same-direction zone is not included in the selected zone's cluster.
+{
+  const selected = eligibleBearishBlock();
+  const separate = eligibleBearishBlock({
+    originIndex: 12, displacementIndex: 13,
+    zone: { high: 12, low: 11, midpoint: 11.5 },
+    displacement: { strengthRating: "MODERATE" },
+    relevance: { ageCandles: 0, distanceFromPriceATR: 0.8 }
+  });
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [selected, separate] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlock, selected);
+  assert.strictEqual(result.orderBlockClusterSize, 1);
+  assert.deepStrictEqual(result.overlappingOrderBlocks, []);
+  console.log("Test 43 passed");
+}
+
+// TEST 44: Equal-strength overlapping zones use the existing ranking tie-breakers and remain one cluster.
+{
+  const older = eligibleBearishBlock({
+    originIndex: 10, displacementIndex: 11,
+    zone: { high: 15, low: 14, midpoint: 14.5 },
+    relevance: { ageCandles: 2, distanceFromPriceATR: 0.8 }
+  });
+  const newer = eligibleBearishBlock({
+    originIndex: 11, displacementIndex: 12,
+    zone: { high: 14.9, low: 13.9, midpoint: 14.4 },
+    relevance: { ageCandles: 1, distanceFromPriceATR: 0.2 }
+  });
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [older, newer] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.orderBlock, newer);
+  assert.strictEqual(result.orderBlockClusterSize, 2);
+  assert.deepStrictEqual(result.overlappingOrderBlocks, [older]);
+  console.log("Test 44 passed");
+}
+
+// TEST 45: Opposing-block conflict still prevents confirmation and preserves same-direction cluster context.
+{
+  const selected = eligibleBearishBlock();
+  const sameDirectionOverlap = eligibleBearishBlock({
+    originIndex: 12, displacementIndex: 13,
+    zone: { high: 14.8, low: 13.8, midpoint: 14.3 }
+  });
+  const opposing = {
+    direction: "BULLISH", originIndex: 11, displacementIndex: 12,
+    zone: { high: 14.7, low: 14.1, midpoint: 14.4 }, status: "UNMITIGATED"
+  };
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [selected, sameDirectionOverlap, opposing] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.status, "CONFLICTING_ORDER_BLOCKS");
+  assert.strictEqual(result.confirmed, false);
+  assert.strictEqual(result.orderBlockClusterSize, 2);
+  assert.deepStrictEqual(result.overlappingOrderBlocks, [sameDirectionOverlap]);
+  assert.deepStrictEqual(result.conflictingOrderBlocks, [opposing]);
+  console.log("Test 45 passed");
+}
+
+// TEST 46: A malformed same-direction zone cannot inflate the overlapping cluster size.
+{
+  const selected = eligibleBearishBlock();
+  const malformed = eligibleBearishBlock({
+    originIndex: 12, displacementIndex: 13,
+    zone: { high: 13, low: 14, midpoint: 13.5 }
+  });
+  const result = evaluateSweepStructureOrderBlockConfluence(
+    readyBearishFvgResult(),
+    { success: true, orderBlocks: { all: [selected, malformed] }, statistics: { atr: 1 } },
+    10, 13
+  );
+  assert.strictEqual(result.confirmed, true);
+  assert.strictEqual(result.orderBlockClusterSize, 1);
+  assert.deepStrictEqual(result.overlappingOrderBlocks, []);
+  console.log("Test 46 passed");
+}
