@@ -1332,6 +1332,7 @@ function analyzeWithStubbedStructureEvents(events) {
 // TEST 61: A rejection at or before structure confirmation is identified as too early.
 {
   const breaker = eligibleBearishBreaker({
+    originIndex: 10,
     displacementIndex: 11,
     invalidation: { index: 12 },
     retest: { index: 13 },
