@@ -4,8 +4,11 @@ on:
   push:
     paths:
       - "lib/historical-trade-simulator.js"
+      - "lib/biquote-historical-simulation.js"
+      - "api/market-data.js"
       - "lib/sweep-structure-backtest.js"
       - "tests/historical-trade-simulator.test.js"
+      - "tests/historical-simulation-api.test.js"
       - ".github/workflows/historical-trade-simulator-tests.yml"
   pull_request:
     paths:
@@ -27,3 +30,5 @@ jobs:
           node-version: 20
       - name: Run Historical Trade Simulator tests
         run: node tests/historical-trade-simulator.test.js
+      - name: Run historical simulation API tests
+        run: node tests/historical-simulation-api.test.js

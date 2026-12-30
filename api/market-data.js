@@ -145,6 +145,17 @@ module.exports = async (req, res) => {
     });
   }
 
+  let riskRewardMultiples = [2, 3, 4, 5];
+  if (mode === "historical-simulation" && req.query.riskRewardMultiples !== undefined) {
+    const rawMultiples = String(req.query.riskRewardMultiples).split(",");
+    riskRewardMultiples = rawMultiples.map(value => value.trim() === "" ? NaN : Number(value.trim()));
+    if (riskRewardMultiples.length === 0 || riskRewardMultiples.length > 8 ||
+        riskRewardMultiples.some(value => !Number.isFinite(value) || value <= 0 || value > 20) ||
+        new Set(riskRewardMultiples).size !== riskRewardMultiples.length) {
+      return res.status(400).json({ success: false, error: "riskRewardMultiples must be 1 to 8 unique comma-separated numbers greater than 0 and no more than 20" });
+    }
+  }
+
   const result = await getBiquoteMarketData(
     symbol, interval,
     mode === "historical-simulation" ? { limit: HISTORICAL_LIMITS[interval] } : {}
@@ -193,7 +204,8 @@ module.exports = async (req, res) => {
   }
 
   const simulation = await simulateSweepStructureTradesWithBiquoteData(
-    symbol, completedCandles, backtest, { parentInterval: interval }
+    symbol, completedCandles, backtest,
+    { parentInterval: interval, riskRewardMultiples }
   );
   if (!simulation.success) {
     return res.status(200).json({
@@ -224,6 +236,8 @@ module.exports = async (req, res) => {
       lookAheadProtected: backtest.lookAheadProtected,
       statistics: backtest.statistics
     },
+    riskRewardComparison: simulation.riskRewardComparison,
+    primaryRiskReward: riskRewardMultiples[0],
     simulation
   });
 };

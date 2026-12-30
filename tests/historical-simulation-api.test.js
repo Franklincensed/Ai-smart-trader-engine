@@ -111,6 +111,11 @@ function reset() {
     success: true,
     status: "SIMULATION_COMPLETE",
     trades: [{ exitReason: "TAKE_PROFIT_LOWER_TIMEFRAME" }],
+    riskRewardComparison: {
+      method: "SAME_WALK_FORWARD_SIGNALS_AND_EXECUTION_DATA_PER_RR_VARIANT",
+      riskRewardMultiples: [2, 3, 4, 5],
+      results: [2, 3, 4, 5].map(riskReward => ({ riskReward, statistics: { tradesExecuted: 1 } }))
+    },
     intrabarData: { status: "INTRABAR_COVERAGE_COMPLETE", coveredIndices: [2] }
   };
   state.marketCalls = [];
@@ -374,6 +379,43 @@ function reset() {
   assert.strictEqual(res.body.signal, "NO TRADE");
   assert.strictEqual(res.body.direction, null);
   console.log("Test 23 passed");
+
+  // TEST 24: Historical simulation defaults to a shared 2:1–5:1 comparison.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.deepStrictEqual(state.simulationCalls[0][3].riskRewardMultiples, [2, 3, 4, 5]);
+  assert.deepStrictEqual(res.body.riskRewardComparison.riskRewardMultiples, [2, 3, 4, 5]);
+  assert.strictEqual(res.body.primaryRiskReward, 2);
+  console.log("Test 24 passed");
+
+  // TEST 25: A custom RR list is passed to the simulator unchanged.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min", riskRewardMultiples: "3,4,5" } }, res);
+  assert.deepStrictEqual(state.simulationCalls[0][3].riskRewardMultiples, [3, 4, 5]);
+  assert.strictEqual(res.body.primaryRiskReward, 3);
+  console.log("Test 25 passed");
+
+  // TEST 26: Invalid RR values are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", riskRewardMultiples: "2,NaN,4" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 26 passed");
+
+  // TEST 27: Duplicate RR values are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", riskRewardMultiples: "2,3,2" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 27 passed");
+
+  // TEST 28: RR values above the supported maximum are rejected before provider requests.
+  reset(); res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", riskRewardMultiples: "2,21" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 28 passed");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

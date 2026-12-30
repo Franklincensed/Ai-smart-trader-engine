@@ -260,3 +260,57 @@ function backtest(signals) { return { success: true, signals }; }
   assert.strictEqual(result.executionAssumptions.ambiguityResolution.lowerTimeframe, 1);
   console.log("Test 20 passed");
 }
+
+
+// TEST 21: Compare 2:1, 3:1, 4:1 and 5:1 using the same historical setup.
+{
+  const { compareSweepStructureRiskRewards } = require("../lib/historical-trade-simulator");
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 99, 110], [110, 112, 108, 111]]);
+  const result = compareSweepStructureRiskRewards(data, backtest([signal()]));
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(result.riskRewardMultiples, [2, 3, 4, 5]);
+  assert(result.comparisons.every(item => item.statistics.tradesExecuted === 1));
+  console.log("Test 21 passed");
+}
+
+// TEST 22: RR variants retain identical entry and structural stop on the same setup.
+{
+  const { compareSweepStructureRiskRewards } = require("../lib/historical-trade-simulator");
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 99, 110]]);
+  const result = compareSweepStructureRiskRewards(data, backtest([signal()]));
+  const trades = result.simulations.map(item => item.trades[0]);
+  assert(trades.every(t => t.entryIndex === trades[0].entryIndex && t.entryPrice === trades[0].entryPrice && t.stopPrice === trades[0].stopPrice));
+  console.log("Test 22 passed");
+}
+
+// TEST 23: The 3:1 target is calculated from the same initial structural risk.
+{
+  const { compareSweepStructureRiskRewards } = require("../lib/historical-trade-simulator");
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 111, 99, 110]]);
+  const result = compareSweepStructureRiskRewards(data, backtest([signal()]));
+  const trade = result.simulations.find(item => item.riskReward === 3).trades[0];
+  assert.strictEqual(trade.targetPrice, trade.entryPrice + trade.initialRisk * 3);
+  assert.strictEqual(trade.riskRewardTarget, 3);
+  console.log("Test 23 passed");
+}
+
+// TEST 24: Invalid, duplicate, empty and excessive RR comparison lists are rejected.
+{
+  const { compareSweepStructureRiskRewards } = require("../lib/historical-trade-simulator");
+  const data = candles([[100, 101, 99, 100], [100, 101, 99, 100], [100, 101, 99, 100]]);
+  for (const riskRewardMultiples of [[], [2, 2], [0, 3], [NaN], [21], Array(9).fill(2)]) {
+    const result = compareSweepStructureRiskRewards(data, backtest([signal()]), { riskRewardMultiples });
+    assert.strictEqual(result.success, false);
+    assert.strictEqual(result.status, "INVALID_OPTIONS");
+  }
+  console.log("Test 24 passed");
+}
+
+// TEST 25: Invalid underlying simulation cannot be reported as a comparison.
+{
+  const { compareSweepStructureRiskRewards } = require("../lib/historical-trade-simulator");
+  const result = compareSweepStructureRiskRewards([{ open: 1, high: 2, low: 0, close: 1 }], backtest([]));
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INVALID_CANDLES");
+  console.log("Test 25 passed");
+}
