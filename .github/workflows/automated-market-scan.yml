@@ -33,6 +33,14 @@ jobs:
           node-version: 20
       - name: Run automated scanner tests
         run: node tests/automated-market-scan.test.js
+      - name: Run Telegram alert tests
+        run: node tests/telegram-alerts.test.js
+      - name: Run protected Telegram API tests
+        run: node tests/telegram-alert-api.test.js
+      - name: Run multi-timeframe confluence tests
+        run: node tests/multi-timeframe-confluence.test.js
+      - name: Run M1 precision-entry tests
+        run: node tests/m1-precision-entry.test.js
 
   scan:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
