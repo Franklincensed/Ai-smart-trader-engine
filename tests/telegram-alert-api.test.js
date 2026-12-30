@@ -128,6 +128,7 @@ const originalSecret = process.env.TELEGRAM_ALERT_WEBHOOK_SECRET;
   // TEST 8: A valid bearer secret sends the fixed Telegram test notification.
   {
     state.testSent = 0;
+    state.sent = [];
     const res = response();
     await handler({
       method: "POST",
