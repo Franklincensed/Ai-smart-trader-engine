@@ -59,6 +59,95 @@ function responseBars(intervalMinutes = 5) {
     const badOptions = await getBiquoteMarketData("XAU/USD", "5min", null);
     assert.strictEqual(badOptions.status, 400);
     console.log("Test 5 passed");
+
+    // TEST 6: A candle in the current M5 interval is marked open even when the provider says isOpen=false.
+    {
+      const intervalMs = 5 * 60000;
+      const currentOpen = Math.floor(Date.now() / intervalMs) * intervalMs;
+      global.fetch = async () => ({
+        ok: true,
+        json: async () => ({ bars: [
+          { openTime: new Date(currentOpen).toISOString(), open: 3000, high: 3002, low: 2998, close: 3001, isOpen: false },
+          { openTime: new Date(currentOpen - intervalMs).toISOString(), open: 2999, high: 3001, low: 2997, close: 3000, isOpen: false }
+        ] })
+      });
+      const result = await getBiquoteMarketData("XAU/USD", "5min");
+      assert.strictEqual(result.status, 200);
+      assert.strictEqual(result.body.values[result.body.values.length - 1].isOpen, true);
+      assert.strictEqual(result.body.marketData.isLiveCandle, true);
+      assert.strictEqual(result.body.marketData.isCompletedCandle, false);
+      console.log("Test 6 passed");
+    }
+
+    // TEST 7: A provider-declared open candle stays open even when its timestamp is old enough to have closed.
+    {
+      const intervalMs = 5 * 60000;
+      const previousOpen = Math.floor(Date.now() / intervalMs) * intervalMs - intervalMs;
+      global.fetch = async () => ({
+        ok: true,
+        json: async () => ({ bars: [
+          { openTime: new Date(previousOpen).toISOString(), open: 3000, high: 3002, low: 2998, close: 3001, isOpen: true },
+          { openTime: new Date(previousOpen - intervalMs).toISOString(), open: 2999, high: 3001, low: 2997, close: 3000, isOpen: false }
+        ] })
+      });
+      const result = await getBiquoteMarketData("XAU/USD", "5min");
+      assert.strictEqual(result.body.values[result.body.values.length - 1].isOpen, true);
+      assert.strictEqual(result.body.marketData.isLiveCandle, true);
+      console.log("Test 7 passed");
+    }
+
+    // TEST 8: A provider-declared closed candle from the previous interval remains completed.
+    {
+      const intervalMs = 5 * 60000;
+      const previousOpen = Math.floor(Date.now() / intervalMs) * intervalMs - intervalMs;
+      global.fetch = async () => ({
+        ok: true,
+        json: async () => ({ bars: [
+          { openTime: new Date(previousOpen).toISOString(), open: 3000, high: 3002, low: 2998, close: 3001, isOpen: false },
+          { openTime: new Date(previousOpen - intervalMs).toISOString(), open: 2999, high: 3001, low: 2997, close: 3000, isOpen: false }
+        ] })
+      });
+      const result = await getBiquoteMarketData("XAU/USD", "5min");
+      assert.strictEqual(result.body.values[result.body.values.length - 1].isOpen, false);
+      assert.strictEqual(result.body.marketData.isCompletedCandle, true);
+      console.log("Test 8 passed");
+    }
+
+    // TEST 9: A timestamp materially in the future is not silently accepted as completed market data.
+    {
+      const intervalMs = 5 * 60000;
+      const futureOpen = Date.now() + 10000;
+      global.fetch = async () => ({
+        ok: true,
+        json: async () => ({ bars: [
+          { openTime: new Date(futureOpen).toISOString(), open: 3000, high: 3002, low: 2998, close: 3001, isOpen: false },
+          { openTime: new Date(futureOpen - intervalMs).toISOString(), open: 2999, high: 3001, low: 2997, close: 3000, isOpen: false }
+        ] })
+      });
+      const result = await getBiquoteMarketData("XAU/USD", "5min");
+      assert.strictEqual(result.status, 200);
+      assert.strictEqual(result.body.marketData.freshness, "INVALID_FUTURE_TIMESTAMP");
+      assert.strictEqual(result.body.marketData.isValid, false);
+      console.log("Test 9 passed");
+    }
+
+    // TEST 10: Current H4 candles are excluded from completed-candle consumers even if the provider flag is false.
+    {
+      const intervalMs = 4 * 60 * 60 * 1000;
+      const currentOpen = Math.floor(Date.now() / intervalMs) * intervalMs;
+      global.fetch = async () => ({
+        ok: true,
+        json: async () => ({ bars: [
+          { openTime: new Date(currentOpen).toISOString(), open: 3000, high: 3002, low: 2998, close: 3001, isOpen: false },
+          { openTime: new Date(currentOpen - intervalMs).toISOString(), open: 2999, high: 3001, low: 2997, close: 3000, isOpen: false }
+        ] })
+      });
+      const result = await getBiquoteMarketData("XAU/USD", "4h");
+      assert.strictEqual(result.body.values[result.body.values.length - 1].isOpen, true);
+      assert.strictEqual(result.body.marketData.isCompletedCandle, false);
+      console.log("Test 10 passed");
+    }
+
   } finally {
     global.fetch = originalFetch;
   }
