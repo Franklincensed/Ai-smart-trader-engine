@@ -1,0 +1,22 @@
+name: Volume Profile Tests
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  volume-profile-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run Volume Profile tests
+        run: node tests/volume-profile.test.js
