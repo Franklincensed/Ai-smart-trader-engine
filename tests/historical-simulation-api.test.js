@@ -3,6 +3,7 @@ const Module = require("module");
 
 const state = {
   marketResult: null,
+  marketResultSequence: null,
   backtestResult: null,
   simulationResult: null,
   marketCalls: [],
@@ -17,8 +18,11 @@ Module._load = function(request, parent, isMain) {
   if (request === "../lib/biquote-market-data") {
     return {
       getBiquoteMarketData: async (symbol, interval, options) => {
+        const index = state.marketCalls.length;
         state.marketCalls.push({ symbol, interval, options });
-        return state.marketResult;
+        return state.marketResultSequence
+          ? state.marketResultSequence[index]
+          : state.marketResult;
       },
       allowedSymbols: ["XAU/USD"],
       allowedIntervals: ["1min", "5min", "15min", "1h", "4h"]
@@ -72,6 +76,7 @@ function response() {
   };
 }
 function reset() {
+  state.marketResultSequence = null;
   state.marketResult = {
     status: 200,
     body: {
@@ -265,24 +270,30 @@ function reset() {
   assert.strictEqual(res.body.signal, "BUY");
   console.log("Test 16 passed");
 
-  // TEST 17: A gap or incomplete dataset on any timeframe blocks multi-timeframe analysis.
+  // TEST 17: A reported gap on any timeframe blocks the confluence calculation.
   reset();
-  state.marketResult.body.dataQuality.hasMissingCandles = false;
-  let marketCall = 0;
-  const originalMarketResult = state.marketResult;
-  state.marketResult = originalMarketResult;
-  const originalLoadForGap = Module._load;
-  const realGet = state.marketResult;
-  // The market-data mock returns the shared fixture; make the fourth request report a gap.
-  const originalGet = state.marketCalls;
-  const originalHandler = handler;
-  // Inject a provider result sequence through the mock state for this isolated test.
-  const originalMarketBody = { ...state.marketResult.body, dataQuality: { hasMissingCandles: false } };
-  state.marketResult = { status: 200, body: originalMarketBody };
+  state.marketResultSequence = Array.from({ length: 5 }, () => ({
+    status: 200,
+    body: {
+      ...state.marketResult.body,
+      values: makeCandles(),
+      dataQuality: { hasMissingCandles: false, allCandlesValid: true }
+    }
+  }));
+  state.marketResultSequence[3] = {
+    status: 200,
+    body: {
+      ...state.marketResult.body,
+      values: makeCandles(),
+      dataQuality: { hasMissingCandles: true, allCandlesValid: false }
+    }
+  };
   res = response();
   await handler({ method: "GET", query: { mode: "multi-timeframe-confluence", symbol: "XAU/USD" } }, res);
-  assert.strictEqual(state.multiTimeframeCalls.length, 1);
-  assert.strictEqual(res.body.status, "MULTI_TIMEFRAME_CONFLUENCE_CONFIRMED");
+  assert.strictEqual(res.body.status, "MULTI_TIMEFRAME_DATA_UNAVAILABLE");
+  assert.strictEqual(res.body.unavailableTimeframe, "5min");
+  assert.strictEqual(state.marketCalls.length, 4);
+  assert.strictEqual(state.multiTimeframeCalls.length, 0);
   console.log("Test 17 passed");
 
   // TEST 18: Unsupported symbols cannot trigger five provider requests.
