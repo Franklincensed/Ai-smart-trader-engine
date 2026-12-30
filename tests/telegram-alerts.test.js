@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { formatTelegramAlert, sendTelegramAlert } = require("../lib/telegram-alerts");
+const { formatTelegramAlert, sendTelegramAlert, sendTelegramTestMessage } = require("../lib/telegram-alerts");
 
 function validAlert(overrides = {}) {
   return {
@@ -137,6 +137,41 @@ function validAlert(overrides = {}) {
     assert.ok(!JSON.stringify(result).includes("secret-token"));
     console.log("Test 10 passed");
   }
+  // TEST 11: The dedicated test sender sends only a fixed non-trading notification.
+  {
+    let requestOptions = null;
+    const result = await sendTelegramTestMessage({
+      botToken: "test-token", chatId: "12345",
+      fetch: async (url, options) => {
+        requestOptions = options;
+        assert.ok(url.endsWith("/sendMessage"));
+        return { ok: true, json: async () => ({ ok: true, result: { message_id: 88 } }) };
+      }
+    });
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(result.status, "TELEGRAM_TEST_SENT");
+    assert.strictEqual(result.messageId, 88);
+    const body = JSON.parse(requestOptions.body);
+    assert.strictEqual(body.chat_id, "12345");
+    assert.ok(body.text.includes("SYSTEM TEST SUCCESSFUL"));
+    assert.ok(body.text.includes("not a trading signal"));
+    assert.ok(!body.text.includes("BUY"));
+    assert.ok(!body.text.includes("SELL"));
+    console.log("Test 11 passed");
+  }
+
+  // TEST 12: The dedicated test sender fails closed when Telegram credentials are missing.
+  {
+    let calls = 0;
+    const result = await sendTelegramTestMessage({
+      botToken: "", chatId: "", fetch: async () => { calls++; }
+    });
+    assert.strictEqual(result.success, false);
+    assert.strictEqual(result.status, "TELEGRAM_NOT_CONFIGURED");
+    assert.strictEqual(calls, 0);
+    console.log("Test 12 passed");
+  }
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
