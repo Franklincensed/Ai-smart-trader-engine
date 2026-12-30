@@ -1388,6 +1388,14 @@ function analyzeWithStubbedStructureEvents(events) {
     originIndex: 8,
     displacementIndex: 12,
     invalidationIndex: 16,
+    invalidationDatetime: null,
+    retestIndex: 15,
+    retestDatetime: null,
+    rejectionIndex: 15,
+    rejectionDatetime: null,
+    rejectionClose: 14.2,
+    rejectionTiming: "REJECTION_AFTER_STRUCTURE_CONFIRMATION",
+    candidateKey: "BEARISH:8:12:16",
     status: "REJECTION_CONFIRMED",
     chronologyStatus: "CHRONOLOGY_QUALIFIED"
   });
