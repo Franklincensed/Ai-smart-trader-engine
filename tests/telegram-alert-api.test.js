@@ -1,7 +1,11 @@
 const assert = require("assert");
 const Module = require("module");
 
-const state = { sent: [], result: { success: true, status: "TELEGRAM_ALERT_SENT", messageId: 42 } };
+const state = {
+  sent: [], testSent: 0,
+  result: { success: true, status: "TELEGRAM_ALERT_SENT", messageId: 42 },
+  testResult: { success: true, status: "TELEGRAM_TEST_SENT", messageId: 77 }
+};
 const originalLoad = Module._load;
 Module._load = function(request, parent, isMain) {
   if (request === "../lib/telegram-alerts") {
@@ -113,6 +117,36 @@ const originalSecret = process.env.TELEGRAM_ALERT_WEBHOOK_SECRET;
     await handler({ method: "POST", headers: {}, body: { mode: "other" }, query: {} }, res);
     assert.strictEqual(res.statusCode, 405);
     console.log("Test 6 passed");
+  }
+
+  // TEST 8: A valid bearer secret sends the fixed Telegram test notification.
+  {
+    state.testSent = 0;
+    const res = response();
+    await handler({
+      method: "POST",
+      headers: { authorization: "Bearer test-webhook-secret" },
+      body: { mode: "telegram-test", message: "must not control the message" },
+      query: {}
+    }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.status, "TELEGRAM_TEST_SENT");
+    assert.strictEqual(state.testSent, 1);
+    assert.strictEqual(state.sent.length, 0);
+    console.log("Test 8 passed");
+  }
+
+  // TEST 9: The Telegram test endpoint rejects missing authorization.
+  {
+    state.testSent = 0;
+    const res = response();
+    await handler({
+      method: "POST", headers: {},
+      body: { mode: "telegram-test" }, query: {}
+    }, res);
+    assert.strictEqual(res.statusCode, 401);
+    assert.strictEqual(state.testSent, 0);
+    console.log("Test 9 passed");
   }
 
   // TEST 7: Existing GET market-data requests remain supported.
