@@ -1,0 +1,101 @@
+const assert = require("assert");
+const { buildOrderBlockBreakerAudit } = require("../lib/order-block-breaker-audit");
+
+function makeCandles() {
+  const candles = Array.from({ length: 25 }, (_, index) => ({
+    datetime: new Date(Date.UTC(2026, 11, 1, index)).toISOString().replace("T", " ").slice(0, 19),
+    open: 100, high: 101, low: 99, close: 100, isOpen: false
+  }));
+  candles[16] = { ...candles[16], open: 100, high: 102, low: 99, close: 100 };
+  candles[19] = { ...candles[19], open: 100.5, high: 101, low: 99.5, close: 100 };
+  candles[20] = { ...candles[20], open: 100, high: 103.2, low: 99.8, close: 103 };
+  for (let i = 21; i < candles.length; i++) {
+    candles[i] = { ...candles[i], open: 103, high: 104, low: 102, close: 103 };
+  }
+  return candles;
+}
+
+function setup(candles, structureIndex = 21) {
+  return {
+    snapshots: [{
+      asOfIndex: candles.length - 1,
+      datetime: candles[candles.length - 1].datetime,
+      direction: "BEARISH",
+      sweepIndex: 19,
+      structureIndex,
+      baseConfirmed: true
+    }]
+  };
+}
+
+function audit(candles, structureIndex) {
+  const result = buildOrderBlockBreakerAudit(candles, setup(candles, structureIndex));
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.snapshotsAudited, 1);
+  assert.ok(result.snapshots[0].orderBlocks.length > 0);
+  return result.snapshots[0].orderBlocks.find(item => item.source.originIndex === 19);
+}
+
+// TEST 1: A source Order Block that remains active is visible but cannot become a Breaker.
+{
+  const candles = makeCandles();
+  const item = audit(candles);
+  assert.ok(item);
+  assert.strictEqual(item.source.status, "UNMITIGATED");
+  assert.strictEqual(item.breaker, null);
+  assert.strictEqual(item.blockingReason, "SOURCE_ORDER_BLOCK_NOT_INVALIDATED");
+  console.log("Test 1 passed");
+}
+
+// TEST 2: Closing-candle invalidation creates a Breaker record, but no retest leaves it waiting.
+{
+  const candles = makeCandles();
+  candles[21] = { ...candles[21], open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[22] = { ...candles[22], open: 98.8, high: 99.2, low: 98, close: 98.5 };
+  candles[23] = { ...candles[23], open: 98.5, high: 99, low: 97.8, close: 98.2 };
+  candles[24] = { ...candles[24], open: 98.2, high: 98.8, low: 97.5, close: 98 };
+  const item = audit(candles);
+  assert.strictEqual(item.source.status, "INVALIDATED");
+  assert.strictEqual(item.breaker.status, "WAITING_FOR_RETEST");
+  assert.strictEqual(item.blockingReason, "AWAITING_POST_INVALIDATION_RETEST");
+  console.log("Test 2 passed");
+}
+
+// TEST 3: A post-invalidation zone touch without a midpoint rejection is reported as awaiting rejection.
+{
+  const candles = makeCandles();
+  candles[21] = { ...candles[21], open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[22] = { ...candles[22], open: 100.5, high: 101, low: 100, close: 100.8 };
+  candles[23] = { ...candles[23], open: 101, high: 101.5, low: 100.5, close: 101.2 };
+  candles[24] = { ...candles[24], open: 101.2, high: 101.5, low: 100.8, close: 101.3 };
+  const item = audit(candles);
+  assert.strictEqual(item.breaker.status, "RETESTED");
+  assert.strictEqual(item.blockingReason, "AWAITING_REJECTION_AFTER_RETEST");
+  console.log("Test 3 passed");
+}
+
+// TEST 4: A rejection at or before structure confirmation cannot qualify as a later Breaker rejection.
+{
+  const candles = makeCandles();
+  candles[21] = { ...candles[21], open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[22] = { ...candles[22], open: 100, high: 100.5, low: 99, close: 99.2 };
+  const item = audit(candles, 22);
+  assert.strictEqual(item.breaker.status, "REJECTION_CONFIRMED");
+  assert.strictEqual(item.breaker.rejection.index, 22);
+  assert.strictEqual(item.blockingReason, "REJECTION_NOT_AFTER_STRUCTURE_CONFIRMATION");
+  console.log("Test 4 passed");
+}
+
+// TEST 5: A later rejection after qualified source displacement and structure is exposed as eligible.
+{
+  const candles = makeCandles();
+  candles[21] = { ...candles[21], open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[22] = { ...candles[22], open: 100, high: 100.5, low: 99, close: 99.2 };
+  const item = audit(candles, 21);
+  assert.strictEqual(item.breaker.status, "REJECTION_CONFIRMED");
+  assert.strictEqual(item.breaker.rejection.index, 22);
+  assert.strictEqual(item.blockingReason, "BREAKER_SEQUENCE_ELIGIBLE");
+  assert.deepStrictEqual(item.candleEvidence.map(candle => candle.index), [19, 20, 21, 22]);
+  assert.strictEqual(item.sourceReuse.reusedAcrossIndependentSweeps, false);
+  console.log("Test 5 passed");
+}
