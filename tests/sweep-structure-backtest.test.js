@@ -351,3 +351,80 @@ function controlledAnalyzer(confirmedAt = 17) {
   assert.strictEqual(result.statistics.reasonCounts["Complete sequence confirmed"], 7);
   console.log("Test 25 passed");
 }
+
+
+// TEST 26: Confirmed signals retain compact sweep, structure, FVG, Order Block and Breaker evidence.
+{
+  const evidence = {
+    type: "BEARISH_BSL_SWEEP", price: 105, level: 104.5
+  };
+  const result = backtestSweepStructureConfluence(flatCandles(16), {
+    analyzer: () => ({
+      success: true, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true, breakerConfirmed: true, direction: "BEARISH",
+      sweepIndex: 14, structureIndex: 15, breakerConfirmationIndex: 15,
+      sweep: evidence,
+      structure: { event: "BEARISH_CHOCH", brokenLevel: 102, displacement: { direction: "BEARISH", strength: "STRONG" } },
+      fvg: { direction: "BEARISH", type: "BEARISH_FVG", top: 103, bottom: 101, midpoint: 102, gapSize: 2, formedAtIndex: 15, status: "UNFILLED" },
+      orderBlock: { direction: "BEARISH", zone: { high: 104, low: 102, midpoint: 103 }, originIndex: 14, displacementIndex: 15, status: "UNMITIGATED", displacement: { strengthRating: "STRONG" } },
+      breakerBlock: { direction: "BEARISH", zone: { high: 104, low: 102, midpoint: 103 }, originIndex: 14, displacementIndex: 15, invalidation: { index: 15 }, retest: { index: 15 }, rejection: { index: 15 }, status: "REJECTION_CONFIRMED" }
+    })
+  });
+  const signal = result.signals[0];
+  assert.strictEqual(signal.setupEvidence.sweep.type, evidence.type);
+  assert.strictEqual(signal.setupEvidence.structure.event, "BEARISH_CHOCH");
+  assert.strictEqual(signal.setupEvidence.fvg.formedAtIndex, 15);
+  assert.strictEqual(signal.setupEvidence.orderBlock.originIndex, 14);
+  assert.strictEqual(signal.setupEvidence.breakerBlock.rejectionIndex, 15);
+  console.log("Test 26 passed");
+}
+
+// TEST 27: Evidence from unavailable or future indices is excluded from a historical snapshot.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(17), {
+    analyzer: prefix => ({
+      success: true, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true, breakerConfirmed: true, direction: "BULLISH",
+      sweepIndex: 14, structureIndex: 15, breakerConfirmationIndex: 16,
+      sweep: { type: "BULLISH_SSL_SWEEP", price: 95 },
+      structure: { event: "BULLISH_BOS", brokenLevel: 100 },
+      fvg: { direction: "BULLISH", top: 101, bottom: 100, midpoint: 100.5, gapSize: 1, formedAtIndex: 16, status: "UNFILLED" },
+      orderBlock: { direction: "BULLISH", zone: { high: 101, low: 100, midpoint: 100.5 }, originIndex: 15, displacementIndex: 16 },
+      breakerBlock: { direction: "BULLISH", zone: { high: 101, low: 100, midpoint: 100.5 }, originIndex: 15, displacementIndex: 16, invalidation: { index: 16 }, retest: { index: 16 }, rejection: { index: 16 } }
+    })
+  });
+  const first = result.snapshots[0].setupEvidence;
+  assert.strictEqual(first.asOfIndex, 14);
+  assert.strictEqual(first.structure.index, null);
+  assert.strictEqual(first.fvg, null);
+  assert.strictEqual(first.orderBlock, null);
+  assert.strictEqual(first.breakerBlock, null);
+  console.log("Test 27 passed");
+}
+
+// TEST 28: Evidence indices on later snapshots are bounded by that snapshot's as-of candle.
+{
+  const result = backtestSweepStructureConfluence(flatCandles(18), {
+    analyzer: prefix => ({
+      success: true, status: "CONFIRMED_WITH_FVG_AND_ORDER_BLOCK",
+      confirmed: true, breakerConfirmed: true, direction: "BULLISH",
+      sweepIndex: 14, structureIndex: 15, breakerConfirmationIndex: 16,
+      sweep: { type: "BULLISH_SSL_SWEEP", price: 95 },
+      structure: { event: "BULLISH_BOS", brokenLevel: 100 },
+      fvg: { direction: "BULLISH", top: 101, bottom: 100, midpoint: 100.5, gapSize: 1, formedAtIndex: 15, status: "UNFILLED" },
+      orderBlock: { direction: "BULLISH", zone: { high: 101, low: 100, midpoint: 100.5 }, originIndex: 14, displacementIndex: 15 },
+      breakerBlock: { direction: "BULLISH", zone: { high: 101, low: 100, midpoint: 100.5 }, originIndex: 14, displacementIndex: 15, invalidation: { index: 15 }, retest: { index: 15 }, rejection: { index: 16 } }
+    })
+  });
+  for (const snapshot of result.snapshots) {
+    const evidence = snapshot.setupEvidence;
+    for (const index of [evidence.sweep.index, evidence.structure.index, evidence.fvg?.formedAtIndex,
+      evidence.orderBlock?.originIndex, evidence.orderBlock?.displacementIndex,
+      evidence.breakerBlock?.originIndex, evidence.breakerBlock?.displacementIndex,
+      evidence.breakerBlock?.invalidationIndex, evidence.breakerBlock?.retestIndex,
+      evidence.breakerBlock?.rejectionIndex]) {
+      if (index !== null && index !== undefined) assert(index <= evidence.asOfIndex);
+    }
+  }
+  console.log("Test 28 passed");
+}
