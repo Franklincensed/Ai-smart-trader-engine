@@ -199,6 +199,38 @@ function reset() {
   await handler({ method: "POST", query: {} }, res);
   assert.strictEqual(res.statusCode, 405);
   console.log("Test 12 passed");
+  // TEST 13: M1 historical analysis uses the M1 history cap and preserves tick-resolution mode.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "1min" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].options.limit, 300);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "1min");
+  assert.strictEqual(res.body.analysisTimeframe, "1min");
+  console.log("Test 13 passed");
+
+  // TEST 14: H1 historical analysis uses H1 candles and its documented history cap.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "1h" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].interval, "1h");
+  assert.strictEqual(state.marketCalls[0].options.limit, 168);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "1h");
+  assert.strictEqual(res.body.analysisTimeframe, "1h");
+  console.log("Test 14 passed");
+
+  // TEST 15: H4 historical analysis uses H4 candles and its documented history cap.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "4h" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls[0].interval, "4h");
+  assert.strictEqual(state.marketCalls[0].options.limit, 180);
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "4h");
+  assert.strictEqual(res.body.analysisTimeframe, "4h");
+  console.log("Test 15 passed");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
