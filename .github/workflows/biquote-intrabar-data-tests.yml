@@ -13,6 +13,8 @@ on:
       - "tests/biquote-intrabar-data.test.js"
       - "tests/biquote-market-data.test.js"
       - "tests/multi-timeframe-historical-simulation.test.js"
+      - "lib/multi-timeframe-confluence.js"
+      - "tests/multi-timeframe-confluence.test.js"
       - ".github/workflows/biquote-intrabar-data-tests.yml"
   pull_request:
     paths:
@@ -43,3 +45,5 @@ jobs:
         run: node tests/biquote-market-data.test.js
       - name: Run multi-timeframe historical simulation tests
         run: node tests/multi-timeframe-historical-simulation.test.js
+      - name: Run multi-timeframe confluence tests
+        run: node tests/multi-timeframe-confluence.test.js
