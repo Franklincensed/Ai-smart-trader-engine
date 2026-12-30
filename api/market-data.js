@@ -15,6 +15,7 @@ const {
 } = require("../lib/multi-timeframe-confluence");
 const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
 const { auditEntryQuality } = require("../lib/entry-quality-audit");
+const { buildOrderBlockBreakerAudit } = require("../lib/order-block-breaker-audit");
 const crypto = require("crypto");
 const { sendTelegramAlert, sendTelegramTestMessage } = require("../lib/telegram-alerts");
 
@@ -266,7 +267,7 @@ function aggregateReportResults(results, riskRewardMultiples) {
   });
 }
 
-async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples, includeBreakerChronologyDetails = false) {
+async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples, includeBreakerChronologyDetails = false, includeOrderBlockBreakerAudit = false) {
   const result = await getBiquoteMarketData(symbol, interval, { limit: HISTORICAL_LIMITS[interval] });
   const market = result?.body || {};
   if (result?.status !== 200 || market.success !== true) {
@@ -329,6 +330,9 @@ async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples
     ...(includeBreakerChronologyDetails ? {
       breakerChronologyDetails: extractBreakerChronologyDetails(backtest, completedCandles)
     } : {}),
+    ...(includeOrderBlockBreakerAudit ? {
+      orderBlockBreakerAudit: buildOrderBlockBreakerAudit(completedCandles, backtest)
+    } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
     entryQualityAudit: entryQualityAudit.success ? entryQualityAudit : null,
     intrabarData: simulation.intrabarData || null
@@ -340,10 +344,11 @@ async function historicalSimulationReport(req, res) {
   const intervalList = parseReportList(req.query.intervals, allowedIntervals, "intervals");
   const rrList = parseReportRiskRewards(req.query.riskRewardMultiples);
   const chronologyDetails = parseOptionalBooleanQuery(req.query.includeBreakerChronologyDetails, "includeBreakerChronologyDetails");
-  if (!symbolList.success || !intervalList.success || !rrList.success || !chronologyDetails.success) {
+  const orderBlockBreakerAudit = parseOptionalBooleanQuery(req.query.includeOrderBlockBreakerAudit, "includeOrderBlockBreakerAudit");
+  if (!symbolList.success || !intervalList.success || !rrList.success || !chronologyDetails.success || !orderBlockBreakerAudit.success) {
     return res.status(400).json({
       success: false,
-      error: !symbolList.success ? symbolList.error : !intervalList.success ? intervalList.error : !rrList.success ? rrList.error : chronologyDetails.error
+      error: !symbolList.success ? symbolList.error : !intervalList.success ? intervalList.error : !rrList.success ? rrList.error : !chronologyDetails.success ? chronologyDetails.error : orderBlockBreakerAudit.error
     });
   }
   if (symbolList.values.some(value => !allowedSymbols.includes(value))) {
@@ -365,7 +370,7 @@ async function historicalSimulationReport(req, res) {
   const results = [];
   for (const pair of page) {
     try {
-      results.push(await runHistoricalSimulationPair(pair.symbol, pair.interval, rrList.values, chronologyDetails.value));
+      results.push(await runHistoricalSimulationPair(pair.symbol, pair.interval, rrList.values, chronologyDetails.value, orderBlockBreakerAudit.value));
     } catch (error) {
       results.push({
         success: false, symbol: pair.symbol, interval: pair.interval,
@@ -573,7 +578,12 @@ module.exports = async (req, res) => {
   const chronologyDetails = mode === "historical-simulation"
     ? parseOptionalBooleanQuery(req.query.includeBreakerChronologyDetails, "includeBreakerChronologyDetails")
     : { success: true, value: false };
-  if (!chronologyDetails.success) return res.status(400).json({ success: false, error: chronologyDetails.error });
+  const orderBlockBreakerAudit = mode === "historical-simulation"
+    ? parseOptionalBooleanQuery(req.query.includeOrderBlockBreakerAudit, "includeOrderBlockBreakerAudit")
+    : { success: true, value: false };
+  if (!chronologyDetails.success || !orderBlockBreakerAudit.success) {
+    return res.status(400).json({ success: false, error: chronologyDetails.error || orderBlockBreakerAudit.error });
+  }
 
   let riskRewardMultiples = [2, 3, 4, 5];
   if (mode === "historical-simulation" && req.query.riskRewardMultiples !== undefined) {
@@ -668,6 +678,9 @@ module.exports = async (req, res) => {
     },
     ...(chronologyDetails.value ? {
       breakerChronologyDetails: extractBreakerChronologyDetails(backtest, completedCandles)
+    } : {}),
+    ...(orderBlockBreakerAudit.value ? {
+      orderBlockBreakerAudit: buildOrderBlockBreakerAudit(completedCandles, backtest)
     } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
     entryQualityAudit: auditEntryQuality(completedCandles, backtest, { riskReward: riskRewardMultiples[0] }),
