@@ -64,7 +64,11 @@ module.exports = async (req, res) => {
     });
   }
 
-  const result = await getBiquoteMarketData(symbol, interval);
+  const result = await getBiquoteMarketData(
+    symbol,
+    interval,
+    mode === "historical-simulation" ? { limit: 288 } : {}
+  );
 
   if (mode === "market-data") {
     return res.status(result.status).json(result.body);
