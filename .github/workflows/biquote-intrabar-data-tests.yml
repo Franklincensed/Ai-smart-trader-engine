@@ -1,5 +1,5 @@
 name: Biquote Intrabar Data Tests
-# CI coverage includes M1, M5, M15, H1 and H4 historical simulation.
+# CI coverage includes M1, M5, M15, H1 and H4 historical simulation and report API regressions.
 
 on:
   push:
