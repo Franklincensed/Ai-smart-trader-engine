@@ -1,0 +1,66 @@
+name: Protected Telegram Test Notification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-smart-trader-telegram-test
+  cancel-in-progress: false
+
+jobs:
+  send-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate required secret configuration
+        env:
+          AI_SMART_TRADER_API_URL: ${{ secrets.AI_SMART_TRADER_API_URL }}
+          TELEGRAM_ALERT_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_ALERT_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$AI_SMART_TRADER_API_URL"
+          test -n "$TELEGRAM_ALERT_WEBHOOK_SECRET"
+          case "$AI_SMART_TRADER_API_URL" in
+            https://*) ;;
+            *) echo "API URL must use HTTPS"; exit 1 ;;
+          esac
+
+      - name: Send fixed Telegram system-test notification
+        env:
+          AI_SMART_TRADER_API_URL: ${{ secrets.AI_SMART_TRADER_API_URL }}
+          TELEGRAM_ALERT_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_ALERT_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          response="$(curl --fail-with-body --silent --show-error \
+            --max-time 30 \
+            --request POST "$AI_SMART_TRADER_API_URL" \
+            --header "Authorization: Bearer $TELEGRAM_ALERT_WEBHOOK_SECRET" \
+            --header "Content-Type: application/json" \
+            --data '{"mode":"telegram-test"}')"
+
+          printf '%s' "$response" | node -e '
+            let raw = "";
+            process.stdin.setEncoding("utf8");
+            process.stdin.on("data", chunk => raw += chunk);
+            process.stdin.on("end", () => {
+              let result;
+              try {
+                result = JSON.parse(raw);
+              } catch {
+                console.error("API returned invalid JSON");
+                process.exit(1);
+              }
+              if (result.success !== true || result.status !== "TELEGRAM_TEST_SENT") {
+                console.error("Telegram test was not confirmed:", result.status || "UNKNOWN_STATUS");
+                process.exit(1);
+              }
+              console.log("Telegram test accepted by Telegram.");
+              console.log("Status:", result.status);
+              if (result.messageId !== null && result.messageId !== undefined) {
+                console.log("Telegram message ID:", result.messageId);
+              }
+            });
+          '
