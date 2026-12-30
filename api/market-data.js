@@ -571,7 +571,7 @@ module.exports = async (req, res) => {
       statistics: backtest.statistics
     },
     ...(chronologyDetails.value ? {
-      breakerChronologyDetails: extractBreakerChronologyDetails(backtest)
+      breakerChronologyDetails: extractBreakerChronologyDetails(backtest, completedCandles)
     } : {}),
     riskRewardComparison: simulation.riskRewardComparison,
     entryQualityAudit: auditEntryQuality(completedCandles, backtest, { riskReward: riskRewardMultiples[0] }),
