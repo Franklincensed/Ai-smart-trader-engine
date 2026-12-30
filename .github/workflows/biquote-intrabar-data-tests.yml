@@ -1,0 +1,53 @@
+name: Biquote Intrabar Data Tests
+# CI coverage includes M1 precision entries plus M1, M5, M15, H1 and H4 historical simulation.
+
+on:
+  push:
+    paths:
+      - "lib/biquote-intrabar-data.js"
+      - "lib/biquote-market-data.js"
+      - "lib/biquote-historical-simulation.js"
+      - "lib/historical-trade-simulator.js"
+      - "api/market-data.js"
+      - "tests/historical-simulation-api.test.js"
+      - "tests/biquote-intrabar-data.test.js"
+      - "tests/biquote-market-data.test.js"
+      - "tests/multi-timeframe-historical-simulation.test.js"
+      - "lib/multi-timeframe-confluence.js"
+      - "tests/multi-timeframe-confluence.test.js"
+      - "lib/m1-precision-entry.js"
+      - "tests/m1-precision-entry.test.js"
+      - ".github/workflows/biquote-intrabar-data-tests.yml"
+  pull_request:
+    paths:
+      - "lib/biquote-intrabar-data.js"
+      - "lib/biquote-historical-simulation.js"
+      - "lib/historical-trade-simulator.js"
+      - "api/market-data.js"
+      - "tests/biquote-intrabar-data.test.js"
+      - "tests/multi-timeframe-historical-simulation.test.js"
+      - ".github/workflows/biquote-intrabar-data-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run Biquote intrabar data tests
+        run: node tests/biquote-intrabar-data.test.js
+      - name: Run historical simulation API tests
+        run: node tests/historical-simulation-api.test.js
+      - name: Run Biquote market data tests
+        run: node tests/biquote-market-data.test.js
+      - name: Run multi-timeframe historical simulation tests
+        run: node tests/multi-timeframe-historical-simulation.test.js
+      - name: Run multi-timeframe confluence tests
+        run: node tests/multi-timeframe-confluence.test.js
+      - name: Run M1 precision entry tests
+        run: node tests/m1-precision-entry.test.js
