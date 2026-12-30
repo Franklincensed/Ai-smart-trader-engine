@@ -241,7 +241,10 @@ function jsonResponse(body, status = 200) {
       precisionEntry: { ...validPayload().precisionEntry, signal: "SELL" }
     });
     const invalidTimestamp = validPayload("XAU/USD", { asOfTimestamp: "not-a-date" });
-    for (const payload of [mismatched, invalidTimestamp]) {
+    for (const [payload, expectedStatus] of [
+      [mismatched, "NO_TRADE"],
+      [invalidTimestamp, "REJECTED_DATA_OR_ENTRY"]
+    ]) {
       let posts = 0;
       const fetch = async (url, options) => {
         if (options.method === "GET") return jsonResponse(payload);
@@ -253,7 +256,7 @@ function jsonResponse(body, status = 200) {
         webhookSecret: "test-secret", symbols: ["XAU/USD"], state: {}, fetch
       });
       assert.strictEqual(result.alertsSent, 0);
-      assert.strictEqual(result.results[0].status, "REJECTED_DATA_OR_ENTRY");
+      assert.strictEqual(result.results[0].status, expectedStatus);
       assert.strictEqual(posts, 0);
     }
     console.log("Test 10 passed");
