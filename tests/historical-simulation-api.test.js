@@ -1,0 +1,201 @@
+const assert = require("assert");
+const Module = require("module");
+
+const state = {
+  marketResult: null,
+  backtestResult: null,
+  simulationResult: null,
+  marketCalls: [],
+  backtestCalls: [],
+  simulationCalls: []
+};
+
+const originalLoad = Module._load;
+Module._load = function(request, parent, isMain) {
+  if (request === "../lib/biquote-market-data") {
+    return {
+      getBiquoteMarketData: async (symbol, interval) => {
+        state.marketCalls.push({ symbol, interval });
+        return state.marketResult;
+      },
+      allowedSymbols: ["XAU/USD"],
+      allowedIntervals: ["1min", "5min", "15min", "1h", "4h"]
+    };
+  }
+  if (request === "../lib/sweep-structure-backtest") {
+    return {
+      backtestSweepStructureConfluence: candles => {
+        state.backtestCalls.push(candles);
+        return state.backtestResult;
+      }
+    };
+  }
+  if (request === "../lib/biquote-historical-simulation") {
+    return {
+      simulateSweepStructureTradesWithBiquoteData: async (...args) => {
+        state.simulationCalls.push(args);
+        return state.simulationResult;
+      }
+    };
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+const apiPath = require.resolve("../api/market-data");
+delete require.cache[apiPath];
+const handler = require("../api/market-data");
+Module._load = originalLoad;
+
+function makeCandles(count = 15) {
+  return Array.from({ length: count }, (_, index) => ({
+    datetime: new Date(Date.UTC(2026, 0, 1, 0, index * 5)).toISOString().replace("T", " ").slice(0, 19),
+    open: 100, high: 102, low: 98, close: 101,
+    isOpen: false
+  }));
+}
+function response() {
+  return {
+    statusCode: null,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+}
+function reset() {
+  state.marketResult = {
+    status: 200,
+    body: {
+      success: true,
+      values: makeCandles(),
+      dataQuality: { hasMissingCandles: false, allCandlesValid: true },
+      marketData: { freshness: "STALE", dataDelaySeconds: 5000, latestCandle: "2026-01-01 01:10:00" }
+    }
+  };
+  state.backtestResult = {
+    success: true,
+    method: "EXPANDING_WINDOW_COMPLETED_CANDLES",
+    lookAheadProtected: true,
+    statistics: { snapshotsEvaluated: 1, fullSequenceConfirmations: 1 }
+  };
+  state.simulationResult = {
+    success: true,
+    status: "SIMULATION_COMPLETE",
+    trades: [{ exitReason: "TAKE_PROFIT_LOWER_TIMEFRAME" }],
+    intrabarData: { status: "INTRABAR_COVERAGE_COMPLETE", coveredIndices: [2] }
+  };
+  state.marketCalls = [];
+  state.backtestCalls = [];
+  state.simulationCalls = [];
+}
+
+(async () => {
+  // TEST 1: Historical mode fetches 5m candles, backtests, then invokes Biquote M1 simulation.
+  reset();
+  let res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", symbol: "XAU/USD", interval: "5min" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "HISTORICAL_SIMULATION_COMPLETE");
+  assert.strictEqual(state.marketCalls[0].interval, "5min");
+  assert.strictEqual(state.backtestCalls[0].length, 15);
+  assert.strictEqual(state.simulationCalls[0][0], "XAU/USD");
+  assert.strictEqual(state.simulationCalls[0][3].parentInterval, "5min");
+  console.log("Test 1 passed");
+
+  // TEST 2: Historical mode rejects intervals that the M1 resolver does not support.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "15min" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 2 passed");
+
+  // TEST 3: Historical simulation can use stale completed bars but labels their freshness.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.marketData.freshness, "STALE");
+  assert.strictEqual(res.body.marketData.historicalSimulation, true);
+  assert.strictEqual(res.body.status, "HISTORICAL_SIMULATION_COMPLETE");
+  console.log("Test 3 passed");
+
+  // TEST 4: Missing parent candles fail closed before the backtest.
+  reset();
+  state.marketResult.body.dataQuality.hasMissingCandles = true;
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "HISTORICAL_DATA_FAILED_INTEGRITY");
+  assert.strictEqual(state.backtestCalls.length, 0);
+  console.log("Test 4 passed");
+
+  // TEST 5: Fewer than 15 completed candles fail closed.
+  reset();
+  state.marketResult.body.values = makeCandles(14);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "HISTORICAL_DATA_FAILED_INTEGRITY");
+  console.log("Test 5 passed");
+
+  // TEST 6: A forming candle is excluded before historical analysis.
+  reset();
+  state.marketResult.body.values = [...makeCandles(15), { ...makeCandles(1)[0], isOpen: true }];
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(state.backtestCalls[0].length, 15);
+  assert.strictEqual(res.body.dataIntegrity.liveCandlesExcluded, true);
+  console.log("Test 6 passed");
+
+  // TEST 7: Provider errors return a safe no-trade response.
+  reset();
+  state.marketResult = { status: 502, body: { success: false, error: "provider unavailable" } };
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "HISTORICAL_DATA_UNAVAILABLE");
+  assert.strictEqual(state.backtestCalls.length, 0);
+  console.log("Test 7 passed");
+
+  // TEST 8: A failed walk-forward backtest does not invoke trade simulation.
+  reset();
+  state.backtestResult = { success: false, error: "not enough data" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "BACKTEST_UNAVAILABLE");
+  assert.strictEqual(state.simulationCalls.length, 0);
+  console.log("Test 8 passed");
+
+  // TEST 9: A failed simulator is reported as unavailable, not as a completed result.
+  reset();
+  state.simulationResult = { success: false, error: "bad simulation input" };
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", interval: "5min" } }, res);
+  assert.strictEqual(res.body.status, "SIMULATION_UNAVAILABLE");
+  console.log("Test 9 passed");
+
+  // TEST 10: The existing market-data mode remains backward-compatible.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "1min" } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body, state.marketResult.body);
+  assert.strictEqual(state.backtestCalls.length, 0);
+  console.log("Test 10 passed");
+
+  // TEST 11: Unsupported modes and symbols are rejected.
+  reset();
+  res = response();
+  await handler({ method: "GET", query: { mode: "unknown", symbol: "XAU/USD" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  res = response();
+  await handler({ method: "GET", query: { mode: "historical-simulation", symbol: "EUR/USD", interval: "5min" } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  console.log("Test 11 passed");
+
+  // TEST 12: Non-GET requests are rejected.
+  reset();
+  res = response();
+  await handler({ method: "POST", query: {} }, res);
+  assert.strictEqual(res.statusCode, 405);
+  console.log("Test 12 passed");
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
