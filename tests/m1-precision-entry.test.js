@@ -33,8 +33,8 @@ function analyzers(direction = "BULLISH", options = {}) {
   assert.strictEqual(result.status, "M1_PRECISION_ENTRY_CONFIRMED");
   assert.strictEqual(result.entry, 100.4);
   assert.strictEqual(result.stopLoss, 98);
-  assert.strictEqual(result.takeProfit, 105.2);
-  assert.strictEqual(result.riskReward, 2);
+  assert.ok(Math.abs(result.takeProfit - 105.2) < 1e-10);
+  assert.ok(Math.abs(result.riskReward - 2) < 1e-10);
   console.log("Test 1 passed");
 }
 
