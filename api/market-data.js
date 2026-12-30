@@ -14,6 +14,8 @@ const {
   synchronizeCandles
 } = require("../lib/multi-timeframe-confluence");
 const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
+const crypto = require("crypto");
+const { sendTelegramAlert } = require("../lib/telegram-alerts");
 
 const HISTORICAL_LIMITS = {
   "1min": 300, "5min": 288, "15min": 192, "1h": 168, "4h": 180
@@ -237,7 +239,42 @@ async function historicalSimulationReport(req, res) {
   });
 }
 
+
+function isAuthorizedTelegramWebhook(req) {
+  const expected = process.env.TELEGRAM_ALERT_WEBHOOK_SECRET;
+  const authorization = req.headers?.authorization;
+  if (typeof expected !== "string" || !expected ||
+      typeof authorization !== "string" ||
+      !authorization.startsWith("Bearer ")) return false;
+  const provided = authorization.slice(7);
+  const expectedBuffer = Buffer.from(expected);
+  const providedBuffer = Buffer.from(provided);
+  return expectedBuffer.length === providedBuffer.length &&
+    crypto.timingSafeEqual(expectedBuffer, providedBuffer);
+}
+
+async function handleTelegramAlertWebhook(req, res) {
+  if (!isAuthorizedTelegramWebhook(req)) {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+  const alert = req.body?.alert;
+  const result = await sendTelegramAlert(alert);
+  if (result.success) return res.status(200).json(result);
+  const statusCode = result.status === "TELEGRAM_NOT_CONFIGURED" ? 503 : 502;
+  return res.status(statusCode).json({
+    success: false,
+    status: result.status,
+    error: result.error
+  });
+}
+
 module.exports = async (req, res) => {
+  if (req.method === "POST") {
+    if (req.body?.mode !== "telegram-alert") {
+      return res.status(405).json({ success: false, error: "Method not allowed" });
+    }
+    return handleTelegramAlertWebhook(req, res);
+  }
   if (req.method !== "GET") {
     return res.status(405).json({ success: false, error: "Method not allowed" });
   }
