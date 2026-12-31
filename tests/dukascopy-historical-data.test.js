@@ -69,4 +69,14 @@ test("maps M15 candles to the correct H1 parent index", () => {
   assert.strictEqual(mapped[1][0].datetime, "2026-01-05 01:00:00");
 });
 
-console.log("All 7 Dukascopy historical-data tests passed.");
+
+test("does not use partial M15 coverage to resolve an H1 candle", () => {
+  const parents = normalizeDukascopyCandles(
+    [row(base)], "h1", base + HOUR_MS * 2
+  );
+  const lowerRows = [0, 1, 3].map(i => row(base + i * M15_MS));
+  const lower = normalizeDukascopyCandles(lowerRows, "m15", base + HOUR_MS * 2);
+  const mapped = mapLowerTimeframeCandles(parents, lower);
+  assert.strictEqual(mapped[0], undefined);
+});
+\nconsole.log("All 8 Dukascopy historical-data tests passed.");
