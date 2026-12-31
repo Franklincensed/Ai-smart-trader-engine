@@ -1,0 +1,301 @@
+const fs = require("fs");
+const {
+  normalizeDukascopyCandles,
+  summarizeCandleGaps,
+  mapLowerTimeframeCandles,
+  buildUtcMonthRanges,
+  HOUR_MS,
+} = require("../lib/dukascopy-historical-data");
+const {
+  backtestSweepStructureConfluence
+} = require("../lib/sweep-structure-backtest");
+const {
+  compareSweepStructureRiskRewards
+} = require("../lib/historical-trade-simulator");
+
+const LOOKBACK_DAYS = Number(process.env.H1_LOOKBACK_DAYS || 365);
+const RR_MULTIPLES = [2, 3, 4, 5];
+
+async function download(getHistoricalRates, interval, from, to, overrides = {}) {
+  return getHistoricalRates({
+    instrument: "xauusd",
+    dates: { from, to },
+    timeframe: interval,
+    priceType: "bid",
+    format: "json",
+    volumes: true,
+    ignoreFlats: true,
+    batchSize: 5,
+    pauseBetweenBatchesMs: 1000,
+    rateLimitRetryCount: 4,
+    retryCount: 3,
+    pauseBetweenRetriesMs: 1000,
+    retryOnEmpty: false,
+    failAfterRetryCount: true,
+    useCache: true,
+    cacheFolderPath: ".dukascopy-cache",
+    ...overrides
+  });
+}
+
+async function downloadH1ByMonth(getHistoricalRates, from, to) {
+  const ranges = buildUtcMonthRanges(from, to);
+  const rows = [];
+  console.log(`H1 download split into ${ranges.length} UTC month segments; completed months are cached for safe reruns.`);
+
+  for (let index = 0; index < ranges.length; index++) {
+    const range = ranges[index];
+    const startedAt = Date.now();
+    console.log(`[H1 ${index + 1}/${ranges.length}] Downloading ${range.from} to ${range.to} (end exclusive)`);
+    const monthRows = await download(getHistoricalRates, "h1", range.from, range.to);
+    if (!Array.isArray(monthRows)) {
+      throw new Error(`Dukascopy H1 response for ${range.from} to ${range.to} was not an array`);
+    }
+    rows.push(...monthRows);
+    console.log(`[H1 ${index + 1}/${ranges.length}] Received ${monthRows.length} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s; cumulative rows: ${rows.length}`);
+  }
+  return rows;
+}
+
+async function main() {
+  if (!Number.isInteger(LOOKBACK_DAYS) || LOOKBACK_DAYS < 90 || LOOKBACK_DAYS > 730) {
+    throw new Error("H1_LOOKBACK_DAYS must be an integer between 90 and 730");
+  }
+
+  const now = Date.now();
+  const end = new Date(now).toISOString().slice(0, 10);
+  const start = new Date(now - LOOKBACK_DAYS * 24 * HOUR_MS).toISOString().slice(0, 10);
+
+  console.log(`Downloading XAUUSD H1 bid candles from Dukascopy: ${start} to ${end} (end exclusive)`);
+  const { getHistoricalRates } = await import("dukascopy-node");
+  const h1Rows = await downloadH1ByMonth(getHistoricalRates, start, end);
+  const h1 = normalizeDukascopyCandles(h1Rows, "h1", now);
+  const minimumH1Candles = Math.min(4000, Math.floor(LOOKBACK_DAYS * 24 * 0.5));
+  console.log(`Validated H1 history threshold: ${minimumH1Candles} completed candles for a ${LOOKBACK_DAYS}-day lookback`);
+  if (h1.length < minimumH1Candles) {
+    throw new Error(`Insufficient completed H1 history: received ${h1.length}, expected at least ${minimumH1Candles} for a ${LOOKBACK_DAYS}-day study`);
+  }
+
+  const h1Gaps = summarizeCandleGaps(h1, HOUR_MS);
+  const candles = h1.map(({ timestamp, ...candle }) => candle);
+  const backtest = backtestSweepStructureConfluence(candles, {
+    onProgress: progress => {
+      console.log("[WALK-FORWARD] " + progress.completed + "/" + progress.total + " snapshots; as-of index " + progress.asOfIndex + "; elapsed " + (progress.elapsedMs / 1000).toFixed(1) + "s");
+    }
+  });
+  if (!backtest.success || backtest.lookAheadProtected !== true) {
+    throw new Error(backtest.error || "H1 walk-forward backtest did not confirm look-ahead protection");
+  }
+
+  // First identify H1 bars where OHLC alone cannot establish stop/target order.
+  // Download M15 only for those specific UTC dates instead of requesting 365 days
+  // of unnecessary lower-timeframe history.
+  const preliminary = compareSweepStructureRiskRewards(candles, backtest, {
+    riskRewardMultiples: RR_MULTIPLES,
+    spread: 0,
+    slippage: 0
+  });
+  if (!preliminary.success) {
+    throw new Error(preliminary.error || "Initial H1 trade simulation failed");
+  }
+  const ambiguousIndices = [...new Set(preliminary.simulations.flatMap(item =>
+    item.trades
+      .filter(trade => trade.exitReason === "STOP_LOSS_SAME_CANDLE_AS_TARGET")
+      .map(trade => trade.exitIndex)
+  ))].filter(index => Number.isInteger(index) && index >= 0 && index < h1.length);
+
+  const ambiguousDates = [...new Set(ambiguousIndices.map(index =>
+    new Date(h1[index].timestamp).toISOString().slice(0, 10)
+  ))];
+  const m15Rows = [];
+  for (let index = 0; index < ambiguousDates.length; index++) {
+    const date = ambiguousDates[index];
+    const nextDate = new Date(Date.parse(date + "T00:00:00Z") + 24 * HOUR_MS)
+      .toISOString().slice(0, 10);
+    const startedAt = Date.now();
+    console.log(`[M15 ${index + 1}/${ambiguousDates.length}] Downloading ambiguity-resolution data for ${date}`);
+    const dayRows = await download(getHistoricalRates, "m15", date, nextDate);
+    if (!Array.isArray(dayRows)) {
+      throw new Error(`Dukascopy M15 response for ${date} was not an array`);
+    }
+    m15Rows.push(...dayRows);
+    console.log(`[M15 ${index + 1}/${ambiguousDates.length}] Received ${dayRows.length} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s; cumulative rows: ${m15Rows.length}`);
+  }
+  const m15 = normalizeDukascopyCandles(m15Rows, "m15", now);
+  const lowerTimeframeCandlesByIndex = mapLowerTimeframeCandles(h1, m15);
+
+  const comparison = compareSweepStructureRiskRewards(candles, backtest, {
+    riskRewardMultiples: RR_MULTIPLES,
+    lowerTimeframeCandlesByIndex,
+    spread: 0,
+    slippage: 0
+  });
+  if (!comparison.success) {
+    throw new Error(comparison.error || "Dukascopy H1 trade simulation failed");
+  }
+
+  const primary = comparison.simulations[0];
+  const breakerCandidateSnapshots = backtest.snapshots
+    .filter(snapshot => snapshot.baseConfirmed === true)
+    .map(snapshot => ({
+      asOfIndex: snapshot.asOfIndex,
+      datetime: snapshot.datetime,
+      direction: snapshot.direction || null,
+      sweepIndex: snapshot.sweepIndex,
+      structureIndex: snapshot.structureIndex,
+      breakerReason: snapshot.breakerReason,
+      setupEvidence: snapshot.setupEvidence || null,
+      diagnostics: snapshot.breakerChronologyDiagnostics ? {
+        sameDirectionBreakerCount: snapshot.breakerChronologyDiagnostics.sameDirectionBreakerCount,
+        chronologyCounts: snapshot.breakerChronologyDiagnostics.chronologyCounts,
+        candidates: snapshot.breakerChronologyDiagnostics.candidates.map(candidate => ({
+          direction: candidate.direction,
+          originalOrderBlockDirection: candidate.originalOrderBlockDirection,
+          originIndex: candidate.originIndex,
+          displacementIndex: candidate.displacementIndex,
+          invalidationIndex: candidate.invalidationIndex,
+          retestIndex: candidate.retestIndex,
+          rejectionIndex: candidate.rejectionIndex,
+          status: candidate.status,
+          chronologyStatus: candidate.chronologyStatus
+        }))
+      } : null
+    }));
+
+  const uniqueSetupKeys = new Set(
+    breakerCandidateSnapshots.map(snapshot =>
+      [snapshot.direction, snapshot.sweepIndex, snapshot.structureIndex].join(":")
+    )
+  );
+  const uniqueBreakerLifecycleKeys = new Set();
+  const uniqueSetupCandidateAssociations = new Map();
+
+  for (const snapshot of breakerCandidateSnapshots) {
+    const setupKey = [
+      snapshot.direction, snapshot.sweepIndex, snapshot.structureIndex
+    ].join(":");
+
+    for (const candidate of snapshot.diagnostics?.candidates || []) {
+      const lifecycleKey = [
+        candidate.direction,
+        candidate.originalOrderBlockDirection,
+        candidate.originIndex,
+        candidate.displacementIndex,
+        candidate.invalidationIndex
+      ].join(":");
+      uniqueBreakerLifecycleKeys.add(lifecycleKey);
+      uniqueSetupCandidateAssociations.set(
+        setupKey + "|" + lifecycleKey,
+        candidate.chronologyStatus
+      );
+    }
+  }
+
+  const uniqueSetupCandidateChronologyCounts = {};
+  for (const chronologyStatus of uniqueSetupCandidateAssociations.values()) {
+    uniqueSetupCandidateChronologyCounts[chronologyStatus] =
+      (uniqueSetupCandidateChronologyCounts[chronologyStatus] || 0) + 1;
+  }
+
+  const report = {
+    status: "DUKASCOPY_XAU_H1_BACKTEST_COMPLETE",
+    system: "AI SMART TRADER",
+    symbol: "XAU/USD",
+    interval: "1h",
+    source: {
+      provider: "Dukascopy historical data via dukascopy-node",
+      priceSide: "BID",
+      sourceIsNotExness: true,
+      note: "Independent historical feed; do not describe these prices as Exness MT5 candles."
+    },
+    sample: {
+      requestedLookbackDays: LOOKBACK_DAYS,
+      requestedFrom: start,
+      requestedToExclusive: end,
+      h1CompletedCandles: h1.length,
+      m15CandlesFetchedForAmbiguities: m15.length,
+      m15TargetedUtcDates: ambiguousDates,
+      ambiguousH1ExitIndices: ambiguousIndices,
+      firstH1Candle: h1[0].datetime,
+      latestH1Candle: h1[h1.length - 1].datetime,
+      firstM15Candle: m15[0]?.datetime || null,
+      latestM15Candle: m15[m15.length - 1]?.datetime || null
+    },
+    dataIntegrity: {
+      h1: h1Gaps,
+      h1BarsWithM15Coverage: Object.keys(lowerTimeframeCandlesByIndex).length,
+      missingM15CoverageBars: ambiguousIndices.filter(index => !lowerTimeframeCandlesByIndex[index]).length,
+      note: "H1 gaps are reported, never filled. M15 history is downloaded only for UTC dates containing ambiguous H1 exits; incomplete M15 hours are not used to resolve trade order."
+    },
+    walkForward: {
+      method: backtest.method,
+      lookAheadProtected: backtest.lookAheadProtected,
+      statistics: backtest.statistics,
+      signals: backtest.signals.map(signal => ({
+        asOfIndex: signal.asOfIndex,
+        datetime: signal.datetime,
+        direction: signal.direction,
+        sweepIndex: signal.sweepIndex,
+        structureIndex: signal.structureIndex,
+        breakerConfirmationIndex: signal.breakerConfirmationIndex
+      }))
+    },
+    // Preserve candidate-level evidence for every base-confluence snapshot.
+    // This lets us distinguish a genuine chronology scarcity from a
+    // candidate-selection or lifecycle issue without rerunning analysis.
+    breakerCandidateAudit: {
+      snapshotsAudited: breakerCandidateSnapshots.length,
+      uniqueSetupCount: uniqueSetupKeys.size,
+      candidateRecords: breakerCandidateSnapshots.reduce((total, snapshot) =>
+        total + (Array.isArray(snapshot.diagnostics?.candidates)
+          ? snapshot.diagnostics.candidates.length
+          : 0), 0),
+      uniqueBreakerSourceLifecycles: uniqueBreakerLifecycleKeys.size,
+      uniqueSetupCandidateAssociations: uniqueSetupCandidateAssociations.size,
+      uniqueSetupCandidateChronologyCounts,
+      snapshots: breakerCandidateSnapshots
+    },
+    tradeSimulation: {
+      method: primary.method || "NEXT_CANDLE_OPEN_ENTRY_FIXED_RR_STRUCTURAL_STOP",
+      riskRewardComparison: comparison.comparisons,
+      primaryTrades: primary.trades,
+      ambiguityResolution: primary.ambiguityResolution || null,
+      assumptions: {
+        entry: "Next H1 candle open after completed confirmation",
+        stop: "Structural Breaker zone boundary",
+        spread: 0,
+        slippage: 0,
+        commissionsAndSwaps: "NOT_MODELED",
+        positionSizing: "NOT_MODELED",
+        intrabarResolution: "Dukascopy M15 bid candles; unresolved same-M15 candle ambiguity uses stop-first fallback"
+      }
+    },
+    limitations: [
+      "Dukascopy is an independent feed and is not the user's Exness MT5 price feed.",
+      "Bid candles are used for both long and short structural analysis; spread, commissions, swaps, latency and broker execution are not modelled.",
+      "M15 candles resolve H1 ambiguity only when they show an unambiguous first level touch; ambiguous M15 bars use stop-first fallback.",
+      "The backtest uses the existing sweep-structure confluence strategy, not every AI SMART TRADER strategy.",
+      "Historical results are not a guarantee of future performance."
+    ]
+  };
+
+  const output = process.env.H1_BACKTEST_REPORT_PATH || "xauusd-h1-dukascopy-report.json";
+  fs.writeFileSync(output, JSON.stringify(report, null, 2));
+  console.log(JSON.stringify({
+    status: report.status,
+    sample: report.sample,
+    dataIntegrity: report.dataIntegrity,
+    walkForwardStatistics: report.walkForward.statistics,
+    riskRewardComparison: report.tradeSimulation.riskRewardComparison,
+    output
+  }, null, 2));
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error.stack || error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { main };

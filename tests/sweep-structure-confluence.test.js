@@ -1436,3 +1436,43 @@ function analyzeWithStubbedStructureEvents(events) {
   assert.strictEqual(candidate.rejectionClose, 14.2);
   console.log("Test 65 passed");
 }
+
+
+// TEST 66: Real Order Block-to-Breaker lifecycle confirms only when source displacement is between sweep and structure.
+{
+  const candles = Array.from({ length: 35 }, () => ({
+    open: 100, high: 101, low: 99, close: 100
+  }));
+  candles[22] = { open: 100, high: 102, low: 99, close: 100 };
+  candles[25] = { open: 100.5, high: 101, low: 99.5, close: 100 };
+  candles[26] = { open: 100, high: 103.2, low: 99.8, close: 103 };
+  candles[27] = { open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[28] = { open: 100.8, high: 101, low: 99.6, close: 99.8 };
+  for (let i = 29; i < candles.length; i++) {
+    candles[i] = { open: 98.8, high: 99.2, low: 98, close: 98.7 };
+  }
+
+  const beforeRejection = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    readyBearishFvgResultForBreaker(), candles, 24, 26, 26
+  );
+  const afterRejection = evaluateSweepStructureBreakerBlockConfluenceAsOf(
+    readyBearishFvgResultForBreaker(), candles, 24, 26, 28
+  );
+
+  assert.strictEqual(beforeRejection.breakerConfirmed, false);
+  assert.strictEqual(beforeRejection.breakerStatus, "AWAITING_BREAKER_CONFIRMATION");
+  assert.strictEqual(afterRejection.breakerConfirmed, true);
+  assert.strictEqual(afterRejection.breakerStatus, "CONFIRMED_BREAKER_BLOCK");
+  assert.strictEqual(afterRejection.breakerBlock.originalOrderBlockDirection, "BULLISH");
+  assert.strictEqual(afterRejection.breakerBlock.direction, "BEARISH");
+  assert.strictEqual(afterRejection.breakerBlock.displacementIndex, 26);
+  assert.strictEqual(afterRejection.breakerBlock.invalidation.index, 27);
+  assert.strictEqual(afterRejection.breakerBlock.retest.index, 28);
+  assert.strictEqual(afterRejection.breakerBlock.rejection.index, 28);
+  assert.strictEqual(afterRejection.breakerConfirmationIndex, 28);
+  assert.deepStrictEqual(
+    afterRejection.breakerChronologyDiagnostics.chronologyCounts,
+    { CHRONOLOGY_QUALIFIED: 1 }
+  );
+  console.log("Test 66 passed");
+}
