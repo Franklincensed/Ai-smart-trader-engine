@@ -132,16 +132,15 @@ function audit(candles, structureIndex) {
 // TEST 7: A source that becomes invalidated in a later snapshot is counted once as invalidated.
 {
   const candles = makeCandles();
-  candles[21] = { ...candles[21], open: 100, high: 100.5, low: 98.5, close: 99 };
-  candles[22] = { ...candles[22], open: 98.8, high: 99.2, low: 98, close: 98.5 };
-  candles[23] = { ...candles[23], open: 98.5, high: 99, low: 97.8, close: 98.2 };
-  candles[24] = { ...candles[24], open: 98.2, high: 98.8, low: 97.5, close: 98 };
+  candles[22] = { ...candles[22], open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[23] = { ...candles[23], open: 98.8, high: 99.2, low: 98, close: 98.5 };
+  candles[24] = { ...candles[24], open: 98.5, high: 99, low: 97.8, close: 98.2 };
 
   const result = buildOrderBlockBreakerAudit(candles, {
     snapshots: [
       {
-        asOfIndex: 20,
-        datetime: candles[20].datetime,
+        asOfIndex: 21,
+        datetime: candles[21].datetime,
         direction: "BEARISH",
         sweepIndex: 19,
         structureIndex: 20,
@@ -152,7 +151,7 @@ function audit(candles, structureIndex) {
         datetime: candles[24].datetime,
         direction: "BEARISH",
         sweepIndex: 19,
-        structureIndex: 21,
+        structureIndex: 22,
         baseConfirmed: true
       }
     ]
