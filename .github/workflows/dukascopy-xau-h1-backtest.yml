@@ -1,0 +1,62 @@
+name: Dukascopy XAU H1 Extended Historical Backtest
+
+on:
+  push:
+    branches:
+      - dukascopy-xau-h1-history-20261231
+    paths:
+      - "lib/dukascopy-historical-data.js"
+      - "lib/sweep-structure-backtest.js"
+      - "lib/historical-trade-simulator.js"
+      - "scripts/run-xau-h1-dukascopy-backtest.js"
+      - "tests/dukascopy-historical-data.test.js"
+      - ".github/workflows/dukascopy-xau-h1-backtest.yml"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: "Historical lookback in days (90–730)"
+        required: true
+        default: "365"
+
+permissions:
+  contents: read
+
+jobs:
+  extended-xau-h1-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Test historical data normalization and mapping
+        run: node tests/dukascopy-historical-data.test.js
+
+      - name: Install pinned historical data client
+        run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
+
+      - name: Run extended XAU H1 walk-forward and trade simulation
+        env:
+          H1_LOOKBACK_DAYS: ${{ inputs.lookback_days || '365' }}
+          H1_BACKTEST_REPORT_PATH: xauusd-h1-dukascopy-report.json
+        run: |
+          set -o pipefail
+          node scripts/run-xau-h1-dukascopy-backtest.js | tee xauusd-h1-dukascopy-console.json
+
+      - name: Upload extended H1 report
+        if: always() && hashFiles('xauusd-h1-dukascopy-report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: xauusd-h1-dukascopy-extended-report
+          path: |
+            xauusd-h1-dukascopy-report.json
+            xauusd-h1-dukascopy-console.json
+          if-no-files-found: warn
