@@ -190,3 +190,41 @@ console.log("All MSNR historical-audit tests passed");
   assert.strictEqual(result.success, false);
   console.log("Test 10 passed: array-shaped candles are rejected");
 }
+
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({ open: 100, high: 102, low: 98, close: 100 })
+  );
+  candles[17] = { open: 100, high: 110, low: 98, close: 100 };
+
+  const confirmed = analyzeMSNR(candles);
+  assert.strictEqual(confirmed.success, true);
+  assert.strictEqual(confirmed.msnr.statistics.swingHighsFound, 1);
+
+  candles[19] = { open: 100, high: 110, low: 98, close: 100 };
+  const unconfirmed = analyzeMSNR(candles);
+  assert.strictEqual(unconfirmed.success, true);
+  assert.strictEqual(unconfirmed.msnr.statistics.swingHighsFound, 0);
+  console.log("Test 11 passed: swing highs require both right-side confirmation candles");
+}
+
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => candle(102, 103, 102.5)
+  );
+  candles[13] = candle(99.5, 100.5);
+  candles[15] = candle(99.5, 100.5);
+  candles[17] = candle(99.5, 100.5);
+
+  const oneTouch = evaluateLevel(level, candles.slice(0, 14), 1);
+  const twoTouches = evaluateLevel(level, candles.slice(0, 16), 1);
+  const threeTouches = evaluateLevel(level, candles.slice(0, 18), 1);
+
+  assert.strictEqual(oneTouch.touches, 1);
+  assert.strictEqual(twoTouches.touches, 2);
+  assert.strictEqual(threeTouches.touches, 3);
+  console.log("Test 12 passed: MSNR touch strength evolves only as eligible historical retests occur");
+}
+
