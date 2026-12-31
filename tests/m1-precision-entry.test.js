@@ -236,3 +236,77 @@ function bullishRetestCandles() {
   assert.strictEqual(result.structureIndex, 17);
   console.log("Test 15 passed");
 }
+
+
+// Batch 10: walk-forward historical replay uses only completed candle prefixes.
+const { replayM1PrecisionEntries } = require("../lib/m1-precision-entry");
+
+// TEST 16: Replay creates one as-of snapshot for every available 15+ candle prefix.
+{
+  const result = replayM1PrecisionEntries(candles(20), {
+    direction: "BULLISH", analyzers: analyzers()
+  });
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.method, "EXPANDING_COMPLETED_CANDLE_PREFIXES");
+  assert.strictEqual(result.candlesProcessed, 6);
+  assert.deepStrictEqual(result.snapshots.map(item => item.asOfIndex), [14, 15, 16, 17, 18, 19]);
+  console.log("Test 16 passed");
+}
+
+// TEST 17: A replay entry is timestamped only at the completed rejection candle.
+{
+  const data = candles(20);
+  data[19] = { ...data[19], open: 100, high: 101, low: 99.5, close: 100.4 };
+  const result = replayM1PrecisionEntries(data, {
+    direction: "BULLISH", analyzers: analyzers()
+  });
+  assert.strictEqual(result.entries.length, 1);
+  assert.strictEqual(result.entries[0].asOfIndex, 19);
+  assert.strictEqual(result.entries[0].entryCandleIndex, 19);
+  assert.strictEqual(result.entries[0].sweepIndex, 15);
+  assert.strictEqual(result.entries[0].structureIndex, 17);
+  console.log("Test 17 passed");
+}
+
+// TEST 18: Appending future candles cannot alter an earlier replay snapshot.
+{
+  const base = candles(20);
+  base[19] = { ...base[19], open: 100, high: 101, low: 99.5, close: 100.4 };
+  const extended = base.concat(candles(3).map((c, i) => ({
+    ...c, datetime: new Date(Date.UTC(2026, 0, 2, 0, i)).toISOString(),
+    open: 110, high: 115, low: 109, close: 114
+  })));
+  const options = { direction: "BULLISH", analyzers: analyzers() };
+  const first = replayM1PrecisionEntries(base, options);
+  const second = replayM1PrecisionEntries(extended, options);
+  assert.deepStrictEqual(second.snapshots[5], first.snapshots[5]);
+  assert.deepStrictEqual(second.entries[0], first.entries[0]);
+  console.log("Test 18 passed");
+}
+
+// TEST 19: A replay with no confirmed rejection records no historical entries.
+{
+  const data = candles(20);
+  data[19] = { ...data[19], open: 100.7, high: 101, low: 100.6, close: 100.8 };
+  const result = replayM1PrecisionEntries(data, {
+    direction: "BULLISH", analyzers: analyzers()
+  });
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.entries.length, 0);
+  assert.strictEqual(result.snapshots[5].result.signal, "NO TRADE");
+  console.log("Test 19 passed");
+}
+
+// TEST 20: Replay preserves the same candle-close entry, stop, target and R:R calculation.
+{
+  const data = candles(20);
+  data[19] = { ...data[19], open: 100, high: 101, low: 99.5, close: 100.4 };
+  const result = replayM1PrecisionEntries(data, {
+    direction: "BULLISH", analyzers: analyzers(), minimumRiskReward: 3
+  });
+  assert.deepStrictEqual(
+    [result.entries[0].entry, result.entries[0].stopLoss, result.entries[0].takeProfit, result.entries[0].riskReward],
+    [100.4, 98, 107.60000000000001, 3]
+  );
+  console.log("Test 20 passed");
+}
