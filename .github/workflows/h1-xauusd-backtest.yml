@@ -1,0 +1,51 @@
+name: XAU H1 Historical Backtest
+
+on:
+  push:
+    branches:
+      - h1-xauusd-backtest-audit-20261231
+    paths:
+      - "lib/xau-h1-session-integrity.js"
+      - "lib/biquote-market-data.js"
+      - "lib/sweep-structure-backtest.js"
+      - "lib/biquote-historical-simulation.js"
+      - "scripts/run-xau-h1-backtest.js"
+      - "tests/xau-h1-session-integrity.test.js"
+      - ".github/workflows/h1-xauusd-backtest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  xau-h1-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Test XAU H1 session integrity
+        run: node tests/xau-h1-session-integrity.test.js
+
+      - name: Run live-data XAU H1 walk-forward and trade simulation
+        env:
+          H1_BACKTEST_REPORT_PATH: h1-xauusd-backtest-report.json
+        run: |
+          set -o pipefail
+          node scripts/run-xau-h1-backtest.js | tee h1-xauusd-backtest-console.json
+
+      - name: Upload H1 backtest report
+        if: always() && hashFiles('h1-xauusd-backtest-report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: xauusd-h1-backtest-report
+          path: |
+            h1-xauusd-backtest-report.json
+            h1-xauusd-backtest-console.json
+          if-no-files-found: warn
