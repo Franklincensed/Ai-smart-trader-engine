@@ -13,7 +13,7 @@ const {
   analyzeMultiTimeframeConfluence,
   synchronizeCandles
 } = require("../lib/multi-timeframe-confluence");
-const { analyzeM1PrecisionEntry, replayM1PrecisionEntries } = require("../lib/m1-precision-entry");
+const { analyzeM1PrecisionEntry, replayM1PrecisionEntries, replayM1PrecisionEntriesWithH1Bias } = require("../lib/m1-precision-entry");
 const { auditEntryQuality } = require("../lib/entry-quality-audit");
 const { buildOrderBlockBreakerAudit } = require("../lib/order-block-breaker-audit");
 const crypto = require("crypto");
@@ -371,9 +371,47 @@ async function runM1HistoricalReplay(symbol, direction, minimumRiskReward, res) 
     });
   }
 
-  const replay = replayM1PrecisionEntries(completedCandles, {
-    direction, minimumRiskReward
-  });
+  let higherTimeframeMarket = null;
+  let higherTimeframeCandles = null;
+  if (direction === "H1") {
+    const h1Result = await getBiquoteMarketData(symbol, "1h", {
+      limit: HISTORICAL_LIMITS["1h"]
+    });
+    higherTimeframeMarket = h1Result?.body || {};
+    higherTimeframeCandles = (Array.isArray(higherTimeframeMarket.values)
+      ? higherTimeframeMarket.values : [])
+      .filter(candle => candle && candle.isOpen !== true);
+    if (h1Result?.status !== 200 || higherTimeframeMarket.success !== true) {
+      return res.status(200).json({
+        success: true, status: "M1_REPLAY_H1_DATA_UNAVAILABLE",
+        mode: "m1-historical-replay", source: "Biquote", symbol,
+        directionSource: "HISTORICAL_COMPLETED_H1_STRUCTURE",
+        signal: "NO TRADE",
+        reason: higherTimeframeMarket.error || "Biquote H1 historical candles are unavailable"
+      });
+    }
+    if (higherTimeframeMarket.dataQuality?.hasMissingCandles !== false ||
+        !validCompletedCandles(higherTimeframeCandles)) {
+      return res.status(200).json({
+        success: true, status: "M1_REPLAY_H1_DATA_FAILED_INTEGRITY",
+        mode: "m1-historical-replay", source: "Biquote", symbol,
+        directionSource: "HISTORICAL_COMPLETED_H1_STRUCTURE",
+        signal: "NO TRADE",
+        reason: "At least 15 valid completed H1 candles with no reported gaps are required",
+        higherTimeframeDataIntegrity: {
+          passed: false, completedCandles: higherTimeframeCandles.length,
+          hasMissingCandles: higherTimeframeMarket.dataQuality?.hasMissingCandles ?? null,
+          allCandlesValid: validCompletedCandles(higherTimeframeCandles)
+        }
+      });
+    }
+  }
+
+  const replay = direction === "H1"
+    ? replayM1PrecisionEntriesWithH1Bias(completedCandles, higherTimeframeCandles, {
+        minimumRiskReward
+      })
+    : replayM1PrecisionEntries(completedCandles, { direction, minimumRiskReward });
   if (replay?.success !== true) {
     return res.status(200).json({
       success: true, status: "M1_REPLAY_UNAVAILABLE",
@@ -398,8 +436,17 @@ async function runM1HistoricalReplay(symbol, direction, minimumRiskReward, res) 
     source: "Biquote",
     symbol,
     interval: "1min",
-    direction,
-    directionSource: "EXPLICITLY_SUPPLIED_HIGHER_TIMEFRAME_DIRECTION",
+    direction: direction === "H1" ? null : direction,
+    directionSource: direction === "H1"
+      ? "HISTORICAL_COMPLETED_H1_STRUCTURE"
+      : "EXPLICITLY_SUPPLIED_HIGHER_TIMEFRAME_DIRECTION",
+    higherTimeframeData: direction === "H1" ? {
+      timeframe: "1h",
+      completedCandles: higherTimeframeCandles.length,
+      freshness: higherTimeframeMarket.marketData?.freshness || "UNKNOWN",
+      latestCandle: higherTimeframeMarket.marketData?.latestCandle || null,
+      missingCandles: false
+    } : null,
     minimumRiskReward,
     signal: entries.length ? "HISTORICAL_ENTRIES_FOUND" : "NO HISTORICAL ENTRIES",
     method: replay.method,
@@ -420,7 +467,9 @@ async function runM1HistoricalReplay(symbol, direction, minimumRiskReward, res) 
     },
     entries,
     limitations: [
-      "The higher-timeframe direction is supplied explicitly and held fixed for this replay; it is not recalculated historically.",
+      ...(direction === "H1" ? [] : [
+        "The higher-timeframe direction is supplied explicitly and held fixed for this replay; it is not recalculated historically."
+      ]),
       "Entries are completed-candle close reference decisions, not guaranteed executable fills.",
       "This report does not simulate exits, overlapping positions, spread, slippage, commissions, latency, broker execution, or position sizing.",
       "Historical replay results are not proof of profitability and are not sufficient by themselves to justify live trading."
