@@ -373,7 +373,8 @@ test("35. later candles do not change previously observed lifecycle events or th
   const extendedGap = getBullishLifecycle(extended);
   assert.equal(extendedGap.firstTouchIndex, prefixGap.firstTouchIndex);
   assert.equal(extendedGap.partialFillIndex, prefixGap.partialFillIndex);
-  assert.equal(extendedGap.midpointReachedIndex, prefixGap.midpointReachedIndex);
+  assert.equal(prefixGap.midpointReachedIndex, null);
+  assert.equal(extendedGap.midpointReachedIndex, 6);
   assert.equal(extendedGap.fullFillIndex, 6);
   assert.equal(prefixGap.fullFillIndex, null);
 });
