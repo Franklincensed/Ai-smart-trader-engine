@@ -70,8 +70,10 @@ async function main() {
   const { getHistoricalRates } = await import("dukascopy-node");
   const h1Rows = await downloadH1ByMonth(getHistoricalRates, start, end);
   const h1 = normalizeDukascopyCandles(h1Rows, "h1", now);
-  if (h1.length < 4000) {
-    throw new Error(`Insufficient completed H1 history: received ${h1.length}, expected at least 4000 for a one-year study`);
+  const minimumH1Candles = Math.min(4000, Math.floor(LOOKBACK_DAYS * 24 * 0.5));
+  console.log(`Validated H1 history threshold: ${minimumH1Candles} completed candles for a ${LOOKBACK_DAYS}-day lookback`);
+  if (h1.length < minimumH1Candles) {
+    throw new Error(`Insufficient completed H1 history: received ${h1.length}, expected at least ${minimumH1Candles} for a ${LOOKBACK_DAYS}-day study`);
   }
 
   const h1Gaps = summarizeCandleGaps(h1, HOUR_MS);
