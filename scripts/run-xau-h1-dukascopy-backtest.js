@@ -4,7 +4,6 @@ const {
   summarizeCandleGaps,
   mapLowerTimeframeCandles,
   HOUR_MS,
-  M15_MS
 } = require("../lib/dukascopy-historical-data");
 const {
   backtestSweepStructureConfluence
@@ -47,7 +46,7 @@ async function main() {
   const end = new Date(now).toISOString().slice(0, 10);
   const start = new Date(now - LOOKBACK_DAYS * 24 * HOUR_MS).toISOString().slice(0, 10);
 
-  console.log(`Downloading XAUUSD H1 and M15 bid candles from Dukascopy: ${start} to ${end}`);
+  console.log(`Downloading XAUUSD H1 bid candles from Dukascopy: ${start} to ${end}`);
   const { getHistoricalRates } = await import("dukascopy-node");
   const h1Rows = await download(getHistoricalRates, "h1", start, end);
   const h1 = normalizeDukascopyCandles(h1Rows, "h1", now);
@@ -123,12 +122,11 @@ async function main() {
       ambiguousH1ExitIndices: ambiguousIndices,
       firstH1Candle: h1[0].datetime,
       latestH1Candle: h1[h1.length - 1].datetime,
-      firstM15Candle: m15[0].datetime,
-      latestM15Candle: m15[m15.length - 1].datetime
+      firstM15Candle: m15[0]?.datetime || null,
+      latestM15Candle: m15[m15.length - 1]?.datetime || null
     },
     dataIntegrity: {
       h1: h1Gaps,
-      m15: m15Gaps,
       h1BarsWithM15Coverage: Object.keys(lowerTimeframeCandlesByIndex).length,
       missingM15CoverageBars: ambiguousIndices.filter(index => !lowerTimeframeCandlesByIndex[index]).length,
       note: "H1 gaps are reported, never filled. M15 history is downloaded only for UTC dates containing ambiguous H1 exits; incomplete M15 hours are not used to resolve trade order."
