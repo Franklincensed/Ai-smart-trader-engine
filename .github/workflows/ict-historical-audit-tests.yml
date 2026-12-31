@@ -1,0 +1,31 @@
+name: ICT Historical Audit Tests
+
+on:
+  pull_request:
+    paths:
+      - "lib/ict.js"
+      - "tests/ict-historical-audit.test.js"
+      - ".github/workflows/ict-historical-audit-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "lib/ict.js"
+      - "tests/ict-historical-audit.test.js"
+      - ".github/workflows/ict-historical-audit-tests.yml"
+
+jobs:
+  ict-historical-audit-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run ICT historical-audit tests
+        run: node tests/ict-historical-audit.test.js
