@@ -78,7 +78,11 @@ async function main() {
 
   const h1Gaps = summarizeCandleGaps(h1, HOUR_MS);
   const candles = h1.map(({ timestamp, ...candle }) => candle);
-  const backtest = backtestSweepStructureConfluence(candles);
+  const backtest = backtestSweepStructureConfluence(candles, {
+    onProgress: progress => {
+      console.log("[WALK-FORWARD] " + progress.completed + "/" + progress.total + " snapshots; as-of index " + progress.asOfIndex + "; elapsed " + (progress.elapsedMs / 1000).toFixed(1) + "s");
+    }
+  });
   if (!backtest.success || backtest.lookAheadProtected !== true) {
     throw new Error(backtest.error || "H1 walk-forward backtest did not confirm look-ahead protection");
   }
