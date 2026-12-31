@@ -44,6 +44,8 @@ function audit(candles, structureIndex) {
   assert.strictEqual(item.source.status, "UNMITIGATED");
   assert.strictEqual(item.breaker, null);
   assert.strictEqual(item.blockingReason, "SOURCE_ORDER_BLOCK_NOT_INVALIDATED");
+  assert.ok(item.blockingReasons.includes("SOURCE_ORDER_BLOCK_NOT_INVALIDATED"));
+  assert.ok(item.blockingReasons.includes("BREAKER_DIRECTION_DOES_NOT_MATCH_BASE_SETUP"));
   console.log("Test 1 passed");
 }
 
@@ -98,4 +100,26 @@ function audit(candles, structureIndex) {
   assert.deepStrictEqual(item.candleEvidence.map(candle => candle.index), [19, 20, 21, 22]);
   assert.strictEqual(item.sourceReuse.reusedAcrossIndependentSweeps, false);
   console.log("Test 5 passed");
+}
+
+// TEST 6: Repeated walk-forward observations are separated from unique source records.
+{
+  const candles = makeCandles();
+  const base = setup(candles);
+  const repeatedSnapshots = Array.from({ length: 10 }, () => ({ ...base.snapshots[0] }));
+  const result = buildOrderBlockBreakerAudit(candles, { snapshots: repeatedSnapshots });
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.snapshotsAudited, 10);
+  assert.strictEqual(result.summary.snapshotObservationCounts.totalOrderBlocks,
+    result.snapshots.reduce((sum, snapshot) => sum + snapshot.orderBlockCount, 0));
+  assert.strictEqual(result.summary.totalOrderBlocks, result.summary.snapshotObservationCounts.totalOrderBlocks);
+  assert.strictEqual(result.summary.uniqueSourceCounts.totalOrderBlocks,
+    new Set(result.snapshots.flatMap(snapshot => snapshot.orderBlocks.map(item =>
+      [item.source.direction, item.source.originIndex, item.source.displacementIndex].join(":")
+    ))).size);
+  assert.strictEqual(result.summary.uniqueSourceCounts.totalOrderBlocks * 10,
+    result.summary.snapshotObservationCounts.totalOrderBlocks);
+  assert.ok(result.summary.independentBlockingReasonCounts.SOURCE_ORDER_BLOCK_NOT_INVALIDATED >= 10);
+  assert.ok(result.summary.uniqueSourceCounts.blockingReasonCounts.SOURCE_ORDER_BLOCK_NOT_INVALIDATED >= 1);
+  console.log("Test 6 passed");
 }
