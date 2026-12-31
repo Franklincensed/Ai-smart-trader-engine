@@ -101,16 +101,14 @@ async function main() {
   }
 
   const gapAudit = assessH1SessionGaps(candles, SYMBOL);
-  const providerMissingCount = gapAudit.expectedSessionGaps
+  const detectedShortGapMissingCount = gapAudit.expectedSessionGaps
     .concat(gapAudit.unexpectedShortGaps)
     .reduce((sum, gap) => sum + gap.missingCandles, 0);
-  const auditedMissingCount = providerMissingCount;
 
-  if (!gapAudit.success || providerMissingCount !== auditedMissingCount) {
+  if (!gapAudit.success) {
     const failure = {
       status: "H1_DATA_INTEGRITY_BLOCKED",
-      providerMissingCount,
-      auditedMissingCount,
+      detectedShortGapMissingCount,
       gapAudit
     };
     console.log(JSON.stringify(failure, null, 2));
@@ -155,7 +153,7 @@ async function main() {
     },
     dataIntegrity: {
       passed: true,
-      detectedShortGapMissingCandles: providerMissingCount,
+      detectedShortGapMissingCandles: detectedShortGapMissingCount,
       expectedXauRolloverGaps: gapAudit.expectedSessionGaps,
       unexpectedShortGaps: gapAudit.unexpectedShortGaps,
       extendedGapsRequiringManualSessionReview: gapAudit.extendedGaps,
