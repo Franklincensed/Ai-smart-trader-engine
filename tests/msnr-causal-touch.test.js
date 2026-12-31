@@ -1,19 +1,18 @@
 const assert = require("assert");
 
-const { evaluateLevel } = require("../lib/msnr");
+const { analyzeMSNR, evaluateLevel } = require("../lib/msnr");
 
-function candle(low, high, close = 100.5) {
-  return { open: 100, high, low, close };
+function candle(low, high, close = 100.5, open = 100) {
+  return { open, high, low, close };
 }
 
 function makeCandles() {
   const candles = Array.from(
     { length: 20 },
-    () => candle(99.5, 100.5)
+    () => candle(102, 103, 102.5)
   );
 
-  // The swing at index 10 is not confirmed until index 12.
-  // These earlier visits must not strengthen the resulting level.
+  // Historical visits before the latest grouped swing confirmation.
   candles[0] = candle(99.5, 100.5);
   candles[5] = candle(99.5, 100.5);
   candles[10] = candle(99.5, 100.5);
@@ -47,13 +46,9 @@ const level = {
 
 {
   const candles = makeCandles();
-  candles[13] = candle(102, 103, 102.5);
-  candles[14] = candle(102, 103, 102.5);
-  candles[15] = candle(102, 103, 102.5);
-  candles[16] = candle(102, 103, 102.5);
-  candles[17] = candle(102, 103, 102.5);
-  candles[18] = candle(102, 103, 102.5);
-  candles[19] = candle(102, 103, 102.5);
+  for (let i = 13; i < candles.length; i++) {
+    candles[i] = candle(102, 103, 102.5);
+  }
 
   const result = evaluateLevel(level, candles, 1);
   assert.strictEqual(result.touches, 0);
@@ -73,4 +68,53 @@ const level = {
   console.log("Test 3 passed: evaluation begins after the latest contributing swing is confirmed");
 }
 
-console.log("All MSNR causal-touch tests passed");
+{
+  const candles = makeCandles();
+  // The zone was already occupied during the confirmation candle (index 12).
+  // Continuing to occupy it at index 13 is not a new post-confirmation retest.
+  candles[12] = candle(99.5, 100.5);
+  candles[13] = candle(99.5, 100.5);
+  candles[14] = candle(102, 103, 102.5);
+  candles[15] = candle(99.5, 100.5);
+
+  const result = evaluateLevel(level, candles, 1);
+  assert.strictEqual(result.touches, 1);
+  assert.strictEqual(result.lastTouchIndex, 15);
+  console.log("Test 4 passed: an ongoing pre-confirmation visit is not counted as a new retest");
+}
+
+{
+  const candles = Array.from(
+    { length: 20 },
+    (_, index) => ({
+      open: 100,
+      high: 101 + (index % 3),
+      low: 99 - (index % 2),
+      close: 100.25
+    })
+  );
+  candles[8] = { open: 102, high: 101, low: 99, close: 100 };
+
+  const result = analyzeMSNR(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 5 passed: malformed OHLC geometry is rejected");
+}
+
+{
+  const candles = Array.from(
+    { length: 20 },
+    (_, index) => ({
+      open: 100,
+      high: 101 + (index % 3),
+      low: 99 - (index % 2),
+      close: 100.25
+    })
+  );
+  candles[8] = { open: "", high: 101, low: 99, close: 100 };
+
+  const result = analyzeMSNR(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 6 passed: blank numeric candle fields are rejected");
+}
+
+console.log("All MSNR historical-audit tests passed");
