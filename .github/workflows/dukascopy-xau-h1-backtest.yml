@@ -1,16 +1,6 @@
 name: Dukascopy XAU H1 Extended Historical Backtest
 
 on:
-  push:
-    branches:
-      - dukascopy-xau-h1-history-20261231
-    paths:
-      - "lib/dukascopy-historical-data.js"
-      - "lib/sweep-structure-backtest.js"
-      - "lib/historical-trade-simulator.js"
-      - "scripts/run-xau-h1-dukascopy-backtest.js"
-      - "tests/dukascopy-historical-data.test.js"
-      - ".github/workflows/dukascopy-xau-h1-backtest.yml"
   pull_request:
     branches:
       - main
@@ -24,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: dukascopy-xau-h1-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   extended-xau-h1-backtest:
@@ -48,9 +42,10 @@ jobs:
         env:
           H1_LOOKBACK_DAYS: ${{ inputs.lookback_days || '365' }}
           H1_BACKTEST_REPORT_PATH: xauusd-h1-dukascopy-report.json
+          DEBUG: "dukascopy-node:*"
         run: |
           set -o pipefail
-          node scripts/run-xau-h1-dukascopy-backtest.js | tee xauusd-h1-dukascopy-console.json
+          node scripts/run-xau-h1-dukascopy-backtest.js 2>&1 | tee xauusd-h1-dukascopy-console.json
 
       - name: Upload extended H1 report
         if: always() && hashFiles('xauusd-h1-dukascopy-report.json') != ''

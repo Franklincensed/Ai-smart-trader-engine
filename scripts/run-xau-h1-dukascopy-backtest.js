@@ -31,7 +31,7 @@ async function download(getHistoricalRates, interval, from, to, overrides = {}) 
     retryCount: 3,
     pauseBetweenRetriesMs: 1000,
     retryOnEmpty: false,
-    failAfterRetryCount: false,
+    failAfterRetryCount: true,
     useCache: true,
     cacheFolderPath: ".dukascopy-cache",
     ...overrides
