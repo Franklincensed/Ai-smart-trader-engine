@@ -104,6 +104,7 @@ test("handles February in a leap year", () => {
 
 test("rejects invalid or reversed UTC month ranges", () => {
   assert.throws(() => buildUtcMonthRanges("2026-02-30", "2026-03-01"), /valid UTC dates/);
+  assert.throws(() => buildUtcMonthRanges("2026-13-01", "2027-01-01"), /valid UTC dates/);
   assert.throws(() => buildUtcMonthRanges("2026-03-01", "2026-02-01"), /valid UTC dates/);
 });
 
