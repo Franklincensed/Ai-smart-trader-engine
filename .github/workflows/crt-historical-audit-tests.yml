@@ -1,0 +1,31 @@
+name: CRT Historical Audit Tests
+
+on:
+  pull_request:
+    paths:
+      - "lib/crt.js"
+      - "tests/crt-historical-audit.test.js"
+      - ".github/workflows/crt-historical-audit-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "lib/crt.js"
+      - "tests/crt-historical-audit.test.js"
+      - ".github/workflows/crt-historical-audit-tests.yml"
+
+jobs:
+  crt-historical-audit-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run CRT historical-audit tests
+        run: node tests/crt-historical-audit.test.js
