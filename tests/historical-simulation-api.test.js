@@ -13,6 +13,9 @@ const state = {
   multiTimeframeCalls: [],
   precisionEntryResult: null,
   precisionEntryCalls: [],
+  replayResult: null,
+  replayCalls: [],
+  h1ReplayCalls: [],
   synchronizedCandles: null,
   auditResult: { success: true, method: "TEST_AUDIT", snapshots: [], summary: {} },
   auditCalls: []
@@ -74,6 +77,14 @@ Module._load = function(request, parent, isMain) {
       analyzeM1PrecisionEntry: (candles, options) => {
         state.precisionEntryCalls.push({ candles, options });
         return state.precisionEntryResult;
+      },
+      replayM1PrecisionEntries: (candles, options) => {
+        state.replayCalls.push({ candles, options });
+        return state.replayResult;
+      },
+      replayM1PrecisionEntriesWithH1Bias: (m1Candles, h1Candles, options) => {
+        state.h1ReplayCalls.push({ m1Candles, h1Candles, options });
+        return state.replayResult;
       }
     };
   }
@@ -146,6 +157,16 @@ function reset() {
   state.simulationCalls = [];
   state.multiTimeframeCalls = [];
   state.precisionEntryCalls = [];
+  state.replayCalls = [];
+  state.h1ReplayCalls = [];
+  state.replayResult = {
+    success: true, method: "EXPANDING_COMPLETED_CANDLE_PREFIXES", lookAheadProtected: true,
+    snapshots: [
+      { asOfIndex: 14, result: { signal: "NO TRADE", status: "M1_SWEEP_NOT_CONFIRMED" } },
+      { asOfIndex: 15, result: { signal: "BUY", status: "M1_PRECISION_ENTRY_CONFIRMED" } }
+    ],
+    entries: [{ asOfIndex: 15, signal: "BUY", direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104, riskReward: 2, sweepIndex: 12, structureIndex: 14, poiFormedAtIndex: 13, entryCandleIndex: 15 }]
+  };
   state.precisionEntryResult = {
     success: true, status: "M1_PRECISION_ENTRY_CONFIRMED", signal: "BUY",
     direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104,
@@ -749,6 +770,130 @@ function reset() {
   assert.strictEqual(Object.prototype.hasOwnProperty.call(res.body.results[0], "orderBlockBreakerAudit"), false);
   assert.strictEqual(state.auditCalls.length, 0);
   console.log("Test 54 passed");
+
+
+  // Batch 11: expose the causal M1 replay through the existing market-data API.
+
+  // TEST 55: M1 replay fetches only completed 1min history and returns chronological entry summaries.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", symbol: "XAU/USD", direction: "BULLISH"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "M1_HISTORICAL_REPLAY_COMPLETE");
+  assert.strictEqual(state.marketCalls.length, 1);
+  assert.strictEqual(state.marketCalls[0].interval, "1min");
+  assert.strictEqual(state.marketCalls[0].options.limit, 300);
+  assert.strictEqual(state.replayCalls.length, 1);
+  assert.strictEqual(state.replayCalls[0].options.direction, "BULLISH");
+  assert.strictEqual(res.body.summary.snapshotsEvaluated, 2);
+  assert.strictEqual(res.body.summary.entriesFound, 1);
+  assert.strictEqual(res.body.entries[0].entryCandleIndex, 15);
+  assert.strictEqual(res.body.lookAheadProtected, true);
+  console.log("Test 55 passed");
+
+  // TEST 56: Invalid replay direction is rejected before requesting market data.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BUY"
+  } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  assert.strictEqual(state.replayCalls.length, 0);
+  console.log("Test 56 passed");
+
+  // TEST 57: Invalid replay risk/reward is rejected before requesting market data.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BEARISH", minimumRiskReward: "21"
+  } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 57 passed");
+
+  // TEST 58: M1 historical gaps block replay and are reported as an integrity failure.
+  reset();
+  state.marketResult.body.dataQuality.hasMissingCandles = true;
+  res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BEARISH"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "M1_REPLAY_DATA_FAILED_INTEGRITY");
+  assert.strictEqual(res.body.dataIntegrity.passed, false);
+  assert.strictEqual(state.replayCalls.length, 0);
+  console.log("Test 58 passed");
+
+  // TEST 59: Provider failure returns a safe no-trade response without invoking replay.
+  reset();
+  state.marketResult = { status: 503, body: { success: false, error: "Provider unavailable" } };
+  res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BULLISH"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "M1_REPLAY_DATA_UNAVAILABLE");
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(state.replayCalls.length, 0);
+  console.log("Test 59 passed");
+
+
+  // Batch 12 API integration: H1 direction is reconstructed from historical completed H1 candles.
+
+  // TEST 60: H1 mode fetches both timeframes and routes through synchronized historical-bias replay.
+  reset();
+  state.marketResultSequence = [state.marketResult, {
+    status: 200,
+    body: {
+      success: true, values: makeCandles(20),
+      dataQuality: { hasMissingCandles: false, allCandlesValid: true },
+      marketData: { freshness: "FRESH", latestCandle: "2026-01-01 20:00:00" }
+    }
+  }];
+  state.replayResult = {
+    success: true, method: "EXPANDING_M1_PREFIXES_WITH_AS_OF_H1_BIAS",
+    lookAheadProtected: true, snapshots: [{ result: { signal: "NO TRADE", status: "M1_SWEEP_NOT_CONFIRMED" } }],
+    entries: []
+  };
+  res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", symbol: "XAU/USD", direction: "H1"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(state.marketCalls.length, 2);
+  assert.deepStrictEqual(state.marketCalls.map(call => call.interval), ["1min", "1h"]);
+  assert.strictEqual(state.marketCalls[1].options.limit, 168);
+  assert.strictEqual(state.h1ReplayCalls.length, 1);
+  assert.strictEqual(state.replayCalls.length, 0);
+  assert.strictEqual(res.body.directionSource, "HISTORICAL_COMPLETED_H1_STRUCTURE");
+  assert.strictEqual(res.body.higherTimeframeData.timeframe, "1h");
+  assert.strictEqual(res.body.lookAheadProtected, true);
+  console.log("Test 60 passed");
+
+  // TEST 61: Missing H1 candles block historical H1-bias replay before analysis.
+  reset();
+  state.marketResultSequence = [state.marketResult, {
+    status: 200, body: { success: true, values: makeCandles(20),
+      dataQuality: { hasMissingCandles: true, allCandlesValid: true } }
+  }];
+  res = response();
+  await handler({ method: "GET", query: { mode: "m1-historical-replay", direction: "H1" } }, res);
+  assert.strictEqual(res.body.status, "M1_REPLAY_H1_DATA_FAILED_INTEGRITY");
+  assert.strictEqual(state.h1ReplayCalls.length, 0);
+  console.log("Test 61 passed");
+
+  // TEST 62: H1 provider failure returns NO TRADE and never falls back to a fixed direction.
+  reset();
+  state.marketResultSequence = [state.marketResult,
+    { status: 503, body: { success: false, error: "H1 provider unavailable" } }
+  ];
+  res = response();
+  await handler({ method: "GET", query: { mode: "m1-historical-replay", direction: "H1" } }, res);
+  assert.strictEqual(res.body.status, "M1_REPLAY_H1_DATA_UNAVAILABLE");
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(state.h1ReplayCalls.length, 0);
+  assert.strictEqual(state.replayCalls.length, 0);
+  console.log("Test 62 passed");
 
 })().catch(error => {
   console.error(error);
