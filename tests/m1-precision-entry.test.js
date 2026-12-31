@@ -304,9 +304,9 @@ const { replayM1PrecisionEntries } = require("../lib/m1-precision-entry");
   const result = replayM1PrecisionEntries(data, {
     direction: "BULLISH", analyzers: analyzers(), minimumRiskReward: 3
   });
-  assert.deepStrictEqual(
-    [result.entries[0].entry, result.entries[0].stopLoss, result.entries[0].takeProfit, result.entries[0].riskReward],
-    [100.4, 98, 107.60000000000001, 3]
-  );
+  assert.strictEqual(result.entries[0].entry, 100.4);
+  assert.strictEqual(result.entries[0].stopLoss, 98);
+  assert.ok(Math.abs(result.entries[0].takeProfit - 107.6) < 1e-10);
+  assert.ok(Math.abs(result.entries[0].riskReward - 3) < 1e-10);
   console.log("Test 20 passed");
 }
