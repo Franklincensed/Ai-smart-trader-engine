@@ -129,8 +129,7 @@ async function main() {
       method: primary.method || "NEXT_CANDLE_OPEN_ENTRY_FIXED_RR_STRUCTURAL_STOP",
       riskRewardComparison: comparison.comparisons,
       primaryTrades: primary.trades,
-      skippedSignals: primary.skipped,
-      ambiguityResolution: primary.executionAssumptions?.ambiguityResolution || null,
+      ambiguityResolution: primary.ambiguityResolution || null,
       assumptions: {
         entry: "Next H1 candle open after completed confirmation",
         stop: "Structural Breaker zone boundary",
