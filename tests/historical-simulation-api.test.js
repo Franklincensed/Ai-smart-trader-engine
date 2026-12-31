@@ -158,6 +158,7 @@ function reset() {
   state.multiTimeframeCalls = [];
   state.precisionEntryCalls = [];
   state.replayCalls = [];
+  state.h1ReplayCalls = [];
   state.replayResult = {
     success: true, method: "EXPANDING_COMPLETED_CANDLE_PREFIXES", lookAheadProtected: true,
     snapshots: [
