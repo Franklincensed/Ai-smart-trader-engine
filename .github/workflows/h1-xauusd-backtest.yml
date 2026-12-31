@@ -12,6 +12,9 @@ on:
       - "scripts/run-xau-h1-backtest.js"
       - "tests/xau-h1-session-integrity.test.js"
       - ".github/workflows/h1-xauusd-backtest.yml"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
