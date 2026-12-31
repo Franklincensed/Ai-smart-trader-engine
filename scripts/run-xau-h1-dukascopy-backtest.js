@@ -16,7 +16,7 @@ const {
 const LOOKBACK_DAYS = Number(process.env.H1_LOOKBACK_DAYS || 365);
 const RR_MULTIPLES = [2, 3, 4, 5];
 
-async function download(getHistoricalRates, interval, from, to) {
+async function download(getHistoricalRates, interval, from, to, overrides = {}) {
   return getHistoricalRates({
     instrument: "xauusd",
     dates: { from, to },
@@ -33,7 +33,8 @@ async function download(getHistoricalRates, interval, from, to) {
     retryOnEmpty: false,
     failAfterRetryCount: false,
     useCache: true,
-    cacheFolderPath: ".dukascopy-cache"
+    cacheFolderPath: ".dukascopy-cache",
+    ...overrides
   });
 }
 
@@ -48,29 +49,47 @@ async function main() {
 
   console.log(`Downloading XAUUSD H1 and M15 bid candles from Dukascopy: ${start} to ${end}`);
   const { getHistoricalRates } = await import("dukascopy-node");
-  const [h1Rows, m15Rows] = await Promise.all([
-    download(getHistoricalRates, "h1", start, end),
-    download(getHistoricalRates, "m15", start, end)
-  ]);
-
+  const h1Rows = await download(getHistoricalRates, "h1", start, end);
   const h1 = normalizeDukascopyCandles(h1Rows, "h1", now);
-  const m15 = normalizeDukascopyCandles(m15Rows, "m15", now);
   if (h1.length < 4000) {
     throw new Error(`Insufficient completed H1 history: received ${h1.length}, expected at least 4000 for a one-year study`);
   }
-  if (m15.length < 16000) {
-    throw new Error(`Insufficient M15 history: received ${m15.length}, expected at least 16000 for a one-year study`);
-  }
 
   const h1Gaps = summarizeCandleGaps(h1, HOUR_MS);
-  const m15Gaps = summarizeCandleGaps(m15, M15_MS);
-  const lowerTimeframeCandlesByIndex = mapLowerTimeframeCandles(h1, m15);
-
   const candles = h1.map(({ timestamp, ...candle }) => candle);
   const backtest = backtestSweepStructureConfluence(candles);
   if (!backtest.success || backtest.lookAheadProtected !== true) {
     throw new Error(backtest.error || "H1 walk-forward backtest did not confirm look-ahead protection");
   }
+
+  // First identify H1 bars where OHLC alone cannot establish stop/target order.
+  // Download M15 only for those specific UTC dates instead of requesting 365 days
+  // of unnecessary lower-timeframe history.
+  const preliminary = compareSweepStructureRiskRewards(candles, backtest, {
+    riskRewardMultiples: RR_MULTIPLES,
+    spread: 0,
+    slippage: 0
+  });
+  if (!preliminary.success) {
+    throw new Error(preliminary.error || "Initial H1 trade simulation failed");
+  }
+  const ambiguousIndices = [...new Set(preliminary.simulations.flatMap(item =>
+    item.trades
+      .filter(trade => trade.exitReason === "STOP_LOSS_SAME_CANDLE_AS_TARGET")
+      .map(trade => trade.exitIndex)
+  ))].filter(index => Number.isInteger(index) && index >= 0 && index < h1.length);
+
+  const ambiguousDates = [...new Set(ambiguousIndices.map(index =>
+    new Date(h1[index].timestamp).toISOString().slice(0, 10)
+  ))];
+  const m15RowsByDate = await Promise.all(ambiguousDates.map(date => {
+    const nextDate = new Date(Date.parse(date + "T00:00:00Z") + 24 * HOUR_MS)
+      .toISOString().slice(0, 10);
+    return download(getHistoricalRates, "m15", date, nextDate);
+  }));
+  const m15Rows = m15RowsByDate.flat();
+  const m15 = normalizeDukascopyCandles(m15Rows, "m15", now);
+  const lowerTimeframeCandlesByIndex = mapLowerTimeframeCandles(h1, m15);
 
   const comparison = compareSweepStructureRiskRewards(candles, backtest, {
     riskRewardMultiples: RR_MULTIPLES,
@@ -99,7 +118,9 @@ async function main() {
       requestedFrom: start,
       requestedToExclusive: end,
       h1CompletedCandles: h1.length,
-      m15CompletedCandles: m15.length,
+      m15CandlesFetchedForAmbiguities: m15.length,
+      m15TargetedUtcDates: ambiguousDates,
+      ambiguousH1ExitIndices: ambiguousIndices,
       firstH1Candle: h1[0].datetime,
       latestH1Candle: h1[h1.length - 1].datetime,
       firstM15Candle: m15[0].datetime,
@@ -109,8 +130,8 @@ async function main() {
       h1: h1Gaps,
       m15: m15Gaps,
       h1BarsWithM15Coverage: Object.keys(lowerTimeframeCandlesByIndex).length,
-      missingM15CoverageBars: h1.length - Object.keys(lowerTimeframeCandlesByIndex).length,
-      note: "Gaps are reported, never filled or silently treated as candles. M15 coverage is used to resolve H1 same-candle stop/target ambiguity where available."
+      missingM15CoverageBars: ambiguousIndices.filter(index => !lowerTimeframeCandlesByIndex[index]).length,
+      note: "H1 gaps are reported, never filled. M15 history is downloaded only for UTC dates containing ambiguous H1 exits; incomplete M15 hours are not used to resolve trade order."
     },
     walkForward: {
       method: backtest.method,
