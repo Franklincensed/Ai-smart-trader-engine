@@ -98,7 +98,7 @@ function bullishRetestCandles() {
 // TEST 6: A boundary-only TOUCHED FVG remains eligible for a completed rejection at its edge.
 {
   const data = candles();
-  data[19] = { ...data[19], open: 100.4, high: 100.8, low: 100.5, close: 100.7 };
+  data[19] = { ...data[19], open: 100.6, high: 100.8, low: 100.5, close: 100.7 };
   const mocks = analyzers();
   mocks.fvg = () => ({ success: true, fairValueGaps: { all: [lifecycleFvg("TOUCHED", {
     firstTouchIndex: 19, partialFillIndex: null, midpointReachedIndex: null, fullFillIndex: null
