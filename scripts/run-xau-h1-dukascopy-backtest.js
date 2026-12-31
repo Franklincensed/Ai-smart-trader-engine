@@ -135,6 +135,68 @@ async function main() {
   }
 
   const primary = comparison.simulations[0];
+  const breakerCandidateSnapshots = backtest.snapshots
+    .filter(snapshot => snapshot.baseConfirmed === true)
+    .map(snapshot => ({
+      asOfIndex: snapshot.asOfIndex,
+      datetime: snapshot.datetime,
+      direction: snapshot.direction || null,
+      sweepIndex: snapshot.sweepIndex,
+      structureIndex: snapshot.structureIndex,
+      breakerReason: snapshot.breakerReason,
+      setupEvidence: snapshot.setupEvidence || null,
+      diagnostics: snapshot.breakerChronologyDiagnostics ? {
+        sameDirectionBreakerCount: snapshot.breakerChronologyDiagnostics.sameDirectionBreakerCount,
+        chronologyCounts: snapshot.breakerChronologyDiagnostics.chronologyCounts,
+        candidates: snapshot.breakerChronologyDiagnostics.candidates.map(candidate => ({
+          direction: candidate.direction,
+          originalOrderBlockDirection: candidate.originalOrderBlockDirection,
+          originIndex: candidate.originIndex,
+          displacementIndex: candidate.displacementIndex,
+          invalidationIndex: candidate.invalidationIndex,
+          retestIndex: candidate.retestIndex,
+          rejectionIndex: candidate.rejectionIndex,
+          status: candidate.status,
+          chronologyStatus: candidate.chronologyStatus
+        }))
+      } : null
+    }));
+
+  const uniqueSetupKeys = new Set(
+    breakerCandidateSnapshots.map(snapshot =>
+      [snapshot.direction, snapshot.sweepIndex, snapshot.structureIndex].join(":")
+    )
+  );
+  const uniqueBreakerLifecycleKeys = new Set();
+  const uniqueSetupCandidateAssociations = new Map();
+
+  for (const snapshot of breakerCandidateSnapshots) {
+    const setupKey = [
+      snapshot.direction, snapshot.sweepIndex, snapshot.structureIndex
+    ].join(":");
+
+    for (const candidate of snapshot.diagnostics?.candidates || []) {
+      const lifecycleKey = [
+        candidate.direction,
+        candidate.originalOrderBlockDirection,
+        candidate.originIndex,
+        candidate.displacementIndex,
+        candidate.invalidationIndex
+      ].join(":");
+      uniqueBreakerLifecycleKeys.add(lifecycleKey);
+      uniqueSetupCandidateAssociations.set(
+        setupKey + "|" + lifecycleKey,
+        candidate.chronologyStatus
+      );
+    }
+  }
+
+  const uniqueSetupCandidateChronologyCounts = {};
+  for (const chronologyStatus of uniqueSetupCandidateAssociations.values()) {
+    uniqueSetupCandidateChronologyCounts[chronologyStatus] =
+      (uniqueSetupCandidateChronologyCounts[chronologyStatus] || 0) + 1;
+  }
+
   const report = {
     status: "DUKASCOPY_XAU_H1_BACKTEST_COMPLETE",
     system: "AI SMART TRADER",
@@ -182,36 +244,16 @@ async function main() {
     // This lets us distinguish a genuine chronology scarcity from a
     // candidate-selection or lifecycle issue without rerunning analysis.
     breakerCandidateAudit: {
-      snapshotsAudited: backtest.snapshots.filter(snapshot => snapshot.baseConfirmed === true).length,
-      candidateRecords: backtest.snapshots.reduce((total, snapshot) =>
-        total + (Array.isArray(snapshot.breakerChronologyDiagnostics?.candidates)
-          ? snapshot.breakerChronologyDiagnostics.candidates.length
+      snapshotsAudited: breakerCandidateSnapshots.length,
+      uniqueSetupCount: uniqueSetupKeys.size,
+      candidateRecords: breakerCandidateSnapshots.reduce((total, snapshot) =>
+        total + (Array.isArray(snapshot.diagnostics?.candidates)
+          ? snapshot.diagnostics.candidates.length
           : 0), 0),
-      snapshots: backtest.snapshots
-        .filter(snapshot => snapshot.baseConfirmed === true)
-        .map(snapshot => ({
-          asOfIndex: snapshot.asOfIndex,
-          datetime: snapshot.datetime,
-          direction: snapshot.direction || null,
-          sweepIndex: snapshot.sweepIndex,
-          structureIndex: snapshot.structureIndex,
-          breakerReason: snapshot.breakerReason,
-          diagnostics: snapshot.breakerChronologyDiagnostics ? {
-            sameDirectionBreakerCount: snapshot.breakerChronologyDiagnostics.sameDirectionBreakerCount,
-            chronologyCounts: snapshot.breakerChronologyDiagnostics.chronologyCounts,
-            candidates: snapshot.breakerChronologyDiagnostics.candidates.map(candidate => ({
-              direction: candidate.direction,
-              originalOrderBlockDirection: candidate.originalOrderBlockDirection,
-              originIndex: candidate.originIndex,
-              displacementIndex: candidate.displacementIndex,
-              invalidationIndex: candidate.invalidationIndex,
-              retestIndex: candidate.retestIndex,
-              rejectionIndex: candidate.rejectionIndex,
-              status: candidate.status,
-              chronologyStatus: candidate.chronologyStatus
-            }))
-          } : null
-        }))
+      uniqueBreakerSourceLifecycles: uniqueBreakerLifecycleKeys.size,
+      uniqueSetupCandidateAssociations: uniqueSetupCandidateAssociations.size,
+      uniqueSetupCandidateChronologyCounts,
+      snapshots: breakerCandidateSnapshots
     },
     tradeSimulation: {
       method: primary.method || "NEXT_CANDLE_OPEN_ENTRY_FIXED_RR_STRUCTURAL_STOP",
