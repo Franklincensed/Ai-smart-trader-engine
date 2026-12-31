@@ -160,7 +160,7 @@ function reset() {
       { asOfIndex: 15, result: { signal: "BUY", status: "M1_PRECISION_ENTRY_CONFIRMED" } }
     ],
     entries: [{ asOfIndex: 15, signal: "BUY", direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104, riskReward: 2, sweepIndex: 12, structureIndex: 14, poiFormedAtIndex: 13, entryCandleIndex: 15 }]
-  };\n  state.replayCalls = [];\n  state.replayResult = {\n    success: true, method: "EXPANDING_COMPLETED_CANDLE_PREFIXES", lookAheadProtected: true,\n    snapshots: [\n      { asOfIndex: 14, result: { signal: "NO TRADE", status: "M1_SWEEP_NOT_CONFIRMED" } },\n      { asOfIndex: 15, result: { signal: "BUY", status: "M1_PRECISION_ENTRY_CONFIRMED" } }\n    ],\n    entries: [{ asOfIndex: 15, signal: "BUY", direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104, riskReward: 2, sweepIndex: 12, structureIndex: 14, poiFormedAtIndex: 13, entryCandleIndex: 15 }]\n  };
+  };
   state.precisionEntryResult = {
     success: true, status: "M1_PRECISION_ENTRY_CONFIRMED", signal: "BUY",
     direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104,
