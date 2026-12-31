@@ -178,6 +178,41 @@ async function main() {
         breakerConfirmationIndex: signal.breakerConfirmationIndex
       }))
     },
+    // Preserve candidate-level evidence for every base-confluence snapshot.
+    // This lets us distinguish a genuine chronology scarcity from a
+    // candidate-selection or lifecycle issue without rerunning analysis.
+    breakerCandidateAudit: {
+      snapshotsAudited: backtest.snapshots.filter(snapshot => snapshot.baseConfirmed === true).length,
+      candidateRecords: backtest.snapshots.reduce((total, snapshot) =>
+        total + (Array.isArray(snapshot.breakerChronologyDiagnostics?.candidates)
+          ? snapshot.breakerChronologyDiagnostics.candidates.length
+          : 0), 0),
+      snapshots: backtest.snapshots
+        .filter(snapshot => snapshot.baseConfirmed === true)
+        .map(snapshot => ({
+          asOfIndex: snapshot.asOfIndex,
+          datetime: snapshot.datetime,
+          direction: snapshot.direction || null,
+          sweepIndex: snapshot.sweepIndex,
+          structureIndex: snapshot.structureIndex,
+          breakerReason: snapshot.breakerReason,
+          diagnostics: snapshot.breakerChronologyDiagnostics ? {
+            sameDirectionBreakerCount: snapshot.breakerChronologyDiagnostics.sameDirectionBreakerCount,
+            chronologyCounts: snapshot.breakerChronologyDiagnostics.chronologyCounts,
+            candidates: snapshot.breakerChronologyDiagnostics.candidates.map(candidate => ({
+              direction: candidate.direction,
+              originalOrderBlockDirection: candidate.originalOrderBlockDirection,
+              originIndex: candidate.originIndex,
+              displacementIndex: candidate.displacementIndex,
+              invalidationIndex: candidate.invalidationIndex,
+              retestIndex: candidate.retestIndex,
+              rejectionIndex: candidate.rejectionIndex,
+              status: candidate.status,
+              chronologyStatus: candidate.chronologyStatus
+            }))
+          } : null
+        }))
+    },
     tradeSimulation: {
       method: primary.method || "NEXT_CANDLE_OPEN_ENTRY_FIXED_RR_STRUCTURAL_STOP",
       riskRewardComparison: comparison.comparisons,
