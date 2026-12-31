@@ -302,3 +302,78 @@ test("30. rejects a bullish gap when displacement body is too small relative to 
 });
 
 console.log("\nFVG displacement quality tests: 5 passed, 0 failed.");
+
+
+// Batch 5: mitigation lifecycle event indices and chronological state.
+function bullishLifecycleCandles() {
+  const candles = bullishGapCandles();
+  candles[3] = { open: 104, high: 105, low: 104, close: 104.5 };
+  candles[4] = { open: 104.5, high: 105, low: 104, close: 104.5 };
+  return candles;
+}
+
+function getBullishLifecycle(candles) {
+  return analyzeFVG(candles).fairValueGaps.all.find(
+    gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2
+  );
+}
+
+test("31. records a boundary first touch without falsely calling it a partial fill", () => {
+  const candles = bullishLifecycleCandles();
+  candles[3] = { open: 103.5, high: 104, low: 103, close: 103.5 };
+  const gap = getBullishLifecycle(candles);
+  assert.equal(gap.firstTouchIndex, 3);
+  assert.equal(gap.partialFillIndex, null);
+  assert.equal(gap.status, "TOUCHED");
+  assert.equal(gap.touched, true);
+  assert.equal(gap.fullyFilled, false);
+});
+
+test("32. records the first candle that enters the FVG as a partial fill", () => {
+  const candles = bullishLifecycleCandles();
+  candles[3] = { open: 103.5, high: 104, low: 102.5, close: 103 };
+  const gap = getBullishLifecycle(candles);
+  assert.equal(gap.firstTouchIndex, 3);
+  assert.equal(gap.partialFillIndex, 3);
+  assert.equal(gap.midpointReachedIndex, null);
+  assert.equal(gap.status, "PARTIALLY_FILLED");
+});
+
+test("33. records the first midpoint-reaching candle index", () => {
+  const candles = bullishLifecycleCandles();
+  candles[3] = { open: 103.5, high: 104, low: 102.5, close: 103 };
+  candles[4] = { open: 103, high: 103.5, low: 102, close: 102.5 };
+  const gap = getBullishLifecycle(candles);
+  assert.equal(gap.partialFillIndex, 3);
+  assert.equal(gap.midpointReachedIndex, 4);
+  assert.equal(gap.fullFillIndex, null);
+  assert.equal(gap.status, "MIDPOINT_REACHED");
+});
+
+test("34. records the first full-fill candle and preserves earlier event indices", () => {
+  const candles = bullishLifecycleCandles();
+  candles[3] = { open: 103.5, high: 104, low: 102.5, close: 103 };
+  candles[4] = { open: 103, high: 103.5, low: 100.5, close: 101 };
+  const gap = getBullishLifecycle(candles);
+  assert.equal(gap.firstTouchIndex, 3);
+  assert.equal(gap.partialFillIndex, 3);
+  assert.equal(gap.midpointReachedIndex, 4);
+  assert.equal(gap.fullFillIndex, 4);
+  assert.equal(gap.status, "FULLY_FILLED");
+});
+
+test("35. later candles do not change previously observed lifecycle events or their indices", () => {
+  const candles = bullishLifecycleCandles();
+  candles[3] = { open: 103.5, high: 104, low: 102.5, close: 103 };
+  const prefixGap = getBullishLifecycle(candles);
+  const extended = candles.concat([
+    { open: 104, high: 105, low: 104, close: 104.5 },
+    { open: 104.5, high: 105, low: 100.5, close: 101 }
+  ]);
+  const extendedGap = getBullishLifecycle(extended);
+  assert.equal(extendedGap.firstTouchIndex, prefixGap.firstTouchIndex);
+  assert.equal(extendedGap.partialFillIndex, prefixGap.partialFillIndex);
+  assert.equal(extendedGap.midpointReachedIndex, prefixGap.midpointReachedIndex);
+  assert.equal(extendedGap.fullFillIndex, 6);
+  assert.equal(prefixGap.fullFillIndex, null);
+});
