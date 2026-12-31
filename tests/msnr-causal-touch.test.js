@@ -51,6 +51,9 @@ const level = {
   candles[14] = candle(102, 103, 102.5);
   candles[15] = candle(102, 103, 102.5);
   candles[16] = candle(102, 103, 102.5);
+  candles[17] = candle(102, 103, 102.5);
+  candles[18] = candle(102, 103, 102.5);
+  candles[19] = candle(102, 103, 102.5);
 
   const result = evaluateLevel(level, candles, 1);
   assert.strictEqual(result.touches, 0);
