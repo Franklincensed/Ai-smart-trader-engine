@@ -8,6 +8,8 @@ on:
       - "lib/biquote-market-data.js"
       - "lib/biquote-historical-simulation.js"
       - "lib/historical-trade-simulator.js"
+      - "lib/m1-precision-entry.js"
+      - "tests/m1-precision-entry.test.js"
       - "api/market-data.js"
       - "tests/historical-simulation-api.test.js"
       - "tests/biquote-intrabar-data.test.js"
