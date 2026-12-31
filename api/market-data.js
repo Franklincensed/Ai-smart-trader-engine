@@ -13,7 +13,7 @@ const {
   analyzeMultiTimeframeConfluence,
   synchronizeCandles
 } = require("../lib/multi-timeframe-confluence");
-const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
+const { analyzeM1PrecisionEntry, replayM1PrecisionEntries } = require("../lib/m1-precision-entry");
 const { auditEntryQuality } = require("../lib/entry-quality-audit");
 const { buildOrderBlockBreakerAudit } = require("../lib/order-block-breaker-audit");
 const crypto = require("crypto");
@@ -339,6 +339,95 @@ async function runHistoricalSimulationPair(symbol, interval, riskRewardMultiples
   };
 }
 
+
+async function runM1HistoricalReplay(symbol, direction, minimumRiskReward, res) {
+  const result = await getBiquoteMarketData(symbol, "1min", {
+    limit: HISTORICAL_LIMITS["1min"]
+  });
+  const market = result?.body || {};
+  if (result?.status !== 200 || market.success !== true) {
+    return res.status(200).json({
+      success: true, status: "M1_REPLAY_DATA_UNAVAILABLE",
+      mode: "m1-historical-replay", source: "Biquote", symbol,
+      direction, signal: "NO TRADE",
+      reason: market.error || "Biquote M1 historical candles are unavailable"
+    });
+  }
+
+  const completedCandles = (Array.isArray(market.values) ? market.values : [])
+    .filter(candle => candle && candle.isOpen !== true);
+  const candlesValid = validCompletedCandles(completedCandles);
+  if (market.dataQuality?.hasMissingCandles !== false || !candlesValid) {
+    return res.status(200).json({
+      success: true, status: "M1_REPLAY_DATA_FAILED_INTEGRITY",
+      mode: "m1-historical-replay", source: "Biquote", symbol,
+      direction, signal: "NO TRADE",
+      reason: "At least 15 valid completed M1 candles with no reported gaps are required",
+      dataIntegrity: {
+        passed: false, completedCandles: completedCandles.length,
+        hasMissingCandles: market.dataQuality?.hasMissingCandles ?? null,
+        allCandlesValid: candlesValid
+      }
+    });
+  }
+
+  const replay = replayM1PrecisionEntries(completedCandles, {
+    direction, minimumRiskReward
+  });
+  if (replay?.success !== true) {
+    return res.status(200).json({
+      success: true, status: "M1_REPLAY_UNAVAILABLE",
+      mode: "m1-historical-replay", source: "Biquote", symbol,
+      direction, signal: "NO TRADE",
+      reason: replay?.error || "M1 historical replay could not run"
+    });
+  }
+
+  const noTradeStatusCounts = {};
+  for (const snapshot of replay.snapshots || []) {
+    if (snapshot?.result?.signal === "NO TRADE") {
+      const status = snapshot.result.status || "UNKNOWN";
+      noTradeStatusCounts[status] = (noTradeStatusCounts[status] || 0) + 1;
+    }
+  }
+  const entries = Array.isArray(replay.entries) ? replay.entries : [];
+  return res.status(200).json({
+    success: true,
+    status: "M1_HISTORICAL_REPLAY_COMPLETE",
+    mode: "m1-historical-replay",
+    source: "Biquote",
+    symbol,
+    interval: "1min",
+    direction,
+    directionSource: "EXPLICITLY_SUPPLIED_HIGHER_TIMEFRAME_DIRECTION",
+    minimumRiskReward,
+    signal: entries.length ? "HISTORICAL_ENTRIES_FOUND" : "NO HISTORICAL ENTRIES",
+    method: replay.method,
+    lookAheadProtected: replay.lookAheadProtected === true,
+    marketData: {
+      freshness: market.marketData?.freshness || "UNKNOWN",
+      dataDelaySeconds: market.marketData?.dataDelaySeconds ?? null,
+      latestCandle: market.marketData?.latestCandle || null
+    },
+    dataIntegrity: {
+      passed: true, completedCandles: completedCandles.length,
+      missingCandles: false, liveCandlesExcluded: true
+    },
+    summary: {
+      snapshotsEvaluated: replay.snapshots?.length || 0,
+      entriesFound: entries.length,
+      noTradeStatusCounts
+    },
+    entries,
+    limitations: [
+      "The higher-timeframe direction is supplied explicitly and held fixed for this replay; it is not recalculated historically.",
+      "Entries are completed-candle close reference decisions, not guaranteed executable fills.",
+      "This report does not simulate exits, overlapping positions, spread, slippage, commissions, latency, broker execution, or position sizing.",
+      "Historical replay results are not proof of profitability and are not sufficient by themselves to justify live trading."
+    ]
+  });
+}
+
 async function historicalSimulationReport(req, res) {
   const symbolList = parseReportList(req.query.symbols, allowedSymbols, "symbols");
   const intervalList = parseReportList(req.query.intervals, allowedIntervals, "intervals");
@@ -476,11 +565,23 @@ module.exports = async (req, res) => {
   if (!allowedIntervals.includes(interval)) {
     return res.status(400).json({ success: false, error: "Unsupported timeframe" });
   }
-  if (!["market-data", "historical-simulation", "multi-timeframe-confluence", "historical-simulation-report"].includes(mode)) {
+  if (!["market-data", "historical-simulation", "multi-timeframe-confluence", "historical-simulation-report", "m1-historical-replay"].includes(mode)) {
     return res.status(400).json({ success: false, error: "Unsupported market-data mode" });
   }
 
   if (mode === "historical-simulation-report") return historicalSimulationReport(req, res);
+  if (mode === "m1-historical-replay") {
+    const direction = req.query.direction;
+    const rawMinimumRiskReward = req.query.minimumRiskReward;
+    const minimumRiskReward = rawMinimumRiskReward === undefined ? 2 : Number(rawMinimumRiskReward);
+    if (!["BULLISH", "BEARISH"].includes(direction)) {
+      return res.status(400).json({ success: false, error: "direction must be BULLISH or BEARISH" });
+    }
+    if (!Number.isFinite(minimumRiskReward) || minimumRiskReward <= 0 || minimumRiskReward > 20) {
+      return res.status(400).json({ success: false, error: "minimumRiskReward must be greater than 0 and no more than 20" });
+    }
+    return runM1HistoricalReplay(symbol, direction, minimumRiskReward, res);
+  }
 
   if (mode === "multi-timeframe-confluence") {
     const rawMinimumRiskReward = req.query.minimumRiskReward;
