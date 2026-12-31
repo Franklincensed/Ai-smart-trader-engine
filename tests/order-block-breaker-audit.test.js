@@ -127,3 +127,48 @@ function audit(candles, structureIndex) {
   assert.ok(result.summary.uniqueSourceCounts.blockingReasonCounts.SOURCE_ORDER_BLOCK_NOT_INVALIDATED >= 1);
   console.log("Test 6 passed");
 }
+
+
+// TEST 7: A source that becomes invalidated in a later snapshot is counted once as invalidated.
+{
+  const candles = makeCandles();
+  candles[21] = { ...candles[21], open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[22] = { ...candles[22], open: 98.8, high: 99.2, low: 98, close: 98.5 };
+  candles[23] = { ...candles[23], open: 98.5, high: 99, low: 97.8, close: 98.2 };
+  candles[24] = { ...candles[24], open: 98.2, high: 98.8, low: 97.5, close: 98 };
+
+  const result = buildOrderBlockBreakerAudit(candles, {
+    snapshots: [
+      {
+        asOfIndex: 20,
+        datetime: candles[20].datetime,
+        direction: "BEARISH",
+        sweepIndex: 19,
+        structureIndex: 20,
+        baseConfirmed: true
+      },
+      {
+        asOfIndex: 24,
+        datetime: candles[24].datetime,
+        direction: "BEARISH",
+        sweepIndex: 19,
+        structureIndex: 21,
+        baseConfirmed: true
+      }
+    ]
+  });
+
+  assert.strictEqual(result.success, true);
+  const earlier = result.snapshots[0].orderBlocks.find(item => item.source.originIndex === 19);
+  const later = result.snapshots[1].orderBlocks.find(item => item.source.originIndex === 19);
+  assert.ok(earlier, "Expected source Order Block in earlier snapshot");
+  assert.ok(later, "Expected same source Order Block in later snapshot");
+  assert.strictEqual(earlier.source.invalidated, false);
+  assert.strictEqual(later.source.invalidated, true);
+  assert.strictEqual(result.summary.uniqueSourceCounts.totalOrderBlocks,
+    new Set(result.snapshots.flatMap(snapshot => snapshot.orderBlocks.map(item =>
+      [item.source.direction, item.source.originIndex, item.source.displacementIndex].join(":")
+    ))).size);
+  assert.strictEqual(result.summary.uniqueSourceCounts.invalidatedOrderBlocks, 1);
+  console.log("Test 7 passed");
+}
