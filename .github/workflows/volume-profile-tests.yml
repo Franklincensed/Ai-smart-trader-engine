@@ -9,6 +9,7 @@ on:
       - "tests/volume-profile-source-audit.test.js"
       - "tests/volume-profile.test.js"
       - "tests/biquote-market-data.test.js"
+      - "tests/tick-activity-api.test.js"
       - ".github/workflows/volume-profile-tests.yml"
   push:
     branches:
@@ -43,3 +44,6 @@ jobs:
 
       - name: Run Biquote market-data tests
         run: node tests/biquote-market-data.test.js
+
+      - name: Run Tick Activity and Volume Profile API tests
+        run: node tests/tick-activity-api.test.js
