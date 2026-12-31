@@ -12,7 +12,9 @@ const state = {
   multiTimeframeResult: null,
   multiTimeframeCalls: [],
   precisionEntryResult: null,
-  precisionEntryCalls: [],\n  replayResult: null,\n  replayCalls: [],
+  precisionEntryCalls: [],
+  replayResult: null,
+  replayCalls: [],
   synchronizedCandles: null,
   auditResult: { success: true, method: "TEST_AUDIT", snapshots: [], summary: {} },
   auditCalls: []
