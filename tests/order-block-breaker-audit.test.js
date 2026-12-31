@@ -44,6 +44,12 @@ function audit(candles, structureIndex) {
   assert.strictEqual(item.source.status, "UNMITIGATED");
   assert.strictEqual(item.breaker, null);
   assert.strictEqual(item.blockingReason, "SOURCE_ORDER_BLOCK_NOT_INVALIDATED");
+  assert.ok(item.blockingReasons.includes("SOURCE_ORDER_BLOCK_NOT_INVALIDATED"));
+  const expectedBreakerDirection = item.source.direction === "BULLISH" ? "BEARISH" : "BULLISH";
+  assert.strictEqual(
+    item.blockingReasons.includes("BREAKER_DIRECTION_DOES_NOT_MATCH_BASE_SETUP"),
+    expectedBreakerDirection !== "BEARISH"
+  );
   console.log("Test 1 passed");
 }
 
@@ -98,4 +104,76 @@ function audit(candles, structureIndex) {
   assert.deepStrictEqual(item.candleEvidence.map(candle => candle.index), [19, 20, 21, 22]);
   assert.strictEqual(item.sourceReuse.reusedAcrossIndependentSweeps, false);
   console.log("Test 5 passed");
+}
+
+// TEST 6: Repeated walk-forward observations are separated from unique source records.
+{
+  const candles = makeCandles();
+  const base = setup(candles);
+  const repeatedSnapshots = Array.from({ length: 10 }, () => ({ ...base.snapshots[0] }));
+  const result = buildOrderBlockBreakerAudit(candles, { snapshots: repeatedSnapshots });
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.snapshotsAudited, 10);
+  assert.strictEqual(result.summary.snapshotObservationCounts.totalOrderBlocks,
+    result.snapshots.reduce((sum, snapshot) => sum + snapshot.orderBlockCount, 0));
+  assert.strictEqual(result.summary.totalOrderBlocks, result.summary.snapshotObservationCounts.totalOrderBlocks);
+  assert.strictEqual(result.summary.uniqueSourceCounts.totalOrderBlocks,
+    new Set(result.snapshots.flatMap(snapshot => snapshot.orderBlocks.map(item =>
+      [item.source.direction, item.source.originIndex, item.source.displacementIndex].join(":")
+    ))).size);
+  assert.strictEqual(result.summary.uniqueSourceCounts.totalOrderBlocks * 10,
+    result.summary.snapshotObservationCounts.totalOrderBlocks);
+  assert.ok(result.summary.independentBlockingReasonCounts.SOURCE_ORDER_BLOCK_NOT_INVALIDATED >= 10);
+  assert.ok(result.summary.uniqueSourceCounts.blockingReasonCounts.SOURCE_ORDER_BLOCK_NOT_INVALIDATED >= 1);
+  console.log("Test 6 passed");
+}
+
+
+// TEST 7: A source that becomes invalidated in a later snapshot is counted once as invalidated.
+{
+  const candles = makeCandles();
+  for (let index = 25; index < 30; index++) {
+    candles.push({
+      ...candles[24],
+      datetime: new Date(Date.UTC(2026, 11, 2, index - 25)).toISOString().replace("T", " ").slice(0, 19)
+    });
+  }
+  candles[25] = { ...candles[25], open: 100, high: 100.5, low: 98.5, close: 99 };
+  candles[26] = { ...candles[26], open: 98.8, high: 99.2, low: 98, close: 98.5 };
+  candles[27] = { ...candles[27], open: 98.5, high: 99, low: 97.8, close: 98.2 };
+
+  const result = buildOrderBlockBreakerAudit(candles, {
+    snapshots: [
+      {
+        asOfIndex: 24,
+        datetime: candles[24].datetime,
+        direction: "BEARISH",
+        sweepIndex: 19,
+        structureIndex: 21,
+        baseConfirmed: true
+      },
+      {
+        asOfIndex: 29,
+        datetime: candles[29].datetime,
+        direction: "BEARISH",
+        sweepIndex: 19,
+        structureIndex: 21,
+        baseConfirmed: true
+      }
+    ]
+  });
+
+  assert.strictEqual(result.success, true);
+  const earlier = result.snapshots[0].orderBlocks.find(item => item.source.originIndex === 19);
+  const later = result.snapshots[1].orderBlocks.find(item => item.source.originIndex === 19);
+  assert.ok(earlier, "Expected source Order Block in earlier snapshot");
+  assert.ok(later, "Expected same source Order Block in later snapshot");
+  assert.strictEqual(earlier.source.invalidated, false);
+  assert.strictEqual(later.source.invalidated, true);
+  assert.strictEqual(result.summary.uniqueSourceCounts.totalOrderBlocks,
+    new Set(result.snapshots.flatMap(snapshot => snapshot.orderBlocks.map(item =>
+      [item.source.direction, item.source.originIndex, item.source.displacementIndex].join(":")
+    ))).size);
+  assert.strictEqual(result.summary.uniqueSourceCounts.invalidatedOrderBlocks, 1);
+  console.log("Test 7 passed");
 }
