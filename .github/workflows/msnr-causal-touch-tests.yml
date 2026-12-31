@@ -1,0 +1,31 @@
+name: MSNR Causal Touch Tests
+
+on:
+  pull_request:
+    paths:
+      - "lib/msnr.js"
+      - "tests/msnr-causal-touch.test.js"
+      - ".github/workflows/msnr-causal-touch-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "lib/msnr.js"
+      - "tests/msnr-causal-touch.test.js"
+      - ".github/workflows/msnr-causal-touch-tests.yml"
+
+jobs:
+  msnr-causal-touch-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run MSNR causal-touch regression tests
+        run: node tests/msnr-causal-touch.test.js
