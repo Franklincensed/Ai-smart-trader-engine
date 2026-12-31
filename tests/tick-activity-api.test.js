@@ -7762,8 +7762,8 @@ await runTest("Activity node values match their profile bins", async () => {
   });
 
 
-  // TEST 344: Biquote Volume Profile succeeds when genuine volume is positive
-  await runTest("Biquote Volume Profile succeeds with positive genuine traded volume", async () => {
+  // TEST 344: Biquote Volume Profile succeeds when provider-reported volume is positive
+  await runTest("Biquote Volume Profile succeeds with positive provider-reported volume", async () => {
     const originalValues = mockMarketData.body.values;
     mockMarketData.body.values = originalValues.map((candle, index) => ({
       ...candle,
@@ -7774,7 +7774,7 @@ await runTest("Activity node values match their profile bins", async () => {
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
       assert.strictEqual(res.body.status, undefined);
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
     } finally {
       mockMarketData.body.values = originalValues;
     }
@@ -7798,8 +7798,8 @@ await runTest("Activity node values match their profile bins", async () => {
     }
   });
 
-  // TEST 346: Biquote Volume Profile reports genuine volume rather than tick activity
-  await runTest("Biquote Volume Profile marks genuine volume as used and tick volume as unused", async () => {
+  // TEST 346: Biquote Volume Profile reports provider volume rather than tick activity
+  await runTest("Biquote Volume Profile identifies provider volume and excludes tick volume", async () => {
     const originalValues = mockMarketData.body.values;
     mockMarketData.body.values = originalValues.map((candle, index) => ({
       ...candle,
@@ -7808,7 +7808,7 @@ await runTest("Activity node values match their profile bins", async () => {
     try {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.analysis.methodology.tickVolumeUsed, false);
       assert.strictEqual(res.body.analysis.methodology.source, "Candle OHLCV volume");
@@ -8049,7 +8049,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
     } finally {
       mockMarketData.body.values = originalValues;
@@ -8067,7 +8067,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
     } finally {
       mockMarketData.body.values = originalValues;
     }
@@ -8084,7 +8084,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.ok(Number.isFinite(res.body.analysis.statistics.totalVolume));
     } finally {
       mockMarketData.body.values = originalValues;
@@ -9642,7 +9642,7 @@ await runTest("Activity node values match their profile bins", async () => {
       const res = createResponse();
       await handler({ method: "GET", query: { symbol: "XAU/USD", interval: "5min", profileType: "volume" } }, res);
       assert.strictEqual(res.body.success, true);
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
     } finally {
       mockMarketData.body.values = originalValues;
     }
@@ -9734,7 +9734,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "XAU/USD");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9757,7 +9757,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "EUR/USD");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9780,7 +9780,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "GBP/USD");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9803,7 +9803,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "USD/JPY");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9826,7 +9826,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "AUD/USD");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9849,7 +9849,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "USD/CAD");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9872,7 +9872,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "USD/CHF");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9895,7 +9895,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "NZD/USD");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9918,7 +9918,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "EUR/JPY");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
@@ -9941,7 +9941,7 @@ await runTest("Activity node values match their profile bins", async () => {
       assert.strictEqual(res.body.source, "Biquote");
       assert.strictEqual(res.body.symbol, "GBP/JPY");
       assert.strictEqual(res.body.profileType, "volume");
-      assert.strictEqual(res.body.dataIntegrity.genuineVolumeUsed, true);
+      assert.strictEqual(res.body.dataIntegrity.providerReportedVolumeUsed, true);
       assert.strictEqual(res.body.dataIntegrity.tickVolumeUsed, false);
       assert.strictEqual(res.body.signal, "NO TRADE");
     } finally {
