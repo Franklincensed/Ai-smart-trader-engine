@@ -118,3 +118,75 @@ const level = {
 }
 
 console.log("All MSNR historical-audit tests passed");
+
+
+{
+  const resistance = {
+    type: "RESISTANCE",
+    price: 100,
+    swingCount: 2,
+    firstIndex: 6,
+    lastIndex: 10
+  };
+  const candles = Array.from(
+    { length: 20 },
+    () => ({ open: 98.5, high: 99.5, low: 98, close: 98.5 })
+  );
+  candles[12] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
+  candles[13] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
+  candles[14] = { open: 98.5, high: 99.5, low: 98, close: 98.5 };
+  candles[15] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
+
+  const result = evaluateLevel(resistance, candles, 1);
+  assert.strictEqual(result.touches, 1);
+  assert.strictEqual(result.rejections, 1);
+  assert.strictEqual(result.lastTouchIndex, 15);
+  console.log("Test 7 passed: resistance visits preserve causal boundary and rejection scoring");
+}
+
+{
+  const resistance = {
+    type: "RESISTANCE",
+    price: 100,
+    swingCount: 2,
+    firstIndex: 6,
+    lastIndex: 10
+  };
+  const candles = Array.from(
+    { length: 20 },
+    () => ({ open: 98.5, high: 99.5, low: 98, close: 98.5 })
+  );
+  candles[12] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
+  candles[13] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
+  candles[14] = { open: 98.5, high: 99.5, low: 98, close: 98.5 };
+  candles[15] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
+
+  const result = evaluateLevel(resistance, candles, 1);
+  assert.strictEqual(result.touches, 1);
+  assert.strictEqual(result.lastTouchIndex, 15);
+  console.log("Test 8 passed: an ongoing pre-confirmation resistance visit is not recounted");
+}
+
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({ open: 100, high: 102, low: 99, close: 101 })
+  );
+  candles[8] = null;
+
+  const result = analyzeMSNR(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 9 passed: null candles are rejected");
+}
+
+{
+  const candles = Array.from(
+    { length: 20 },
+    () => ({ open: 100, high: 102, low: 99, close: 101 })
+  );
+  candles[8] = [100, 102, 99, 101];
+
+  const result = analyzeMSNR(candles);
+  assert.strictEqual(result.success, false);
+  console.log("Test 10 passed: array-shaped candles are rejected");
+}
