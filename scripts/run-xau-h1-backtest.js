@@ -175,7 +175,11 @@ async function main() {
     ]
   };
 
-  console.log(JSON.stringify(report, null, 2));
+  const reportJson = JSON.stringify(report, null, 2);
+  console.log(reportJson);
+  if (process.env.H1_BACKTEST_REPORT_PATH) {
+    require("fs").writeFileSync(process.env.H1_BACKTEST_REPORT_PATH, reportJson + "\\n");
+  }
   if (process.env.GITHUB_STEP_SUMMARY) {
     const summary = [
       "# XAU/USD H1 Historical Backtest",
