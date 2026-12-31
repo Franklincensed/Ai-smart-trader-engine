@@ -1,5 +1,6 @@
 const assert = require("assert");
 const { backtestSweepStructureConfluence } = require("../lib/sweep-structure-backtest");
+const { analyzeSweepStructureConfluence } = require("../lib/sweep-structure-confluence");
 
 function flatCandles(length = 20) {
   return Array.from({ length }, (_, index) => ({
@@ -590,4 +591,68 @@ function controlledAnalyzer(confirmedAt = 17) {
   });
   assert.strictEqual(result.signals.length, 0);
   console.log("Test 35 passed");
+}
+
+
+// TEST 36: Cached walk-forward liquidity summaries preserve exact uncached analyzer outputs.
+{
+  let close = 100;
+  const candles = Array.from({ length: 55 }, (_, index) => {
+    const open = close;
+    const movement = Math.sin(index * 0.71) * 1.2 + Math.cos(index * 0.19) * 0.4;
+    close = Math.max(1, close + movement);
+    return {
+      open,
+      high: Math.max(open, close) + 0.5 + (index % 4) * 0.1,
+      low: Math.min(open, close) - 0.4 - (index % 3) * 0.1,
+      close,
+      datetime: new Date(Date.UTC(2026, 0, 1, index)).toISOString()
+    };
+  });
+
+  const uncached = backtestSweepStructureConfluence(candles, {
+    analyzer: prefix => analyzeSweepStructureConfluence(prefix)
+  });
+  const cached = backtestSweepStructureConfluence(candles);
+
+  assert.strictEqual(uncached.success, true);
+  assert.strictEqual(cached.success, true);
+  assert.deepStrictEqual(cached.snapshots, uncached.snapshots);
+  assert.deepStrictEqual(cached.signals, uncached.signals);
+  assert.deepStrictEqual(cached.statistics, uncached.statistics);
+  console.log("Test 36 passed");
+}
+
+// TEST 37: Cached analysis cannot request liquidity data beyond its current as-of candle.
+{
+  const candles = flatCandles(18);
+  const observed = [];
+  const result = backtestSweepStructureConfluence(candles, {
+    analyzer: (prefix, context) => {
+      const asOfIndex = prefix.length - 1;
+      observed.push(context.getLiquidity(asOfIndex + 1));
+      return { success: true, status: "NO_SWEEP", confirmed: false, breakerConfirmed: false };
+    }
+  });
+
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(observed.length, 4);
+  assert.strictEqual(observed.every(item => item.success === false), true);
+  assert.strictEqual(observed.every(item => item.liquidity.sweeps.length === 0), true);
+  console.log("Test 37 passed");
+}
+
+// TEST 38: Progress callbacks report ordered milestones and the final snapshot.
+{
+  const progress = [];
+  const result = backtestSweepStructureConfluence(flatCandles(520), {
+    analyzer: () => ({ success: true, status: "NO_SWEEP", confirmed: false }),
+    onProgress: item => progress.push(item)
+  });
+
+  assert.strictEqual(result.success, true);
+  assert.deepStrictEqual(progress.map(item => item.completed), [250, 500, 506]);
+  assert.strictEqual(progress[2].total, 506);
+  assert.strictEqual(progress[2].asOfIndex, 519);
+  console.log("Test 38 passed");
 }
