@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - h1-xauusd-backtest-audit-20261231
+      - dukascopy-xau-h1-history-20261231
   workflow_dispatch:
     inputs:
       lookback_days:
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   extended-xau-h1-backtest:
+    if: github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' || github.event.pull_request.base.ref == 'dukascopy-xau-h1-history-20261231'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
