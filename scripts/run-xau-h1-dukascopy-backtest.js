@@ -3,6 +3,7 @@ const {
   normalizeDukascopyCandles,
   summarizeCandleGaps,
   mapLowerTimeframeCandles,
+  buildUtcMonthRanges,
   HOUR_MS,
 } = require("../lib/dukascopy-historical-data");
 const {
@@ -37,6 +38,25 @@ async function download(getHistoricalRates, interval, from, to, overrides = {}) 
   });
 }
 
+async function downloadH1ByMonth(getHistoricalRates, from, to) {
+  const ranges = buildUtcMonthRanges(from, to);
+  const rows = [];
+  console.log(`H1 download split into ${ranges.length} UTC month segments; completed months are cached for safe reruns.`);
+
+  for (let index = 0; index < ranges.length; index++) {
+    const range = ranges[index];
+    const startedAt = Date.now();
+    console.log(`[H1 ${index + 1}/${ranges.length}] Downloading ${range.from} to ${range.to} (end exclusive)`);
+    const monthRows = await download(getHistoricalRates, "h1", range.from, range.to);
+    if (!Array.isArray(monthRows)) {
+      throw new Error(`Dukascopy H1 response for ${range.from} to ${range.to} was not an array`);
+    }
+    rows.push(...monthRows);
+    console.log(`[H1 ${index + 1}/${ranges.length}] Received ${monthRows.length} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s; cumulative rows: ${rows.length}`);
+  }
+  return rows;
+}
+
 async function main() {
   if (!Number.isInteger(LOOKBACK_DAYS) || LOOKBACK_DAYS < 90 || LOOKBACK_DAYS > 730) {
     throw new Error("H1_LOOKBACK_DAYS must be an integer between 90 and 730");
@@ -46,9 +66,9 @@ async function main() {
   const end = new Date(now).toISOString().slice(0, 10);
   const start = new Date(now - LOOKBACK_DAYS * 24 * HOUR_MS).toISOString().slice(0, 10);
 
-  console.log(`Downloading XAUUSD H1 bid candles from Dukascopy: ${start} to ${end}`);
+  console.log(`Downloading XAUUSD H1 bid candles from Dukascopy: ${start} to ${end} (end exclusive)`);
   const { getHistoricalRates } = await import("dukascopy-node");
-  const h1Rows = await download(getHistoricalRates, "h1", start, end);
+  const h1Rows = await downloadH1ByMonth(getHistoricalRates, start, end);
   const h1 = normalizeDukascopyCandles(h1Rows, "h1", now);
   if (h1.length < 4000) {
     throw new Error(`Insufficient completed H1 history: received ${h1.length}, expected at least 4000 for a one-year study`);
@@ -81,12 +101,20 @@ async function main() {
   const ambiguousDates = [...new Set(ambiguousIndices.map(index =>
     new Date(h1[index].timestamp).toISOString().slice(0, 10)
   ))];
-  const m15RowsByDate = await Promise.all(ambiguousDates.map(date => {
+  const m15Rows = [];
+  for (let index = 0; index < ambiguousDates.length; index++) {
+    const date = ambiguousDates[index];
     const nextDate = new Date(Date.parse(date + "T00:00:00Z") + 24 * HOUR_MS)
       .toISOString().slice(0, 10);
-    return download(getHistoricalRates, "m15", date, nextDate);
-  }));
-  const m15Rows = m15RowsByDate.flat();
+    const startedAt = Date.now();
+    console.log(`[M15 ${index + 1}/${ambiguousDates.length}] Downloading ambiguity-resolution data for ${date}`);
+    const dayRows = await download(getHistoricalRates, "m15", date, nextDate);
+    if (!Array.isArray(dayRows)) {
+      throw new Error(`Dukascopy M15 response for ${date} was not an array`);
+    }
+    m15Rows.push(...dayRows);
+    console.log(`[M15 ${index + 1}/${ambiguousDates.length}] Received ${dayRows.length} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s; cumulative rows: ${m15Rows.length}`);
+  }
   const m15 = normalizeDukascopyCandles(m15Rows, "m15", now);
   const lowerTimeframeCandlesByIndex = mapLowerTimeframeCandles(h1, m15);
 
