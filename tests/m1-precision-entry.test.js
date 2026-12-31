@@ -160,3 +160,79 @@ function bullishRetestCandles() {
   assert.strictEqual(result.poi.fullFillIndex, null);
   console.log("Test 10 passed");
 }
+
+
+// Batch 9: M1 event chronology and historical prefix causality.
+
+// TEST 11: A sweep that occurs after the supplied historical cutoff cannot create an entry.
+{
+  const data = candles(15);
+  const mocks = analyzers();
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.status, "M1_SWEEP_NOT_CONFIRMED");
+  console.log("Test 11 passed");
+}
+
+// TEST 12: An FVG formed on the sweep candle is not considered a post-sweep POI.
+{
+  const data = bullishRetestCandles();
+  const mocks = analyzers();
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [{
+    ...lifecycleFvg("UNFILLED"), formedAtIndex: 15
+  }] } });
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.status, "M1_POI_NOT_CONFIRMED");
+  console.log("Test 12 passed");
+}
+
+// TEST 13: A post-sweep FVG formed before the first structure shift can qualify.
+{
+  const data = bullishRetestCandles();
+  const mocks = analyzers();
+  mocks.marketStructure = prefix => prefix.length === 19
+    ? { success: true, marketStructure: { structureEvent: "BULLISH_CHOCH" } }
+    : { success: true, marketStructure: { structureEvent: "NONE" } };
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [{
+    ...lifecycleFvg("UNFILLED"), formedAtIndex: 17
+  }] } });
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "BUY");
+  assert.strictEqual(result.sweepIndex, 15);
+  assert.strictEqual(result.structureIndex, 18);
+  assert.strictEqual(result.poi.formedAtIndex, 17);
+  console.log("Test 13 passed");
+}
+
+// TEST 14: A later structure shift cannot retroactively validate an FVG formed after the first shift.
+{
+  const data = bullishRetestCandles();
+  const mocks = analyzers();
+  mocks.marketStructure = prefix => [18, 20].includes(prefix.length)
+    ? { success: true, marketStructure: { structureEvent: "BULLISH_CHOCH" } }
+    : { success: true, marketStructure: { structureEvent: "NONE" } };
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [{
+    ...lifecycleFvg("UNFILLED"), formedAtIndex: 18
+  }] } });
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.structureIndex, 17);
+  assert.strictEqual(result.status, "M1_POI_NOT_CONFIRMED");
+  console.log("Test 14 passed");
+}
+
+// TEST 15: The structure-shift candle itself cannot also serve as the later POI rejection candle.
+{
+  const data = candles(18);
+  data[17] = { ...data[17], open: 100, high: 101, low: 99.5, close: 100.4 };
+  const mocks = analyzers();
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [{
+    ...lifecycleFvg("UNFILLED"), formedAtIndex: 17
+  }] } });
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.status, "M1_POI_RETEST_AWAITED");
+  assert.strictEqual(result.structureIndex, 17);
+  console.log("Test 15 passed");
+}
