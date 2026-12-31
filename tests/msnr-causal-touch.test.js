@@ -134,7 +134,7 @@ console.log("All MSNR historical-audit tests passed");
   );
   candles[12] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
   candles[13] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
-  candles[14] = { open: 98.5, high: 99.5, low: 98, close: 98.5 };
+  candles[14] = { open: 98.5, high: 98.5, low: 98, close: 98.5 };
   candles[15] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
 
   const result = evaluateLevel(resistance, candles, 1);
@@ -158,7 +158,7 @@ console.log("All MSNR historical-audit tests passed");
   );
   candles[12] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
   candles[13] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
-  candles[14] = { open: 98.5, high: 99.5, low: 98, close: 98.5 };
+  candles[14] = { open: 98.5, high: 98.5, low: 98, close: 98.5 };
   candles[15] = { open: 99.5, high: 100.5, low: 99, close: 99.5 };
 
   const result = evaluateLevel(resistance, candles, 1);
