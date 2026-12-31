@@ -128,3 +128,65 @@ test("15. rejects missing OHLC fields", () => {
 });
 
 console.log("\\nFVG validation tests: " + passed + " passed, 0 failed.");
+
+
+function bullishGapCandles() {
+  return [
+    { open: 100, high: 101, low: 99, close: 100 },
+    { open: 102, high: 106, low: 102, close: 105 },
+    { open: 104, high: 105, low: 103, close: 104 },
+    { open: 104, high: 105, low: 103, close: 104 },
+    { open: 104, high: 105, low: 103, close: 104 }
+  ];
+}
+
+function bearishGapCandles() {
+  return [
+    { open: 101, high: 102, low: 99, close: 100 },
+    { open: 98, high: 98, low: 94, close: 95 },
+    { open: 96, high: 97, low: 95, close: 96 },
+    { open: 96, high: 97, low: 95, close: 96 },
+    { open: 96, high: 97, low: 95, close: 96 }
+  ];
+}
+
+test("16. detects a bullish FVG only when the third candle low is above the first candle high", () => {
+  const result = analyzeFVG(bullishGapCandles());
+  const bullish = result.fairValueGaps.all.filter(gap => gap.direction === "BULLISH");
+  assert.equal(bullish.length, 1);
+  assert.equal(bullish[0].top, 103);
+  assert.equal(bullish[0].bottom, 101);
+  assert.equal(bullish[0].gapSize, 2);
+});
+
+test("17. detects a bearish FVG only when the third candle high is below the first candle low", () => {
+  const result = analyzeFVG(bearishGapCandles());
+  const bearish = result.fairValueGaps.all.filter(gap => gap.direction === "BEARISH");
+  assert.equal(bearish.length, 1);
+  assert.equal(bearish[0].top, 99);
+  assert.equal(bearish[0].bottom, 97);
+  assert.equal(bearish[0].gapSize, 2);
+});
+
+test("18. records the third candle index and midpoint for a bullish FVG", () => {
+  const result = analyzeFVG(bullishGapCandles());
+  const gap = result.fairValueGaps.all.find(item => item.direction === "BULLISH");
+  assert.equal(gap.formedAtIndex, 2);
+  assert.equal(gap.midpoint, 102);
+});
+
+test("19. does not detect an FVG when the outer candle boundaries only touch", () => {
+  const candles = bullishGapCandles();
+  candles[2] = { open: 101, high: 102, low: 101, close: 101.5 };
+  const result = analyzeFVG(candles);
+  assert.equal(result.fairValueGaps.all.some(gap => gap.formedAtIndex === 2), false);
+});
+
+test("20. does not detect an FVG when the outer candle ranges overlap", () => {
+  const candles = bullishGapCandles();
+  candles[2] = { open: 100.5, high: 102, low: 100, close: 101 };
+  const result = analyzeFVG(candles);
+  assert.equal(result.fairValueGaps.all.some(gap => gap.formedAtIndex === 2), false);
+});
+
+console.log("\\nFVG tests: " + passed + " passed, 0 failed.");
