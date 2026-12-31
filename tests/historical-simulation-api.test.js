@@ -12,7 +12,7 @@ const state = {
   multiTimeframeResult: null,
   multiTimeframeCalls: [],
   precisionEntryResult: null,
-  precisionEntryCalls: [],
+  precisionEntryCalls: [],\n  replayResult: null,\n  replayCalls: [],
   synchronizedCandles: null,
   auditResult: { success: true, method: "TEST_AUDIT", snapshots: [], summary: {} },
   auditCalls: []
@@ -145,7 +145,7 @@ function reset() {
   state.backtestCalls = [];
   state.simulationCalls = [];
   state.multiTimeframeCalls = [];
-  state.precisionEntryCalls = [];
+  state.precisionEntryCalls = [];\n  state.replayCalls = [];\n  state.replayResult = {\n    success: true, method: "EXPANDING_COMPLETED_CANDLE_PREFIXES", lookAheadProtected: true,\n    snapshots: [\n      { asOfIndex: 14, result: { signal: "NO TRADE", status: "M1_SWEEP_NOT_CONFIRMED" } },\n      { asOfIndex: 15, result: { signal: "BUY", status: "M1_PRECISION_ENTRY_CONFIRMED" } }\n    ],\n    entries: [{ asOfIndex: 15, signal: "BUY", direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104, riskReward: 2, sweepIndex: 12, structureIndex: 14, poiFormedAtIndex: 13, entryCandleIndex: 15 }]\n  };
   state.precisionEntryResult = {
     success: true, status: "M1_PRECISION_ENTRY_CONFIRMED", signal: "BUY",
     direction: "BULLISH", entry: 100, stopLoss: 98, takeProfit: 104,
@@ -749,6 +749,72 @@ function reset() {
   assert.strictEqual(Object.prototype.hasOwnProperty.call(res.body.results[0], "orderBlockBreakerAudit"), false);
   assert.strictEqual(state.auditCalls.length, 0);
   console.log("Test 54 passed");
+
+
+  // Batch 11: expose the causal M1 replay through the existing market-data API.
+
+  // TEST 55: M1 replay fetches only completed 1min history and returns chronological entry summaries.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", symbol: "XAU/USD", direction: "BULLISH"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "M1_HISTORICAL_REPLAY_COMPLETE");
+  assert.strictEqual(state.marketCalls.length, 1);
+  assert.strictEqual(state.marketCalls[0].interval, "1min");
+  assert.strictEqual(state.marketCalls[0].options.limit, 300);
+  assert.strictEqual(state.replayCalls.length, 1);
+  assert.strictEqual(state.replayCalls[0].options.direction, "BULLISH");
+  assert.strictEqual(res.body.summary.snapshotsEvaluated, 2);
+  assert.strictEqual(res.body.summary.entriesFound, 1);
+  assert.strictEqual(res.body.entries[0].entryCandleIndex, 15);
+  assert.strictEqual(res.body.lookAheadProtected, true);
+  console.log("Test 55 passed");
+
+  // TEST 56: Invalid replay direction is rejected before requesting market data.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BUY"
+  } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  assert.strictEqual(state.replayCalls.length, 0);
+  console.log("Test 56 passed");
+
+  // TEST 57: Invalid replay risk/reward is rejected before requesting market data.
+  reset(); res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BEARISH", minimumRiskReward: "21"
+  } }, res);
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(state.marketCalls.length, 0);
+  console.log("Test 57 passed");
+
+  // TEST 58: M1 historical gaps block replay and are reported as an integrity failure.
+  reset();
+  state.marketResult.body.dataQuality.hasMissingCandles = true;
+  res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BEARISH"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "M1_REPLAY_DATA_FAILED_INTEGRITY");
+  assert.strictEqual(res.body.dataIntegrity.passed, false);
+  assert.strictEqual(state.replayCalls.length, 0);
+  console.log("Test 58 passed");
+
+  // TEST 59: Provider failure returns a safe no-trade response without invoking replay.
+  reset();
+  state.marketResult = { status: 503, body: { success: false, error: "Provider unavailable" } };
+  res = response();
+  await handler({ method: "GET", query: {
+    mode: "m1-historical-replay", direction: "BULLISH"
+  } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.status, "M1_REPLAY_DATA_UNAVAILABLE");
+  assert.strictEqual(res.body.signal, "NO TRADE");
+  assert.strictEqual(state.replayCalls.length, 0);
+  console.log("Test 59 passed");
 
 })().catch(error => {
   console.error(error);
