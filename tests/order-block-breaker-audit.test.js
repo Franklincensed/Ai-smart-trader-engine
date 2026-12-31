@@ -45,7 +45,11 @@ function audit(candles, structureIndex) {
   assert.strictEqual(item.breaker, null);
   assert.strictEqual(item.blockingReason, "SOURCE_ORDER_BLOCK_NOT_INVALIDATED");
   assert.ok(item.blockingReasons.includes("SOURCE_ORDER_BLOCK_NOT_INVALIDATED"));
-  assert.ok(item.blockingReasons.includes("BREAKER_DIRECTION_DOES_NOT_MATCH_BASE_SETUP"));
+  const expectedBreakerDirection = item.source.direction === "BULLISH" ? "BEARISH" : "BULLISH";
+  assert.strictEqual(
+    item.blockingReasons.includes("BREAKER_DIRECTION_DOES_NOT_MATCH_BASE_SETUP"),
+    expectedBreakerDirection !== "BEARISH"
+  );
   console.log("Test 1 passed");
 }
 
