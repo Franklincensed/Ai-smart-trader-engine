@@ -452,3 +452,99 @@ test("40. later candles add bearish lifecycle events without rewriting earlier e
   assert.equal(prefixGap.fullFillIndex, null);
   assert.equal(extendedGap.fullFillIndex, 6);
 });
+
+
+// Batch 7: historical formation properties must be prefix-causal.
+function formationSnapshot(gap) {
+  return {
+    type: gap.type,
+    direction: gap.direction,
+    top: gap.top,
+    bottom: gap.bottom,
+    midpoint: gap.midpoint,
+    gapSize: gap.gapSize,
+    atrAtFormation: gap.atrAtFormation,
+    minimumGapAtFormation: gap.minimumGapAtFormation,
+    displacement: gap.displacement,
+    formedAtIndex: gap.formedAtIndex,
+    formedAt: gap.formedAt
+  };
+}
+
+function appendExtremeFutureCandles(candles) {
+  return candles.concat([
+    { open: 150, high: 220, low: 80, close: 170 },
+    { open: 170, high: 250, low: 90, close: 120 },
+    { open: 120, high: 240, low: 70, close: 200 },
+    { open: 200, high: 260, low: 100, close: 130 },
+    { open: 130, high: 230, low: 60, close: 210 }
+  ]);
+}
+
+test("41. later extreme volatility cannot alter a bullish FVG's formation snapshot", () => {
+  const prefix = analyzeFVG(bullishGapCandles());
+  const original = prefix.fairValueGaps.all.find(
+    gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2
+  );
+  const extended = analyzeFVG(appendExtremeFutureCandles(bullishGapCandles()));
+  const later = extended.fairValueGaps.all.find(
+    gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2
+  );
+  assert.deepEqual(formationSnapshot(later), formationSnapshot(original));
+});
+
+test("42. later extreme volatility cannot alter a bearish FVG's formation snapshot", () => {
+  const prefix = analyzeFVG(bearishGapCandles());
+  const original = prefix.fairValueGaps.all.find(
+    gap => gap.direction === "BEARISH" && gap.formedAtIndex === 2
+  );
+  const extended = analyzeFVG(appendExtremeFutureCandles(bearishGapCandles()));
+  const later = extended.fairValueGaps.all.find(
+    gap => gap.direction === "BEARISH" && gap.formedAtIndex === 2
+  );
+  assert.deepEqual(formationSnapshot(later), formationSnapshot(original));
+});
+
+test("43. appending future candles preserves every pre-existing FVG formation record", () => {
+  const baseCandles = bullishGapCandles().concat(bearishGapCandles());
+  const prefix = analyzeFVG(baseCandles);
+  const extended = analyzeFVG(appendExtremeFutureCandles(baseCandles));
+  const oldRecords = extended.fairValueGaps.all
+    .filter(gap => gap.formedAtIndex < baseCandles.length)
+    .map(formationSnapshot);
+  assert.deepEqual(oldRecords, prefix.fairValueGaps.all.map(formationSnapshot));
+});
+
+test("44. future volatility cannot retroactively qualify or disqualify an earlier candidate", () => {
+  const base = bullishGapCandles();
+  const prefix = analyzeFVG(base);
+  const original = prefix.fairValueGaps.all.find(
+    gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2
+  );
+  const extended = analyzeFVG(appendExtremeFutureCandles(base));
+  const later = extended.fairValueGaps.all.find(
+    gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2
+  );
+  assert.ok(original);
+  assert.ok(later);
+  assert.equal(later.atrAtFormation, original.atrAtFormation);
+  assert.equal(later.minimumGapAtFormation, original.minimumGapAtFormation);
+  assert.equal(later.displacement.qualifies, original.displacement.qualifies);
+});
+
+test("45. historical FVG formation timestamps remain tied to their own third candle", () => {
+  const base = bullishGapCandles();
+  base[2].datetime = "2026-12-30T10:00:00.000Z";
+  const prefix = analyzeFVG(base);
+  const original = prefix.fairValueGaps.all.find(
+    gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2
+  );
+  const extendedCandles = appendExtremeFutureCandles(base);
+  extendedCandles[5].datetime = "2030-01-01T00:00:00.000Z";
+  const extended = analyzeFVG(extendedCandles);
+  const later = extended.fairValueGaps.all.find(
+    gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2
+  );
+  assert.equal(original.formedAt, "2026-12-30T10:00:00.000Z");
+  assert.equal(later.formedAt, original.formedAt);
+});
