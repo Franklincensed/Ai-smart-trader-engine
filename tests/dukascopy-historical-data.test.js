@@ -79,4 +79,4 @@ test("does not use partial M15 coverage to resolve an H1 candle", () => {
   const mapped = mapLowerTimeframeCandles(parents, lower);
   assert.strictEqual(mapped[0], undefined);
 });
-\nconsole.log("All 8 Dukascopy historical-data tests passed.");
+console.log("All 8 Dukascopy historical-data tests passed.");
