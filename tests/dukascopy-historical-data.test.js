@@ -3,6 +3,7 @@ const {
   normalizeDukascopyCandles,
   summarizeCandleGaps,
   mapLowerTimeframeCandles,
+  buildUtcMonthRanges,
   HOUR_MS,
   M15_MS
 } = require("../lib/dukascopy-historical-data");
@@ -79,4 +80,31 @@ test("does not use partial M15 coverage to resolve an H1 candle", () => {
   const mapped = mapLowerTimeframeCandles(parents, lower);
   assert.strictEqual(mapped[0], undefined);
 });
-console.log("All 8 Dukascopy historical-data tests passed.");
+
+test("splits a date range across UTC month boundaries without overlap", () => {
+  assert.deepStrictEqual(buildUtcMonthRanges("2026-01-20", "2026-03-10"), [
+    { from: "2026-01-20", to: "2026-02-01" },
+    { from: "2026-02-01", to: "2026-03-01" },
+    { from: "2026-03-01", to: "2026-03-10" }
+  ]);
+});
+
+test("does not create an empty range when the end is exactly a month boundary", () => {
+  assert.deepStrictEqual(buildUtcMonthRanges("2026-01-01", "2026-02-01"), [
+    { from: "2026-01-01", to: "2026-02-01" }
+  ]);
+});
+
+test("handles February in a leap year", () => {
+  assert.deepStrictEqual(buildUtcMonthRanges("2024-02-28", "2024-03-02"), [
+    { from: "2024-02-28", to: "2024-03-01" },
+    { from: "2024-03-01", to: "2024-03-02" }
+  ]);
+});
+
+test("rejects invalid or reversed UTC month ranges", () => {
+  assert.throws(() => buildUtcMonthRanges("2026-02-30", "2026-03-01"), /valid UTC dates/);
+  assert.throws(() => buildUtcMonthRanges("2026-03-01", "2026-02-01"), /valid UTC dates/);
+});
+
+console.log("All 12 Dukascopy historical-data tests passed.");
