@@ -1,8 +1,5 @@
 const fs = require("fs");
 const {
-  getHistoricalRates
-} = require("dukascopy-node");
-const {
   normalizeDukascopyCandles,
   summarizeCandleGaps,
   mapLowerTimeframeCandles,
@@ -19,7 +16,7 @@ const {
 const LOOKBACK_DAYS = Number(process.env.H1_LOOKBACK_DAYS || 365);
 const RR_MULTIPLES = [2, 3, 4, 5];
 
-async function download(interval, from, to) {
+async function download(getHistoricalRates, interval, from, to) {
   return getHistoricalRates({
     instrument: "xauusd",
     dates: { from, to },
@@ -50,9 +47,10 @@ async function main() {
   const start = new Date(now - LOOKBACK_DAYS * 24 * HOUR_MS).toISOString().slice(0, 10);
 
   console.log(`Downloading XAUUSD H1 and M15 bid candles from Dukascopy: ${start} to ${end}`);
+  const { getHistoricalRates } = await import("dukascopy-node");
   const [h1Rows, m15Rows] = await Promise.all([
-    download("h1", start, end),
-    download("m15", start, end)
+    download(getHistoricalRates, "h1", start, end),
+    download(getHistoricalRates, "m15", start, end)
   ]);
 
   const h1 = normalizeDukascopyCandles(h1Rows, "h1", now);
