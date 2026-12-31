@@ -30,8 +30,8 @@ async function download(getHistoricalRates, interval, from, to) {
     rateLimitRetryCount: 4,
     retryCount: 3,
     pauseBetweenRetriesMs: 1000,
-    retryOnEmpty: true,
-    failAfterRetryCount: true,
+    retryOnEmpty: false,
+    failAfterRetryCount: false,
     useCache: true,
     cacheFolderPath: ".dukascopy-cache"
   });
@@ -55,11 +55,11 @@ async function main() {
 
   const h1 = normalizeDukascopyCandles(h1Rows, "h1", now);
   const m15 = normalizeDukascopyCandles(m15Rows, "m15", now);
-  if (h1.length < 500) {
-    throw new Error(`Insufficient completed H1 history: received ${h1.length}, expected at least 500`);
+  if (h1.length < 4000) {
+    throw new Error(`Insufficient completed H1 history: received ${h1.length}, expected at least 4000 for a one-year study`);
   }
-  if (m15.length < h1.length * 3) {
-    throw new Error(`Insufficient M15 coverage: received ${m15.length} for ${h1.length} H1 bars`);
+  if (m15.length < 16000) {
+    throw new Error(`Insufficient M15 history: received ${m15.length}, expected at least 16000 for a one-year study`);
   }
 
   const h1Gaps = summarizeCandleGaps(h1, HOUR_MS);
