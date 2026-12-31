@@ -623,8 +623,8 @@ module.exports = async (req, res) => {
     const direction = req.query.direction;
     const rawMinimumRiskReward = req.query.minimumRiskReward;
     const minimumRiskReward = rawMinimumRiskReward === undefined ? 2 : Number(rawMinimumRiskReward);
-    if (!["BULLISH", "BEARISH"].includes(direction)) {
-      return res.status(400).json({ success: false, error: "direction must be BULLISH or BEARISH" });
+    if (!["BULLISH", "BEARISH", "H1"].includes(direction)) {
+      return res.status(400).json({ success: false, error: "direction must be BULLISH, BEARISH, or H1" });
     }
     if (!Number.isFinite(minimumRiskReward) || minimumRiskReward <= 0 || minimumRiskReward > 20) {
       return res.status(400).json({ success: false, error: "minimumRiskReward must be greater than 0 and no more than 20" });
