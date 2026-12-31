@@ -79,3 +79,84 @@ function analyzers(direction = "BULLISH", options = {}) {
   assert.strictEqual(result.status, "M1_SWEEP_NOT_CONFIRMED");
   console.log("Test 5 passed");
 }
+
+ 
+// Batch 8: downstream FVG lifecycle integration.
+function lifecycleFvg(status, lifecycle = {}) {
+  return {
+    direction: "BULLISH", formedAtIndex: 17, top: 100.5, bottom: 99.5, midpoint: 100,
+    status, ...lifecycle
+  };
+}
+
+function bullishRetestCandles() {
+  const data = candles();
+  data[19] = { ...data[19], open: 100, high: 101, low: 99.5, close: 100.4 };
+  return data;
+}
+
+// TEST 6: A boundary-only TOUCHED FVG remains eligible for a completed rejection at its edge.
+{
+  const data = candles();
+  data[19] = { ...data[19], open: 100.4, high: 100.8, low: 100.5, close: 100.7 };
+  const mocks = analyzers();
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [lifecycleFvg("TOUCHED", {
+    firstTouchIndex: 19, partialFillIndex: null, midpointReachedIndex: null, fullFillIndex: null
+  })] } });
+  const result = analyzeM1PrecisionEntry(data, { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "BUY");
+  assert.strictEqual(result.poi.status, "TOUCHED");
+  assert.strictEqual(result.poi.firstTouchIndex, 19);
+  console.log("Test 6 passed");
+}
+
+// TEST 7: A partially filled FVG remains eligible only when the latest candle confirms rejection.
+{
+  const mocks = analyzers();
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [lifecycleFvg("PARTIALLY_FILLED", {
+    firstTouchIndex: 18, partialFillIndex: 18, midpointReachedIndex: null, fullFillIndex: null
+  })] } });
+  const result = analyzeM1PrecisionEntry(bullishRetestCandles(), { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "BUY");
+  assert.strictEqual(result.poi.partialFillIndex, 18);
+  console.log("Test 7 passed");
+}
+
+// TEST 8: A midpoint-reached but not fully filled FVG remains eligible for a fresh rejection.
+{
+  const mocks = analyzers();
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [lifecycleFvg("MIDPOINT_REACHED", {
+    firstTouchIndex: 18, partialFillIndex: 18, midpointReachedIndex: 19, fullFillIndex: null
+  })] } });
+  const result = analyzeM1PrecisionEntry(bullishRetestCandles(), { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "BUY");
+  assert.strictEqual(result.poi.midpointReachedIndex, 19);
+  console.log("Test 8 passed");
+}
+
+// TEST 9: A fully filled FVG is never accepted as a fresh M1 point of interest.
+{
+  const mocks = analyzers();
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [lifecycleFvg("FULLY_FILLED", {
+    firstTouchIndex: 18, partialFillIndex: 18, midpointReachedIndex: 19, fullFillIndex: 19
+  })] } });
+  const result = analyzeM1PrecisionEntry(bullishRetestCandles(), { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "NO TRADE");
+  assert.strictEqual(result.status, "M1_POI_NOT_CONFIRMED");
+  console.log("Test 9 passed");
+}
+
+// TEST 10: The selected POI preserves lifecycle event indices for downstream audit output.
+{
+  const mocks = analyzers();
+  mocks.fvg = () => ({ success: true, fairValueGaps: { all: [lifecycleFvg("PARTIALLY_FILLED", {
+    firstTouchIndex: 18, partialFillIndex: 18, midpointReachedIndex: null, fullFillIndex: null
+  })] } });
+  const result = analyzeM1PrecisionEntry(bullishRetestCandles(), { direction: "BULLISH", analyzers: mocks });
+  assert.strictEqual(result.signal, "BUY");
+  assert.strictEqual(result.poi.firstTouchIndex, 18);
+  assert.strictEqual(result.poi.partialFillIndex, 18);
+  assert.strictEqual(result.poi.midpointReachedIndex, null);
+  assert.strictEqual(result.poi.fullFillIndex, null);
+  console.log("Test 10 passed");
+}
