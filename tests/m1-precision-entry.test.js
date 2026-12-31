@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { analyzeM1PrecisionEntry } = require("../lib/m1-precision-entry");
+const { analyzeM1PrecisionEntry, replayM1PrecisionEntriesWithH1Bias } = require("../lib/m1-precision-entry");
 
 function candles(count = 20) {
   return Array.from({ length: count }, (_, i) => ({
@@ -309,4 +309,96 @@ const { replayM1PrecisionEntries } = require("../lib/m1-precision-entry");
   assert.ok(Math.abs(result.entries[0].takeProfit - 107.6) < 1e-10);
   assert.ok(Math.abs(result.entries[0].riskReward - 3) < 1e-10);
   console.log("Test 20 passed");
+}
+
+
+// Batch 12: historical H1 direction synchronization for M1 replay.
+function datedCandles(count, start, intervalMinutes) {
+  return Array.from({ length: count }, (_, index) => ({
+    datetime: new Date(start + index * intervalMinutes * 60000).toISOString(),
+    open: 100, high: 101, low: 99, close: 100
+  }));
+}
+const h1Start = Date.UTC(2026, 0, 1, 0, 0);
+const m1Start = Date.UTC(2026, 0, 2, 0, 0);
+const h1History = datedCandles(15, h1Start, 60);
+const m1History = datedCandles(15, m1Start, 1);
+const h1Structure = trend => candles => ({
+  success: true,
+  marketStructure: { trend: typeof trend === "function" ? trend(candles) : trend }
+});
+const noSweepM1Analyzers = {
+  liquidity: () => ({ success: true, liquidity: { sweeps: [] } }),
+  marketStructure: () => ({ success: true, marketStructure: { structureEvent: "NONE" } }),
+  fvg: () => ({ success: true, fairValueGaps: { all: [] } })
+};
+
+// TEST 21: Each M1 snapshot uses only H1 candles whose full 60-minute close is known.
+{
+  const futureH1 = datedCandles(1, m1Start, 60);
+  const result = replayM1PrecisionEntriesWithH1Bias(m1History, h1History.concat(futureH1), {
+    higherTimeframeStructureAnalyzer: h1Structure("BULLISH"),
+    m1Analyzers: noSweepM1Analyzers
+  });
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.snapshots.length, 1);
+  assert.strictEqual(result.snapshots[0].higherTimeframe.direction, "BULLISH");
+  assert.strictEqual(result.snapshots[0].higherTimeframe.completedCandles, 15);
+  assert.strictEqual(result.snapshots[0].higherTimeframe.latestCompletedCandle, h1History[14].datetime);
+  assert.strictEqual(result.snapshots[0].asOfTimestamp, new Date(m1Start + 15 * 60000).toISOString());
+  console.log("Test 21 passed");
+}
+
+// TEST 22: Appending a future H1 candle cannot change an earlier M1 decision.
+{
+  const first = replayM1PrecisionEntriesWithH1Bias(m1History, h1History, {
+    higherTimeframeStructureAnalyzer: h1Structure("BULLISH"),
+    m1Analyzers: noSweepM1Analyzers
+  });
+  const extended = replayM1PrecisionEntriesWithH1Bias(m1History,
+    h1History.concat(datedCandles(2, m1Start, 60)), {
+      higherTimeframeStructureAnalyzer: h1Structure("BULLISH"),
+      m1Analyzers: noSweepM1Analyzers
+    });
+  assert.deepStrictEqual(extended.snapshots[0], first.snapshots[0]);
+  console.log("Test 22 passed");
+}
+
+// TEST 23: If 15 H1 candles have not closed by the M1 decision time, replay fails closed.
+{
+  const notYetClosed = datedCandles(15, m1Start, 60);
+  const result = replayM1PrecisionEntriesWithH1Bias(m1History, notYetClosed, {
+    higherTimeframeStructureAnalyzer: h1Structure("BULLISH"),
+    m1Analyzers: noSweepM1Analyzers
+  });
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.snapshots[0].higherTimeframe.completedCandles, 0);
+  assert.strictEqual(result.snapshots[0].higherTimeframe.status, "INSUFFICIENT_COMPLETED_H1_HISTORY");
+  assert.strictEqual(result.snapshots[0].result.status, "M1_HTF_BIAS_UNAVAILABLE");
+  assert.strictEqual(result.entries.length, 0);
+  console.log("Test 23 passed");
+}
+
+// TEST 24: Neutral or unavailable H1 structure cannot be replaced by a fixed bullish/bearish guess.
+{
+  const result = replayM1PrecisionEntriesWithH1Bias(m1History, h1History, {
+    higherTimeframeStructureAnalyzer: h1Structure("NEUTRAL"),
+    m1Analyzers: noSweepM1Analyzers
+  });
+  assert.strictEqual(result.snapshots[0].higherTimeframe.status, "H1_DIRECTION_NOT_CONFIRMED");
+  assert.strictEqual(result.snapshots[0].higherTimeframe.direction, null);
+  assert.strictEqual(result.snapshots[0].result.status, "M1_HTF_BIAS_UNAVAILABLE");
+  console.log("Test 24 passed");
+}
+
+// TEST 25: Invalid or non-chronological H1 candles are rejected before replay.
+{
+  const invalid = h1History.slice();
+  invalid[14] = { ...invalid[14], datetime: invalid[13].datetime };
+  const result = replayM1PrecisionEntriesWithH1Bias(m1History, invalid, {
+    higherTimeframeStructureAnalyzer: h1Structure("BULLISH")
+  });
+  assert.strictEqual(result.success, false);
+  assert.strictEqual(result.status, "INVALID_H1_DATA");
+  console.log("Test 25 passed");
 }
