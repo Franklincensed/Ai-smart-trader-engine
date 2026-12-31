@@ -259,3 +259,46 @@ test("25. calculates the latest ATR from no more than the most recent 14 true ra
 });
 
 console.log("\\nFVG ATR chronology tests: 5 passed, 0 failed.");
+
+
+// Batch 4: directional displacement quality.
+test("26. accepts a bullish FVG with a strong bullish displacement candle", () => {
+  const result = analyzeFVG(bullishGapCandles());
+  const gap = result.fairValueGaps.all.find(item => item.direction === "BULLISH" && item.formedAtIndex === 2);
+  assert.ok(gap);
+  assert.equal(gap.displacement.directionAligned, true);
+  assert.equal(gap.displacement.bodyToRangeRatio, 0.75);
+  assert.equal(gap.displacement.displacementAtr, 0.75);
+});
+
+test("27. accepts a bearish FVG with a strong bearish displacement candle", () => {
+  const result = analyzeFVG(bearishGapCandles());
+  const gap = result.fairValueGaps.all.find(item => item.direction === "BEARISH" && item.formedAtIndex === 2);
+  assert.ok(gap);
+  assert.equal(gap.displacement.directionAligned, true);
+  assert.equal(gap.displacement.bodyToRangeRatio, 0.75);
+  assert.equal(gap.displacement.displacementAtr, 0.75);
+});
+
+test("28. rejects a geometrical bullish gap when the middle candle body is weak", () => {
+  const candles = bullishGapCandles();
+  candles[1] = { open: 102, high: 106, low: 102, close: 103 };
+  const result = analyzeFVG(candles);
+  assert.equal(result.fairValueGaps.all.some(gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2), false);
+});
+
+test("29. rejects a bullish gap when the middle candle closes against bullish direction", () => {
+  const candles = bullishGapCandles();
+  candles[1] = { open: 105, high: 106, low: 102, close: 102 };
+  const result = analyzeFVG(candles);
+  assert.equal(result.fairValueGaps.all.some(gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2), false);
+});
+
+test("30. rejects a bullish gap when displacement body is too small relative to formation ATR", () => {
+  const candles = bullishGapCandles();
+  candles[0] = { open: 90, high: 101, low: 89, close: 90 };
+  const result = analyzeFVG(candles);
+  assert.equal(result.fairValueGaps.all.some(gap => gap.direction === "BULLISH" && gap.formedAtIndex === 2), false);
+});
+
+console.log("\nFVG displacement quality tests: 5 passed, 0 failed.");
