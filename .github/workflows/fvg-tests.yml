@@ -5,6 +5,8 @@ on:
     paths:
       - "lib/fvg.js"
       - "tests/fvg.test.js"
+      - "lib/m1-precision-entry.js"
+      - "tests/m1-precision-entry.test.js"
       - ".github/workflows/fvg-tests.yml"
   pull_request:
     paths:
@@ -25,3 +27,5 @@ jobs:
           node-version: 20
       - name: Run FVG tests
         run: node tests/fvg.test.js
+      - name: Run M1 precision entry tests
+        run: node tests/m1-precision-entry.test.js
