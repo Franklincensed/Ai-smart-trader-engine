@@ -190,3 +190,72 @@ test("20. does not detect an FVG when the outer candle ranges overlap", () => {
 });
 
 console.log("\\nFVG tests: " + passed + " passed, 0 failed.");
+
+
+test("21. calculates formation ATR using only candles through the FVG's third candle", () => {
+  const result = analyzeFVG(bullishGapCandles());
+  const gap = result.fairValueGaps.all.find(item => item.direction === "BULLISH");
+  assert.equal(gap.formedAtIndex, 2);
+  assert.equal(gap.atrAtFormation, 4);
+});
+
+test("22. later high volatility cannot remove an earlier qualifying FVG", () => {
+  const original = analyzeFVG(bullishGapCandles());
+  const originalGap = original.fairValueGaps.all.find(item => item.direction === "BULLISH");
+
+  const extended = bullishGapCandles();
+  for (let i = 0; i < 15; i++) {
+    extended.push({ open: 150, high: 200, low: 100, close: 150 });
+  }
+
+  const later = analyzeFVG(extended);
+  const laterGap = later.fairValueGaps.all.find(
+    item => item.direction === "BULLISH" && item.formedAtIndex === 2
+  );
+
+  assert.ok(laterGap);
+  assert.equal(laterGap.atrAtFormation, originalGap.atrAtFormation);
+  assert.equal(laterGap.minimumGapAtFormation, originalGap.minimumGapAtFormation);
+  assert.equal(laterGap.gapSize, originalGap.gapSize);
+});
+
+test("23. stores the ATR-based minimum gap threshold used at formation", () => {
+  const result = analyzeFVG(bullishGapCandles());
+  const gap = result.fairValueGaps.all.find(item => item.direction === "BULLISH");
+  assert.equal(gap.minimumGapAtFormation, gap.atrAtFormation * 0.05);
+  assert.ok(gap.gapSize >= gap.minimumGapAtFormation);
+});
+
+test("24. reports the latest ATR separately from each historical FVG formation ATR", () => {
+  const candles = bullishGapCandles();
+  for (let i = 0; i < 15; i++) {
+    candles.push({ open: 150, high: 200, low: 100, close: 150 });
+  }
+
+  const result = analyzeFVG(candles);
+  const historicalGap = result.fairValueGaps.all.find(
+    item => item.direction === "BULLISH" && item.formedAtIndex === 2
+  );
+
+  assert.ok(result.statistics.atr > historicalGap.atrAtFormation);
+  assert.equal(
+    result.statistics.minimumGap,
+    result.statistics.atr * 0.05
+  );
+});
+
+test("25. calculates the latest ATR from no more than the most recent 14 true ranges", () => {
+  const candles = [
+    { open: 100, high: 101, low: 99, close: 100 },
+    { open: 100, high: 200, low: 1, close: 100 }
+  ];
+
+  for (let i = 0; i < 15; i++) {
+    candles.push({ open: 100, high: 101, low: 99, close: 100 });
+  }
+
+  const result = analyzeFVG(candles);
+  assert.equal(result.statistics.atr, 2);
+});
+
+console.log("\\nFVG ATR chronology tests: 5 passed, 0 failed.");
