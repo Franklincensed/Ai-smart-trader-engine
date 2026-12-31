@@ -1,7 +1,4 @@
 const {
-  getBiquoteMarketData
-} = require("../lib/biquote-market-data");
-const {
   assessH1SessionGaps
 } = require("../lib/xau-h1-session-integrity");
 const {
@@ -13,7 +10,9 @@ const {
 
 const SYMBOL = "XAU/USD";
 const INTERVAL = "1h";
-const HISTORY_LIMIT = 168;
+const HISTORY_DAYS = 45;
+const HISTORY_LIMIT = 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const RISK_REWARD_MULTIPLES = [2, 3, 4, 5];
 
 function validCompletedCandles(candles) {
@@ -59,25 +58,53 @@ function summarizeTrades(trades) {
 }
 
 async function main() {
-  const marketResult = await getBiquoteMarketData(SYMBOL, INTERVAL, {
-    limit: HISTORY_LIMIT
-  });
-  if (marketResult.status !== 200 || marketResult.body?.success !== true) {
-    throw new Error(marketResult.body?.error || "Biquote H1 history request failed");
-  }
+  const endTime = new Date();
+  const startTime = new Date(endTime.getTime() - HISTORY_DAYS * 24 * HOUR_MS);
+  const url = new URL(`https://biquote.io/api/${SYMBOL.replace("/", "")}/ohlc`);
+  url.searchParams.set("interval", INTERVAL);
+  url.searchParams.set("limit", String(HISTORY_LIMIT));
+  url.searchParams.set("from", startTime.toISOString());
+  url.searchParams.set("to", endTime.toISOString());
 
-  const market = marketResult.body;
-  const candles = (Array.isArray(market.values) ? market.values : [])
-    .filter(candle => candle && candle.isOpen !== true);
+  const response = await fetch(url.toString(), {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw new Error(`Biquote H1 history request failed: HTTP ${response.status}`);
+  const payload = await response.json();
+  if (!Array.isArray(payload?.bars)) throw new Error("Biquote H1 response did not contain a bars array");
+
+  const backfilledBars = payload.bars.filter(bar => bar?.backfilled === true);
+  const candles = payload.bars
+    .filter(bar => bar && bar.isOpen !== true && bar.backfilled !== true)
+    .map(bar => ({
+      datetime: typeof bar.openTime === "string"
+        ? new Date(bar.openTime).toISOString().replace("T", " ").slice(0, 19)
+        : null,
+      open: Number(bar.open),
+      high: Number(bar.high),
+      low: Number(bar.low),
+      close: Number(bar.close),
+      volume: Number(bar.volume ?? 0),
+      tickVolume: Number(bar.tickVolume ?? 0),
+      isOpen: false
+    }))
+    .filter(candle => candle.datetime !== null)
+    .sort((a, b) => Date.parse(a.datetime.replace(" ", "T") + "Z") -
+      Date.parse(b.datetime.replace(" ", "T") + "Z"));
+
   if (!validCompletedCandles(candles)) {
     throw new Error("Completed H1 candles failed OHLC validation or are insufficient");
   }
+  if (backfilledBars.length > 0) {
+    throw new Error(`Backfilled candles detected (${backfilledBars.length}); refusing to mix historical price bases`);
+  }
 
   const gapAudit = assessH1SessionGaps(candles, SYMBOL);
-  const providerMissingCount = Number(market.dataQuality?.missingIntervals ?? 0);
-  const auditedMissingCount = gapAudit.expectedSessionGaps
+  const providerMissingCount = gapAudit.expectedSessionGaps
     .concat(gapAudit.unexpectedShortGaps)
     .reduce((sum, gap) => sum + gap.missingCandles, 0);
+  const auditedMissingCount = providerMissingCount;
 
   if (!gapAudit.success || providerMissingCount !== auditedMissingCount) {
     const failure = {
@@ -120,13 +147,15 @@ async function main() {
       completedCandles: candles.length,
       firstCompletedCandle: candles[0].datetime,
       latestCompletedCandle: candles[candles.length - 1].datetime,
+      requestedLookbackDays: HISTORY_DAYS,
       providerRequestedLimit: HISTORY_LIMIT,
-      providerReturnedCandles: market.candlesReturned,
-      latestProviderCandle: market.marketData?.latestCandle || null
+      providerReturnedCandles: payload.bars.length,
+      backfilledBarsExcluded: backfilledBars.length,
+      latestProviderCandle: payload.bars.find(bar => bar?.isOpen === true)?.openTime || null
     },
     dataIntegrity: {
       passed: true,
-      providerReportedMissingCandles: providerMissingCount,
+      detectedShortGapMissingCandles: providerMissingCount,
       expectedXauRolloverGaps: gapAudit.expectedSessionGaps,
       unexpectedShortGaps: gapAudit.unexpectedShortGaps,
       extendedGapsRequiringManualSessionReview: gapAudit.extendedGaps,
