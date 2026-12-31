@@ -378,3 +378,77 @@ test("35. later candles do not change previously observed lifecycle events or th
   assert.equal(extendedGap.fullFillIndex, 6);
   assert.equal(prefixGap.fullFillIndex, null);
 });
+
+
+// Batch 6: bearish mitigation lifecycle symmetry.
+function bearishLifecycleCandles() {
+  const candles = bearishGapCandles();
+  candles[3] = { open: 96.5, high: 96.8, low: 96, close: 96.4 };
+  candles[4] = { open: 96.4, high: 96.8, low: 96, close: 96.3 };
+  return candles;
+}
+
+function getBearishLifecycle(candles) {
+  return analyzeFVG(candles).fairValueGaps.all.find(
+    gap => gap.direction === "BEARISH" && gap.formedAtIndex === 2
+  );
+}
+
+test("36. records a bearish boundary first touch without partial fill", () => {
+  const candles = bearishLifecycleCandles();
+  candles[3] = { open: 96.5, high: 97, low: 96, close: 96.5 };
+  const gap = getBearishLifecycle(candles);
+  assert.equal(gap.firstTouchIndex, 3);
+  assert.equal(gap.partialFillIndex, null);
+  assert.equal(gap.status, "TOUCHED");
+});
+
+test("37. records the first bearish partial-fill candle", () => {
+  const candles = bearishLifecycleCandles();
+  candles[3] = { open: 96.5, high: 97.5, low: 96, close: 97 };
+  const gap = getBearishLifecycle(candles);
+  assert.equal(gap.firstTouchIndex, 3);
+  assert.equal(gap.partialFillIndex, 3);
+  assert.equal(gap.midpointReachedIndex, null);
+  assert.equal(gap.status, "PARTIALLY_FILLED");
+});
+
+test("38. records the first bearish midpoint-reaching candle", () => {
+  const candles = bearishLifecycleCandles();
+  candles[3] = { open: 96.5, high: 97.5, low: 96, close: 97 };
+  candles[4] = { open: 97, high: 98, low: 96.8, close: 97.5 };
+  const gap = getBearishLifecycle(candles);
+  assert.equal(gap.partialFillIndex, 3);
+  assert.equal(gap.midpointReachedIndex, 4);
+  assert.equal(gap.fullFillIndex, null);
+  assert.equal(gap.status, "MIDPOINT_REACHED");
+});
+
+test("39. records the first bearish full-fill candle and preserves earlier indices", () => {
+  const candles = bearishLifecycleCandles();
+  candles[3] = { open: 96.5, high: 97.5, low: 96, close: 97 };
+  candles[4] = { open: 97, high: 99.5, low: 96.8, close: 99 };
+  const gap = getBearishLifecycle(candles);
+  assert.equal(gap.firstTouchIndex, 3);
+  assert.equal(gap.partialFillIndex, 3);
+  assert.equal(gap.midpointReachedIndex, 4);
+  assert.equal(gap.fullFillIndex, 4);
+  assert.equal(gap.status, "FULLY_FILLED");
+});
+
+test("40. later candles add bearish lifecycle events without rewriting earlier event indices", () => {
+  const candles = bearishLifecycleCandles();
+  candles[3] = { open: 96.5, high: 97.5, low: 96, close: 97 };
+  const prefixGap = getBearishLifecycle(candles);
+  const extended = candles.concat([
+    { open: 96.4, high: 96.8, low: 96, close: 96.3 },
+    { open: 97, high: 99.5, low: 96.8, close: 99 }
+  ]);
+  const extendedGap = getBearishLifecycle(extended);
+  assert.equal(extendedGap.firstTouchIndex, prefixGap.firstTouchIndex);
+  assert.equal(extendedGap.partialFillIndex, prefixGap.partialFillIndex);
+  assert.equal(prefixGap.midpointReachedIndex, null);
+  assert.equal(extendedGap.midpointReachedIndex, 6);
+  assert.equal(prefixGap.fullFillIndex, null);
+  assert.equal(extendedGap.fullFillIndex, 6);
+});
