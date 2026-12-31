@@ -9,6 +9,7 @@ const {
 const {
   backtestSweepStructureConfluence
 } = require("../lib/sweep-structure-backtest");
+const { auditHistoricalVolumeProfiles } = require("../lib/historical-volume-profile-audit");
 const {
   compareSweepStructureRiskRewards
 } = require("../lib/historical-trade-simulator");
@@ -24,6 +25,7 @@ async function download(getHistoricalRates, interval, from, to, overrides = {}) 
     priceType: "bid",
     format: "json",
     volumes: true,
+    volumeUnits: "millions",
     ignoreFlats: true,
     batchSize: 5,
     pauseBetweenBatchesMs: 1000,
@@ -78,6 +80,14 @@ async function main() {
 
   const h1Gaps = summarizeCandleGaps(h1, HOUR_MS);
   const candles = h1.map(({ timestamp, ...candle }) => candle);
+  const volumeProfileAudit = auditHistoricalVolumeProfiles(h1);
+  console.log("[VOLUME PROFILE] " + JSON.stringify(Object.fromEntries(
+    Object.entries(volumeProfileAudit.windows).map(([name, item]) => [name, {
+      checkpointsAttempted: item.checkpointsAttempted,
+      validCheckpoints: item.validCheckpoints,
+      unavailableCheckpoints: item.unavailableCheckpoints
+    }])
+  )));
   const backtest = backtestSweepStructureConfluence(candles, {
     onProgress: progress => {
       console.log("[WALK-FORWARD] " + progress.completed + "/" + progress.total + " snapshots; as-of index " + progress.asOfIndex + "; elapsed " + (progress.elapsedMs / 1000).toFixed(1) + "s");
@@ -227,6 +237,7 @@ async function main() {
       missingM15CoverageBars: ambiguousIndices.filter(index => !lowerTimeframeCandlesByIndex[index]).length,
       note: "H1 gaps are reported, never filled. M15 history is downloaded only for UTC dates containing ambiguous H1 exits; incomplete M15 hours are not used to resolve trade order."
     },
+    volumeProfileAudit,
     walkForward: {
       method: backtest.method,
       lookAheadProtected: backtest.lookAheadProtected,
@@ -275,7 +286,9 @@ async function main() {
       "Bid candles are used for both long and short structural analysis; spread, commissions, swaps, latency and broker execution are not modelled.",
       "M15 candles resolve H1 ambiguity only when they show an unambiguous first level touch; ambiguous M15 bars use stop-first fallback.",
       "The backtest uses the existing sweep-structure confluence strategy, not every AI SMART TRADER strategy.",
-      "Historical results are not a guarantee of future performance."
+      "Historical results are not a guarantee of future performance.",
+      "Volume Profile uses Dukascopy feed-reported traded volume, not consolidated market-wide XAU/USD volume; price-level volume is an OHLC-range allocation estimate, not exact traded volume at price.",
+      "Rolling Volume Profile windows contain 24 or 120 completed H1 candles; they are descriptive context only and do not generate or validate trade signals."
     ]
   };
 
