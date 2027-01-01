@@ -66,4 +66,10 @@ const noBreakerSimulation = simulateSweepStructureTrades(candles, {
 assert.strictEqual(noBreakerSimulation.success, true);
 assert.strictEqual(noBreakerSimulation.statistics.tradesExecuted, 1);
 assert.strictEqual(noBreakerSimulation.trades[0].exitReason, "TAKE_PROFIT");
-console.log("Test 2 passed: simulator accepts the shared structural stop without requiring a Breaker Block.");
+assert.strictEqual(noBreakerSimulation.statistics.expectancy, 5);
+assert.strictEqual(noBreakerSimulation.statistics.expectancyR, 1);
+assert.strictEqual(noBreakerSimulation.statistics.profitFactor, null);
+assert.strictEqual(noBreakerSimulation.statistics.profitFactorStatus, "NO_LOSSES_IN_SAMPLE");
+assert.strictEqual(noBreakerSimulation.statistics.maxDrawdown, 0);
+assert.strictEqual(noBreakerSimulation.statistics.maxDrawdownR, 0);
+console.log("Test 2 passed: simulator accepts the shared structural stop and reports expectancy, profit factor and drawdown.");
