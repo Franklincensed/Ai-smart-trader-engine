@@ -1,4 +1,5 @@
 name: Multi-Market H1 Historical Backtests
+# Quarterly windows retain full historical prefixes while bounding each evaluation job.
 
 on:
   push:
