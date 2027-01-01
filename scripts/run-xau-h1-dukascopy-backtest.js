@@ -303,7 +303,7 @@ async function main() {
       ambiguityResolution: primary.ambiguityResolution || null,
       assumptions: {
         entry: "Next H1 candle open after completed confirmation",
-        stop: "Structural Breaker zone boundary",
+        stop: "Selected confirmed Order Block zone boundary, shared identically across all Breaker variants",
         spread: 0,
         slippage: 0,
         commissionsAndSwaps: "NOT_MODELED",
