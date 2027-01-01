@@ -13,6 +13,9 @@ const { auditHistoricalVolumeProfiles } = require("../lib/historical-volume-prof
 const {
   compareSweepStructureRiskRewards
 } = require("../lib/historical-trade-simulator");
+const {
+  buildSweepStructureAblationVariants
+} = require("../lib/sweep-structure-ablation");
 
 const LOOKBACK_DAYS = Number(process.env.H1_LOOKBACK_DAYS || 365);
 const RR_MULTIPLES = [2, 3, 4, 5];
@@ -97,21 +100,29 @@ async function main() {
     throw new Error(backtest.error || "H1 walk-forward backtest did not confirm look-ahead protection");
   }
 
-  // First identify H1 bars where OHLC alone cannot establish stop/target order.
-  // Download M15 only for those specific UTC dates instead of requesting 365 days
-  // of unnecessary lower-timeframe history.
-  const preliminary = compareSweepStructureRiskRewards(candles, backtest, {
-    riskRewardMultiples: RR_MULTIPLES,
-    spread: 0,
-    slippage: 0
-  });
-  if (!preliminary.success) {
-    throw new Error(preliminary.error || "Initial H1 trade simulation failed");
+  const ablation = buildSweepStructureAblationVariants(backtest);
+  if (!ablation.success) {
+    throw new Error(ablation.error || "Breaker ablation variants could not be built");
   }
-  const ambiguousIndices = [...new Set(preliminary.simulations.flatMap(item =>
-    item.trades
+  const variants = ablation.variants;
+  const preliminary = {};
+  for (const [name, variant] of Object.entries(variants)) {
+    const variantBacktest = { ...backtest, signals: variant.signals };
+    preliminary[name] = compareSweepStructureRiskRewards(candles, variantBacktest, {
+      riskRewardMultiples: RR_MULTIPLES,
+      spread: 0,
+      slippage: 0
+    });
+    if (!preliminary[name].success) {
+      throw new Error(preliminary[name].error || "Initial " + name + " Breaker ablation simulation failed");
+    }
+  }
+  // Resolve ambiguous bars across all three variants so each receives the
+  // same lower-timeframe evidence without downloading unnecessary full M15 history.
+  const ambiguousIndices = [...new Set(Object.values(preliminary).flatMap(result =>
+    result.simulations.flatMap(item => item.trades
       .filter(trade => trade.exitReason === "STOP_LOSS_SAME_CANDLE_AS_TARGET")
-      .map(trade => trade.exitIndex)
+      .map(trade => trade.exitIndex))
   ))].filter(index => Number.isInteger(index) && index >= 0 && index < h1.length);
 
   const ambiguousDates = [...new Set(ambiguousIndices.map(index =>
@@ -134,17 +145,35 @@ async function main() {
   const m15 = normalizeDukascopyCandles(m15Rows, "m15", now);
   const lowerTimeframeCandlesByIndex = mapLowerTimeframeCandles(h1, m15);
 
-  const comparison = compareSweepStructureRiskRewards(candles, backtest, {
-    riskRewardMultiples: RR_MULTIPLES,
-    lowerTimeframeCandlesByIndex,
-    spread: 0,
-    slippage: 0
-  });
-  if (!comparison.success) {
-    throw new Error(comparison.error || "Dukascopy H1 trade simulation failed");
+  const comparisons = {};
+  for (const [name, variant] of Object.entries(variants)) {
+    const variantBacktest = { ...backtest, signals: variant.signals };
+    comparisons[name] = compareSweepStructureRiskRewards(candles, variantBacktest, {
+      riskRewardMultiples: RR_MULTIPLES,
+      lowerTimeframeCandlesByIndex,
+      spread: 0,
+      slippage: 0
+    });
+    if (!comparisons[name].success) {
+      throw new Error(comparisons[name].error || "Dukascopy H1 " + name + " ablation simulation failed");
+    }
   }
-
+  const comparison = comparisons.mandatory;
   const primary = comparison.simulations[0];
+  const breakerAblation = {
+    method: ablation.method,
+    controls: ablation.controls,
+    variants: Object.fromEntries(Object.entries(variants).map(([name, variant]) => [
+      name,
+      {
+        policy: variant.policy,
+        description: variant.description,
+        eligibleSignals: variant.signals.length,
+        riskRewardComparison: comparisons[name].comparisons,
+        primaryTrades: comparisons[name].simulations[0].trades
+      }
+    ]))
+  };
   const breakerCandidateSnapshots = backtest.snapshots
     .filter(snapshot => snapshot.baseConfirmed === true)
     .map(snapshot => ({
@@ -238,6 +267,7 @@ async function main() {
       note: "H1 gaps are reported, never filled. M15 history is downloaded only for UTC dates containing ambiguous H1 exits; incomplete M15 hours are not used to resolve trade order."
     },
     volumeProfileAudit,
+    breakerAblation,
     walkForward: {
       method: backtest.method,
       lookAheadProtected: backtest.lookAheadProtected,
@@ -300,6 +330,9 @@ async function main() {
     dataIntegrity: report.dataIntegrity,
     walkForwardStatistics: report.walkForward.statistics,
     riskRewardComparison: report.tradeSimulation.riskRewardComparison,
+    breakerAblationSummary: Object.fromEntries(Object.entries(breakerAblation.variants).map(([name, item]) => [
+      name, { eligibleSignals: item.eligibleSignals, riskRewardComparison: item.riskRewardComparison }
+    ])),
     output
   }, null, 2));
 }
