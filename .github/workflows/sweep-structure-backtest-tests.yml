@@ -7,6 +7,9 @@ on:
       - "lib/sweep-structure-ablation.js"
       - "lib/historical-trade-simulator.js"
       - "tests/sweep-structure-ablation.test.js"
+      - "lib/sweep-structure-ablation.js"
+      - "lib/historical-trade-simulator.js"
+      - "tests/sweep-structure-ablation.test.js"
       - "lib/sweep-structure-confluence.js"
       - "lib/breaker-blocks.js"
       - "lib/order-blocks.js"
@@ -15,10 +18,14 @@ on:
       - "lib/market-structure.js"
       - "tests/sweep-structure-backtest.test.js"
       - "tests/sweep-structure-ablation.test.js"
+      - "tests/sweep-structure-ablation.test.js"
       - ".github/workflows/sweep-structure-backtest-tests.yml"
   pull_request:
     paths:
       - "lib/sweep-structure-backtest.js"
+      - "lib/sweep-structure-ablation.js"
+      - "lib/historical-trade-simulator.js"
+      - "tests/sweep-structure-ablation.test.js"
       - "lib/sweep-structure-confluence.js"
       - "lib/breaker-blocks.js"
       - "lib/order-blocks.js"
@@ -26,6 +33,7 @@ on:
       - "lib/liquidity.js"
       - "lib/market-structure.js"
       - "tests/sweep-structure-backtest.test.js"
+      - "tests/sweep-structure-ablation.test.js"
       - ".github/workflows/sweep-structure-backtest-tests.yml"
   workflow_dispatch:
 
