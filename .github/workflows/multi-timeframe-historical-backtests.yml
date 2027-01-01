@@ -1,0 +1,68 @@
+name: Multi-Timeframe Historical Backtests
+
+on:
+  push:
+    branches:
+      - multi-timeframe-backtests-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  multi-timeframe-backtest:
+    concurrency:
+      group: multi-timeframe-backtest-${{ github.ref }}-${{ matrix.instrument }}-${{ matrix.timeframe }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        instrument: [xauusd, eurusd, gbpusd, btcusd]
+        timeframe: [m5, m15, h4]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate historical candle handling
+        run: node tests/dukascopy-historical-data.test.js
+
+      - name: Validate walk-forward and trade simulation engines
+        run: |
+          node tests/sweep-structure-backtest.test.js
+          node tests/historical-trade-simulator.test.js
+          node tests/sweep-structure-ablation.test.js
+          node tests/historical-volume-profile-audit.test.js
+
+      - name: Check multi-timeframe runner syntax
+        run: node --check scripts/run-multi-market-timeframe-backtest.js
+
+      - name: Install pinned historical data client
+        run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
+
+      - name: Run 90-day causal walk-forward and trade simulation
+        env:
+          TF_INSTRUMENT: ${{ matrix.instrument }}
+          TF_TIMEFRAME: ${{ matrix.timeframe }}
+          TF_LOOKBACK_DAYS: "90"
+          TF_BACKTEST_REPORT_PATH: ${{ matrix.instrument }}-${{ matrix.timeframe }}-dukascopy-report.json
+          DEBUG: "dukascopy-node:*"
+        run: |
+          set -o pipefail
+          node scripts/run-multi-market-timeframe-backtest.js 2>&1 | tee ${{ matrix.instrument }}-${{ matrix.timeframe }}-console.log
+
+      - name: Upload market and timeframe report
+        if: always() && hashFiles(format('{0}-{1}-dukascopy-report.json', matrix.instrument, matrix.timeframe)) != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.instrument }}-${{ matrix.timeframe }}-dukascopy-report
+          path: |
+            ${{ matrix.instrument }}-${{ matrix.timeframe }}-dukascopy-report.json
+            ${{ matrix.instrument }}-${{ matrix.timeframe }}-console.log
+          if-no-files-found: warn
