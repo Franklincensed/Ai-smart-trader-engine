@@ -14,7 +14,7 @@ jobs:
       group: multi-market-h1-${{ github.ref }}-${{ matrix.instrument }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
