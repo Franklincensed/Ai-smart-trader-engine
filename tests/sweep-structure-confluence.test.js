@@ -1379,7 +1379,7 @@ function analyzeWithStubbedStructureEvents(events) {
       eligibleBearishBreaker({
         originIndex: 11, displacementIndex: 12,
         invalidation: { index: 13 }, retest: { index: 14 },
-        rejection: { index: 14, close: 14.2 }
+        rejection: { index: 13, close: 14.2 }
       })
     ] } },
     10, 13
