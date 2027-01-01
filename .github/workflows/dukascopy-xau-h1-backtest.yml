@@ -1,9 +1,6 @@
 name: Dukascopy XAU H1 Extended Historical Backtest
 
 on:
-  push:
-    branches:
-      - volume-profile-source-audit-20261231
   pull_request:
     branches:
       - main
