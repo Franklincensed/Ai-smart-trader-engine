@@ -29,7 +29,10 @@ const backtest = {
     setup({ asOfIndex: 11, breakerConfirmed: true, breakerStatus: "CONFIRMED_BREAKER_BLOCK" }),
     setup({ asOfIndex: 20, direction: "BEARISH", sweepIndex: 16, structureIndex: 18 })
   ],
-  signals: [mandatorySignal]
+  signals: [
+    mandatorySignal,
+    { ...mandatorySignal, asOfIndex: 16, breakerConfirmationIndex: 15 }
+  ]
 };
 
 const result = buildSweepStructureAblationVariants(backtest);
