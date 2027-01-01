@@ -11,14 +11,39 @@ permissions:
 jobs:
   multi-market-h1:
     concurrency:
-      group: multi-market-h1-${{ github.ref }}-${{ matrix.instrument }}
+      group: multi-market-h1-${{ github.ref }}-${{ matrix.instrument }}-${{ matrix.period.name }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        instrument: [eurusd, gbpusd, btcusd]
+        instrument: [xauusd, eurusd, gbpusd, btcusd]
+        period:
+          - name: 2025q1
+            from: "2025-01-01"
+            to: "2025-04-01"
+          - name: 2025q2
+            from: "2025-04-01"
+            to: "2025-07-01"
+          - name: 2025q3
+            from: "2025-07-01"
+            to: "2025-10-01"
+          - name: 2025q4
+            from: "2025-10-01"
+            to: "2026-01-01"
+          - name: 2026q1
+            from: "2026-01-01"
+            to: "2026-04-01"
+          - name: 2026q2
+            from: "2026-04-01"
+            to: "2026-07-01"
+          - name: 2026q3
+            from: "2026-07-01"
+            to: "2026-10-01"
+          - name: 2026q4
+            from: "2026-10-01"
+            to: "2027-01-01"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,22 +68,24 @@ jobs:
       - name: Install pinned historical data client
         run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
 
-      - name: Run 730-day H1 walk-forward and trade simulation
+      - name: Run causal quarterly H1 walk-forward and trade simulation
         env:
           H1_INSTRUMENT: ${{ matrix.instrument }}
           H1_LOOKBACK_DAYS: "730"
-          H1_BACKTEST_REPORT_PATH: ${{ matrix.instrument }}-h1-dukascopy-report.json
+          H1_EVAL_FROM: ${{ matrix.period.from }}
+          H1_EVAL_TO: ${{ matrix.period.to }}
+          H1_BACKTEST_REPORT_PATH: ${{ matrix.instrument }}-${{ matrix.period.name }}-h1-report.json
           DEBUG: "dukascopy-node:*"
         run: |
           set -o pipefail
-          node scripts/run-multi-market-h1-backtest.js 2>&1 | tee ${{ matrix.instrument }}-h1-dukascopy-console.log
+          node scripts/run-multi-market-h1-backtest.js 2>&1 | tee ${{ matrix.instrument }}-${{ matrix.period.name }}-h1-console.log
 
-      - name: Upload market-specific H1 report
-        if: always() && hashFiles(format('{0}-h1-dukascopy-report.json', matrix.instrument)) != ''
+      - name: Upload market and quarter report
+        if: always() && hashFiles(format('{0}-{1}-h1-report.json', matrix.instrument, matrix.period.name)) != ''
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.instrument }}-h1-dukascopy-730-day-report
+          name: ${{ matrix.instrument }}-${{ matrix.period.name }}-h1-report
           path: |
-            ${{ matrix.instrument }}-h1-dukascopy-report.json
-            ${{ matrix.instrument }}-h1-dukascopy-console.log
+            ${{ matrix.instrument }}-${{ matrix.period.name }}-h1-report.json
+            ${{ matrix.instrument }}-${{ matrix.period.name }}-h1-console.log
           if-no-files-found: warn

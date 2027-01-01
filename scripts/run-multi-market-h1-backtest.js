@@ -18,6 +18,8 @@ const {
 } = require("../lib/sweep-structure-ablation");
 
 const LOOKBACK_DAYS = Number(process.env.H1_LOOKBACK_DAYS || 730);
+const EVALUATION_FROM = process.env.H1_EVAL_FROM || null;
+const EVALUATION_TO = process.env.H1_EVAL_TO || null;
 const INSTRUMENT = String(process.env.H1_INSTRUMENT || "xauusd").toLowerCase();
 const SYMBOLS = { xauusd: "XAU/USD", eurusd: "EUR/USD", gbpusd: "GBP/USD", btcusd: "BTC/USD" };
 if (!Object.hasOwn(SYMBOLS, INSTRUMENT)) {
@@ -89,6 +91,21 @@ async function main() {
 
   const h1Gaps = summarizeCandleGaps(h1, HOUR_MS);
   const candles = h1.map(({ timestamp, ...candle }) => candle);
+  const evaluationFrom = EVALUATION_FROM || start;
+  const evaluationTo = EVALUATION_TO || end;
+  const evaluationFromMs = Date.parse(evaluationFrom + "T00:00:00Z");
+  const evaluationToMs = Date.parse(evaluationTo + "T00:00:00Z");
+  if (!Number.isFinite(evaluationFromMs) || !Number.isFinite(evaluationToMs) || evaluationFromMs >= evaluationToMs) {
+    throw new Error("H1_EVAL_FROM and H1_EVAL_TO must be valid UTC dates with H1_EVAL_FROM before H1_EVAL_TO");
+  }
+  const firstEvaluationIndex = h1.findIndex(candle => candle.timestamp >= evaluationFromMs);
+  const lastEvaluationIndex = h1.findLastIndex(candle => candle.timestamp < evaluationToMs);
+  const evaluationStartIndex = Math.max(14, firstEvaluationIndex);
+  const evaluationEndIndex = lastEvaluationIndex;
+  if (firstEvaluationIndex < 0 || evaluationEndIndex < evaluationStartIndex) {
+    throw new Error(`No completed H1 candles available in evaluation window ${evaluationFrom} to ${evaluationTo}`);
+  }
+  console.log(`[EVALUATION WINDOW] ${evaluationFrom} to ${evaluationTo} (end exclusive); H1 indices ${evaluationStartIndex}–${evaluationEndIndex}; ${evaluationEndIndex - evaluationStartIndex + 1} snapshots`);
   const volumeProfileAudit = auditHistoricalVolumeProfiles(h1);
   console.log("[VOLUME PROFILE] " + JSON.stringify(Object.fromEntries(
     Object.entries(volumeProfileAudit.windows).map(([name, item]) => [name, {
@@ -98,6 +115,8 @@ async function main() {
     }])
   )));
   const backtest = backtestSweepStructureConfluence(candles, {
+    startIndex: evaluationStartIndex,
+    endIndex: evaluationEndIndex,
     onProgress: progress => {
       console.log("[WALK-FORWARD] " + progress.completed + "/" + progress.total + " snapshots; as-of index " + progress.asOfIndex + "; elapsed " + (progress.elapsedMs / 1000).toFixed(1) + "s");
     }
@@ -257,6 +276,11 @@ async function main() {
       requestedLookbackDays: LOOKBACK_DAYS,
       requestedFrom: start,
       requestedToExclusive: end,
+      evaluationFrom,
+      evaluationToExclusive: evaluationTo,
+      evaluationStartIndex,
+      evaluationEndIndex,
+      evaluationCandles: evaluationEndIndex - evaluationStartIndex + 1,
       h1CompletedCandles: h1.length,
       m15CandlesFetchedForAmbiguities: m15.length,
       m15TargetedUtcDates: ambiguousDates,
