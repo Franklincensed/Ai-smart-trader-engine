@@ -1307,7 +1307,7 @@ function analyzeWithStubbedStructureEvents(events) {
     10, 13
   );
   assert.strictEqual(result.breakerConfirmed, false);
-  assert.match(result.breakerReason, /no valid source Order Block invalidation after the sweep/);
+  assert.match(result.breakerReason, /none have a valid source Order Block invalidation after the sweep/);
   console.log("Test 58 passed");
 }
 
