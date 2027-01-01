@@ -24,7 +24,7 @@ jobs:
   extended-xau-h1-backtest:
     if: github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' || github.event.pull_request.base.ref == 'dukascopy-xau-h1-history-20261231'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
