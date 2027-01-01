@@ -8,12 +8,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: multi-market-h1-${{ github.ref }}-${{ matrix.instrument }}
-  cancel-in-progress: false
-
 jobs:
   multi-market-h1:
+    concurrency:
+      group: multi-market-h1-${{ github.ref }}-${{ matrix.instrument }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
