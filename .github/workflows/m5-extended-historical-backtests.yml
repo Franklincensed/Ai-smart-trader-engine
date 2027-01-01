@@ -1,0 +1,67 @@
+name: M5 Extended Historical Backtests
+
+on:
+  push:
+    branches:
+      - m5-backtest-extended-runtime-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  m5-backtest:
+    concurrency:
+      group: m5-extended-backtest-${{ github.ref }}-${{ matrix.instrument }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        instrument: [xauusd, eurusd, gbpusd]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate historical candle handling
+        run: node tests/dukascopy-historical-data.test.js
+
+      - name: Validate walk-forward and trade simulation engines
+        run: |
+          node tests/sweep-structure-backtest.test.js
+          node tests/historical-trade-simulator.test.js
+          node tests/sweep-structure-ablation.test.js
+          node tests/historical-volume-profile-audit.test.js
+
+      - name: Check multi-timeframe runner syntax
+        run: node --check scripts/run-multi-market-timeframe-backtest.js
+
+      - name: Install pinned historical data client
+        run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
+
+      - name: Run 90-day M5 causal walk-forward and trade simulation
+        env:
+          TF_INSTRUMENT: ${{ matrix.instrument }}
+          TF_TIMEFRAME: m5
+          TF_LOOKBACK_DAYS: "90"
+          TF_BACKTEST_REPORT_PATH: ${{ matrix.instrument }}-m5-dukascopy-report.json
+          DEBUG: "dukascopy-node:*"
+        run: |
+          set -o pipefail
+          node scripts/run-multi-market-timeframe-backtest.js 2>&1 | tee ${{ matrix.instrument }}-m5-console.log
+
+      - name: Upload market and timeframe report
+        if: always() && hashFiles(format('{0}-m5-dukascopy-report.json', matrix.instrument)) != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.instrument }}-m5-dukascopy-report
+          path: |
+            ${{ matrix.instrument }}-m5-dukascopy-report.json
+            ${{ matrix.instrument }}-m5-console.log
+          if-no-files-found: warn
