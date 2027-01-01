@@ -1403,6 +1403,8 @@ function analyzeWithStubbedStructureEvents(events) {
         originIndex: 8,
         displacementIndex: 12,
         invalidation: { index: 16 },
+        retest: { index: 17, datetime: "2026-12-01 17:00:00" },
+        rejection: { index: 18, datetime: "2026-12-01 18:00:00", close: 14.2 },
         originalOrderBlockDirection: "BULLISH"
       })
     ] } },
@@ -1414,10 +1416,10 @@ function analyzeWithStubbedStructureEvents(events) {
     originIndex: 8,
     displacementIndex: 12,
     invalidationIndex: 16,
-    retestIndex: 15,
-    retestDatetime: null,
-    rejectionIndex: 15,
-    rejectionDatetime: null,
+    retestIndex: 17,
+    retestDatetime: "2026-12-01 17:00:00",
+    rejectionIndex: 18,
+    rejectionDatetime: "2026-12-01 18:00:00",
     rejectionClose: 14.2,
     status: "REJECTION_CONFIRMED",
     chronologyStatus: "CHRONOLOGY_QUALIFIED"
