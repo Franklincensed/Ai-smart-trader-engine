@@ -89,10 +89,10 @@ async function main() {
   const { getHistoricalRates } = await import("dukascopy-node");
   const primaryRows = await downloadPrimaryByMonth(getHistoricalRates, INTERVAL, start, end);
   const primary = normalizeDukascopyCandles(primaryRows, INTERVAL, now);
-  const minimumprimary timeframeCandles = Math.min(4000, Math.floor(LOOKBACK_DAYS * 24 * 0.5));
-  console.log(`Validated primary timeframe history threshold: ${minimumprimary timeframeCandles} completed candles for a ${LOOKBACK_DAYS}-day lookback`);
-  if (primary.length < minimumprimary timeframeCandles) {
-    throw new Error(`Insufficient completed primary timeframe history: received ${primary.length}, expected at least ${minimumprimary timeframeCandles} for a ${LOOKBACK_DAYS}-day study`);
+  const minimumPrimaryCandles = Math.min(4000, Math.floor(LOOKBACK_DAYS * 24 * 0.5));
+  console.log(`Validated primary timeframe history threshold: ${minimumPrimaryCandles} completed candles for a ${LOOKBACK_DAYS}-day lookback`);
+  if (primary.length < minimumPrimaryCandles) {
+    throw new Error(`Insufficient completed primary timeframe history: received ${primary.length}, expected at least ${minimumPrimaryCandles} for a ${LOOKBACK_DAYS}-day study`);
   }
 
   const primaryGaps = summarizeCandleGaps(primary, INTERVAL_MS[INTERVAL]);
@@ -190,7 +190,7 @@ async function main() {
     }
   }
   const comparison = comparisons.mandatory;
-  const primary = comparison.simulations[0];
+  const primarySimulation = comparison.simulations[0];
   const breakerAblation = {
     method: ablation.method,
     controls: ablation.controls,
@@ -290,7 +290,7 @@ async function main() {
       primaryCompletedCandles: primary.length,
       lowerCandlesFetchedForAmbiguities: lower.length,
       lowerTargetedUtcDates: ambiguousDates,
-      ambiguousprimary timeframeExitIndices: ambiguousIndices,
+      ambiguousPrimaryExitIndices: ambiguousIndices,
       firstPrimaryCandle: primary[0].datetime,
       latestPrimaryCandle: primary[primary.length - 1].datetime,
       firstLowerCandle: lower[0]?.datetime || null,
@@ -333,10 +333,10 @@ async function main() {
       snapshots: breakerCandidateSnapshots
     },
     tradeSimulation: {
-      method: primary.method || "NEXT_CANDLE_OPEN_ENTRY_FIXED_RR_STRUCTURAL_STOP",
+      method: primarySimulation.method || "NEXT_CANDLE_OPEN_ENTRY_FIXED_RR_STRUCTURAL_STOP",
       riskRewardComparison: comparison.comparisons,
-      primaryTrades: primary.trades,
-      ambiguityResolution: primary.ambiguityResolution || null,
+      primaryTrades: primarySimulation.trades,
+      ambiguityResolution: primarySimulation.ambiguityResolution || null,
       assumptions: {
         entry: `Next ${INTERVAL.toUpperCase()} candle open after completed confirmation`,
         stop: "Selected confirmed Order Block zone boundary, shared identically across all Breaker variants",
@@ -358,7 +358,7 @@ async function main() {
     ]
   };
 
-  const output = process.env.TF_BACKTEST_REPORT_PATH || `${INSTRUMENT}-primary-dukascopy-report.json`;
+  const output = process.env.TF_BACKTEST_REPORT_PATH || `${INSTRUMENT}-${INTERVAL}-dukascopy-report.json`;
   fs.writeFileSync(output, JSON.stringify(report, null, 2));
   console.log(JSON.stringify({
     status: report.status,
