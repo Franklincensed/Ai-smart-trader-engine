@@ -1,0 +1,31 @@
+name: Multi-Timeframe Data and Engine Validation
+
+on:
+  push:
+    branches:
+      - multi-timeframe-backtests-20270101
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate multi-timeframe historical candle handling
+        run: node tests/dukascopy-historical-data.test.js
+      - name: Validate causal walk-forward engine
+        run: node tests/sweep-structure-backtest.test.js
+      - name: Validate trade simulator
+        run: node tests/historical-trade-simulator.test.js
+      - name: Validate Breaker ablation
+        run: node tests/sweep-structure-ablation.test.js
+      - name: Validate historical Volume Profile audit
+        run: node tests/historical-volume-profile-audit.test.js
