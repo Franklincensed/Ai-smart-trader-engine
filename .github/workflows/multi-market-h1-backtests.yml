@@ -1,0 +1,65 @@
+name: Multi-Market H1 Historical Backtests
+
+on:
+  push:
+    branches:
+      - multi-market-h1-backtests-20270101
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multi-market-h1-${{ github.ref }}-${{ matrix.instrument }}
+  cancel-in-progress: false
+
+jobs:
+  multi-market-h1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        instrument: [eurusd, gbpusd, btcusd]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Test historical candle normalization
+        run: node tests/dukascopy-historical-data.test.js
+
+      - name: Test causal historical Volume Profile audit
+        run: node tests/historical-volume-profile-audit.test.js
+
+      - name: Test sweep-structure backtest and trade simulation
+        run: |
+          node tests/sweep-structure-backtest.test.js
+          node tests/historical-trade-simulator.test.js
+          node tests/sweep-structure-ablation.test.js
+
+      - name: Install pinned historical data client
+        run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
+
+      - name: Run 730-day H1 walk-forward and trade simulation
+        env:
+          H1_INSTRUMENT: ${{ matrix.instrument }}
+          H1_LOOKBACK_DAYS: "730"
+          H1_BACKTEST_REPORT_PATH: ${{ matrix.instrument }}-h1-dukascopy-report.json
+          DEBUG: "dukascopy-node:*"
+        run: |
+          set -o pipefail
+          node scripts/run-multi-market-h1-backtest.js 2>&1 | tee ${{ matrix.instrument }}-h1-dukascopy-console.log
+
+      - name: Upload market-specific H1 report
+        if: always() && hashFiles(format('{0}-h1-dukascopy-report.json', matrix.instrument)) != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.instrument }}-h1-dukascopy-730-day-report
+          path: |
+            ${{ matrix.instrument }}-h1-dukascopy-report.json
+            ${{ matrix.instrument }}-h1-dukascopy-console.log
+          if-no-files-found: warn
