@@ -11,7 +11,7 @@ on:
       lookback_days:
         description: "Historical lookback in days (90–730)"
         required: true
-        default: "365"
+        default: "730"
 
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
   extended-xau-h1-backtest:
     if: github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' || github.event.pull_request.base.ref == 'dukascopy-xau-h1-history-20261231'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,12 +37,15 @@ jobs:
       - name: Test historical data normalization and mapping
         run: node tests/dukascopy-historical-data.test.js
 
+      - name: Test causal historical Volume Profile audit
+        run: node tests/historical-volume-profile-audit.test.js
+
       - name: Install pinned historical data client
         run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
 
       - name: Run extended XAU H1 walk-forward and trade simulation
         env:
-          H1_LOOKBACK_DAYS: ${{ inputs.lookback_days || '365' }}
+          H1_LOOKBACK_DAYS: ${{ inputs.lookback_days || '730' }}
           H1_BACKTEST_REPORT_PATH: xauusd-h1-dukascopy-report.json
           DEBUG: "dukascopy-node:*"
         run: |

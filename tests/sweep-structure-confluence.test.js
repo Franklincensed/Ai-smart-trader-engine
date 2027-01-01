@@ -777,13 +777,17 @@ function eligibleBearishBreaker(overrides = {}) {
   console.log("Test 34 passed");
 }
 
-// TEST 35: Opposite-direction breakers and source blocks predating the sweep are rejected.
+// TEST 35: Opposite-direction breakers and source blocks invalidated before the sweep are rejected.
 {
   const result = evaluateSweepStructureBreakerBlockConfluence(
     readyBearishFvgResult(),
     { success: true, breakerBlocks: { all: [
       eligibleBearishBreaker({ direction: "BULLISH" }),
-      eligibleBearishBreaker({ originIndex: 8, displacementIndex: 9 })
+      eligibleBearishBreaker({
+        originIndex: 8, displacementIndex: 9,
+        invalidation: { index: 10 }, retest: { index: 15 },
+        rejection: { index: 15, close: 14.2 }
+      })
     ] } }, 10, 13
   );
   assert.strictEqual(result.breakerConfirmed, false);
@@ -1284,18 +1288,26 @@ function analyzeWithStubbedStructureEvents(events) {
   console.log("Test 57 passed");
 }
 
-// TEST 58: Same-direction Breakers outside the sweep-to-structure source window are diagnosed.
+// TEST 58: Same-direction Breakers with source invalidation at/before the sweep are diagnosed.
 {
   const result = evaluateSweepStructureBreakerBlockConfluence(
     readyBearishFvgResultForBreaker(),
     { success: true, breakerBlocks: { all: [
-      eligibleBearishBreaker({ originIndex: 8, displacementIndex: 9 }),
-      eligibleBearishBreaker({ originIndex: 13, displacementIndex: 14 })
+      eligibleBearishBreaker({
+        originIndex: 8, displacementIndex: 9,
+        invalidation: { index: 10 }, retest: { index: 15 },
+        rejection: { index: 15, close: 14.2 }
+      }),
+      eligibleBearishBreaker({
+        originIndex: 13, displacementIndex: 14,
+        invalidation: { index: 14 }, retest: { index: 15 },
+        rejection: { index: 16, close: 14.2 }
+      })
     ] } },
     10, 13
   );
   assert.strictEqual(result.breakerConfirmed, false);
-  assert.match(result.breakerReason, /none have source displacement after the sweep/);
+  assert.match(result.breakerReason, /none have a valid source Order Block invalidation after the sweep/);
   console.log("Test 58 passed");
 }
 
@@ -1349,22 +1361,36 @@ function analyzeWithStubbedStructureEvents(events) {
 }
 
 
-// TEST 62: Breaker chronology diagnostics distinguish source displacement before the sweep, after structure, and inside the valid window.
+// TEST 62: Breaker chronology is based on post-sweep invalidation and post-structure rejection, not source displacement timing.
 {
   const result = evaluateSweepStructureBreakerBlockConfluence(
     readyBearishFvgResultForBreaker(),
     { success: true, breakerBlocks: { all: [
-      eligibleBearishBreaker({ originIndex: 7, displacementIndex: 9 }),
-      eligibleBearishBreaker({ originIndex: 14, displacementIndex: 15 }),
-      eligibleBearishBreaker({ originIndex: 11, displacementIndex: 12 })
+      eligibleBearishBreaker({
+        originIndex: 7, displacementIndex: 9,
+        invalidation: { index: 12 }, retest: { index: 14 },
+        rejection: { index: 15, close: 14.2 }
+      }),
+      eligibleBearishBreaker({
+        originIndex: 14, displacementIndex: 15,
+        invalidation: { index: 16 }, retest: { index: 17 },
+        rejection: null
+      }),
+      eligibleBearishBreaker({
+        originIndex: 11, displacementIndex: 12,
+        invalidation: { index: 13 }, retest: { index: 14 },
+        rejection: { index: 13, close: 14.2 }
+      })
     ] } },
     10, 13
   );
   assert.deepStrictEqual(result.breakerChronologyDiagnostics.chronologyCounts, {
-    DISPLACEMENT_AT_OR_BEFORE_SWEEP: 1,
-    DISPLACEMENT_AFTER_STRUCTURE: 1,
-    CHRONOLOGY_QUALIFIED: 1
+    CHRONOLOGY_QUALIFIED: 1,
+    AWAITING_POST_STRUCTURE_REJECTION: 1,
+    REJECTION_AT_OR_BEFORE_STRUCTURE: 1
   });
+  assert.strictEqual(result.breakerConfirmed, true);
+  assert.strictEqual(result.breakerBlock.displacementIndex, 9);
   console.log("Test 62 passed");
 }
 
@@ -1377,6 +1403,8 @@ function analyzeWithStubbedStructureEvents(events) {
         originIndex: 8,
         displacementIndex: 12,
         invalidation: { index: 16 },
+        retest: { index: 17, datetime: "2026-12-01 17:00:00" },
+        rejection: { index: 18, datetime: "2026-12-01 18:00:00", close: 14.2 },
         originalOrderBlockDirection: "BULLISH"
       })
     ] } },
@@ -1388,10 +1416,10 @@ function analyzeWithStubbedStructureEvents(events) {
     originIndex: 8,
     displacementIndex: 12,
     invalidationIndex: 16,
-    retestIndex: 15,
-    retestDatetime: null,
-    rejectionIndex: 15,
-    rejectionDatetime: null,
+    retestIndex: 17,
+    retestDatetime: "2026-12-01 17:00:00",
+    rejectionIndex: 18,
+    rejectionDatetime: "2026-12-01 18:00:00",
     rejectionClose: 14.2,
     status: "REJECTION_CONFIRMED",
     chronologyStatus: "CHRONOLOGY_QUALIFIED"
@@ -1475,4 +1503,63 @@ function analyzeWithStubbedStructureEvents(events) {
     { CHRONOLOGY_QUALIFIED: 1 }
   );
   console.log("Test 66 passed");
+}
+
+
+// TEST 67: A source Order Block formed before the sweep can qualify when invalidation follows the sweep and rejection follows structure.
+{
+  const breaker = eligibleBearishBreaker({
+    originIndex: 5,
+    displacementIndex: 7,
+    invalidation: { index: 12 },
+    retest: { index: 14 },
+    rejection: { index: 15, close: 14.2 }
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, true);
+  assert.strictEqual(result.breakerBlock, breaker);
+  assert.strictEqual(result.breakerChronologyDiagnostics.candidates[0].chronologyStatus, "CHRONOLOGY_QUALIFIED");
+  console.log("Test 67 passed");
+}
+
+// TEST 68: A source Order Block invalidated at or before the sweep cannot qualify, even if its retest and rejection are later.
+{
+  const breaker = eligibleBearishBreaker({
+    originIndex: 5,
+    displacementIndex: 7,
+    invalidation: { index: 10 },
+    retest: { index: 14 },
+    rejection: { index: 15, close: 14.2 }
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.strictEqual(result.breakerChronologyDiagnostics.candidates[0].chronologyStatus, "INVALIDATION_AT_OR_BEFORE_SWEEP");
+  console.log("Test 68 passed");
+}
+
+// TEST 69: A post-sweep invalidation and retest cannot qualify when rejection occurred at or before structure confirmation.
+{
+  const breaker = eligibleBearishBreaker({
+    originIndex: 5,
+    displacementIndex: 7,
+    invalidation: { index: 12 },
+    retest: { index: 13 },
+    rejection: { index: 13, close: 14.2 }
+  });
+  const result = evaluateSweepStructureBreakerBlockConfluence(
+    readyBearishFvgResultForBreaker(),
+    { success: true, breakerBlocks: { all: [breaker] } },
+    10, 13
+  );
+  assert.strictEqual(result.breakerConfirmed, false);
+  assert.strictEqual(result.breakerChronologyDiagnostics.candidates[0].chronologyStatus, "REJECTION_AT_OR_BEFORE_STRUCTURE");
+  console.log("Test 69 passed");
 }

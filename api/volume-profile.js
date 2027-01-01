@@ -686,7 +686,10 @@ module.exports = async (req, res) => {
         liveCandleExcluded: true,
         missingCandles: false,
         tickVolumeUsed: false,
-        genuineVolumeUsed: true
+        providerReportedVolumeUsed: true,
+        marketWideConsolidatedVolume: false,
+        volumeScope:
+          "Provider-reported instrument feed volume; not consolidated market-wide volume"
       }
     });
 
