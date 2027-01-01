@@ -11,7 +11,7 @@ on:
       lookback_days:
         description: "Historical lookback in days (90–730)"
         required: true
-        default: "365"
+        default: "730"
 
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
 
       - name: Run extended XAU H1 walk-forward and trade simulation
         env:
-          H1_LOOKBACK_DAYS: ${{ inputs.lookback_days || '365' }}
+          H1_LOOKBACK_DAYS: ${{ inputs.lookback_days || '730' }}
           H1_BACKTEST_REPORT_PATH: xauusd-h1-dukascopy-report.json
           DEBUG: "dukascopy-node:*"
         run: |
