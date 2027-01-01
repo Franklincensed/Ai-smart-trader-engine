@@ -29,3 +29,5 @@ jobs:
         run: node tests/sweep-structure-ablation.test.js
       - name: Validate historical Volume Profile audit
         run: node tests/historical-volume-profile-audit.test.js
+
+# Trigger the initial multi-timeframe validation run.
