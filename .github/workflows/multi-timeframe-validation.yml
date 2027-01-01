@@ -30,4 +30,4 @@ jobs:
       - name: Validate historical Volume Profile audit
         run: node tests/historical-volume-profile-audit.test.js
 
-# Re-run validation after fixing UTC date validation in historical data helpers.
+# Re-run validation after correcting lower-timeframe mapping test coverage.
