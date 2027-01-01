@@ -89,7 +89,8 @@ async function main() {
   const { getHistoricalRates } = await import("dukascopy-node");
   const primaryRows = await downloadPrimaryByMonth(getHistoricalRates, INTERVAL, start, end);
   const primary = normalizeDukascopyCandles(primaryRows, INTERVAL, now);
-  const minimumPrimaryCandles = Math.min(4000, Math.floor(LOOKBACK_DAYS * 24 * 0.5));
+  const barsPerDay = 24 * (HOUR_MS / INTERVAL_MS[INTERVAL]);
+  const minimumPrimaryCandles = Math.min(4000, Math.floor(LOOKBACK_DAYS * barsPerDay * 0.5));
   console.log(`Validated primary timeframe history threshold: ${minimumPrimaryCandles} completed candles for a ${LOOKBACK_DAYS}-day lookback`);
   if (primary.length < minimumPrimaryCandles) {
     throw new Error(`Insufficient completed primary timeframe history: received ${primary.length}, expected at least ${minimumPrimaryCandles} for a ${LOOKBACK_DAYS}-day study`);
@@ -159,7 +160,7 @@ async function main() {
   const ambiguousDates = [...new Set(ambiguousIndices.map(index =>
     new Date(primary[index].timestamp).toISOString().slice(0, 10)
   ))];
-  const m15Rows = [];
+  const lowerRows = [];
   for (let index = 0; index < ambiguousDates.length; index++) {
     const date = ambiguousDates[index];
     const nextDate = new Date(Date.parse(date + "T00:00:00Z") + 24 * HOUR_MS)
@@ -170,10 +171,10 @@ async function main() {
     if (!Array.isArray(dayRows)) {
       throw new Error(`Dukascopy ${LOWER_INTERVAL.toUpperCase()} response for ${date} was not an array`);
     }
-    m15Rows.push(...dayRows);
-    console.log(`[${LOWER_INTERVAL.toUpperCase()} ${index + 1}/${ambiguousDates.length}] Received ${dayRows.length} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s; cumulative rows: ${m15Rows.length}`);
+    lowerRows.push(...dayRows);
+    console.log(`[${LOWER_INTERVAL.toUpperCase()} ${index + 1}/${ambiguousDates.length}] Received ${dayRows.length} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s; cumulative rows: ${lowerRows.length}`);
   }
-  const lower = normalizeDukascopyCandles(m15Rows, "lower", now);
+  const lower = normalizeDukascopyCandles(lowerRows, LOWER_INTERVAL, now);
   const lowerTimeframeCandlesByIndex = mapLowerTimeframeCandles(primary, lower, INTERVAL, LOWER_INTERVAL);
 
   const comparisons = {};
