@@ -94,9 +94,9 @@ test("maps four complete H1 candles to each H4 parent", () => {
   const lower = normalizeDukascopyCandles(lowerRows,"h1",base+INTERVAL_MS.h4*2);
   assert.strictEqual(mapLowerTimeframeCandles(parents,lower,"h4","h1")[0].length,4);
 });
-test("rejects a lower timeframe that does not divide the parent", () => {
-  const parents = normalizeDukascopyCandles([row(base)],"h1",base+HOUR_MS*2);
-  assert.throws(()=>mapLowerTimeframeCandles(parents,[], "h1","m5"),/divide the parent/);
+test("rejects a lower timeframe that is larger than the parent", () => {
+  const parents = normalizeDukascopyCandles([row(base)],"m1",base+INTERVAL_MS.m1*2);
+  assert.throws(()=>mapLowerTimeframeCandles(parents,[], "m1","m5"),/divide the parent/);
 });
 
 console.log("All 17 Dukascopy historical-data tests passed.");
