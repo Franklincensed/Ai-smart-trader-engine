@@ -138,15 +138,20 @@ jobs:
           }
           if (!$success) { throw "Expected 86,454-bar import confirmation was not found." }
 
-      - name: Run first M5 EMA pullback Strategy Tester smoke test
+      - name: Run M5 EMA pullback Strategy Tester with isolated MetaQuotes demo account
         shell: powershell
         env:
-          EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
-          EXNESS_DEMO_PASSWORD: ${{ secrets.EXNESS_DEMO_PASSWORD }}
+          MT5_TESTER_LOGIN: ${{ secrets.MT5_TESTER_LOGIN }}
+          MT5_TESTER_PASSWORD: ${{ secrets.MT5_TESTER_PASSWORD }}
+          MT5_TESTER_SERVER: ${{ secrets.MT5_TESTER_SERVER }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_LOGIN) -or
-              [string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_PASSWORD)) {
-            throw "Required Exness demo credentials are missing from GitHub Actions secrets."
+          if ([string]::IsNullOrWhiteSpace($env:MT5_TESTER_LOGIN) -or
+              [string]::IsNullOrWhiteSpace($env:MT5_TESTER_PASSWORD) -or
+              [string]::IsNullOrWhiteSpace($env:MT5_TESTER_SERVER)) {
+            throw "Required isolated MT5 tester credentials are missing from GitHub Actions secrets."
+          }
+          if ($env:MT5_TESTER_SERVER -ne "MetaQuotes-Demo") {
+            throw "MT5_TESTER_SERVER must be MetaQuotes-Demo for this diagnostic run."
           }
           $reportDir = Join-Path $env:MT5_ROOT "reports"
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
@@ -154,13 +159,13 @@ jobs:
           $config = Join-Path $env:RUNNER_TEMP "tester.ini"
           @"
           [Common]
-          Login=$env:EXNESS_DEMO_LOGIN
-          Server=Exness-MT5Trial10
-          Password=$env:EXNESS_DEMO_PASSWORD
+          Login=$env:MT5_TESTER_LOGIN
+          Server=$env:MT5_TESTER_SERVER
+          Password=$env:MT5_TESTER_PASSWORD
           KeepPrivate=1
 
           [Tester]
-          Login=$env:EXNESS_DEMO_LOGIN
+          Login=$env:MT5_TESTER_LOGIN
           Expert=AISmartTraderGoldScalper
           ExpertParameters=EMA-Pullback.set
           Symbol=XAUUSD.DUKA
