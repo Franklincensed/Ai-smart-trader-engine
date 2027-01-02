@@ -149,6 +149,11 @@ jobs:
             }
           }
           if (!$success) { throw "Expected 86,454-bar import confirmation was not found." }
+          $bases = Join-Path $env:MT5_ROOT "Bases"
+          Write-Host "BASES_DIAGNOSTIC_AFTER_IMPORT:"
+          if (Test-Path $bases) { Get-ChildItem $bases -Force | Select-Object FullName,LastWriteTime | Format-Table -AutoSize }
+          Write-Host "CUSTOM_SYMBOL_FILES_AFTER_IMPORT:"
+          if (Test-Path $bases) { Get-ChildItem $bases -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "XAUUSD|custom|symbol" } | Select-Object -First 100 FullName,Length,LastWriteTime | Format-Table -AutoSize }
 
       - name: Verify custom-symbol history survives terminal restart
         shell: powershell
@@ -180,6 +185,11 @@ jobs:
               if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { Stop-Process -Id $p.Id -Force }
             }
           }
+          $bases = Join-Path $env:MT5_ROOT "Bases"
+          Write-Host "BASES_DIAGNOSTIC_AFTER_RESTART:"
+          if (Test-Path $bases) { Get-ChildItem $bases -Force | Select-Object FullName,LastWriteTime | Format-Table -AutoSize }
+          Write-Host "CUSTOM_SYMBOL_FILES_AFTER_RESTART:"
+          if (Test-Path $bases) { Get-ChildItem $bases -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "XAUUSD|custom|symbol" } | Select-Object -First 100 FullName,Length,LastWriteTime | Format-Table -AutoSize }
           if ($verificationFailed) { throw "Custom-symbol persistence verification failed." }
           if (!$passed) { throw "Custom-symbol persistence confirmation was not found after terminal restart." }
       - name: Run M5 EMA pullback Strategy Tester with isolated MetaQuotes demo account
