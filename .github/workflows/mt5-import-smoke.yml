@@ -80,8 +80,6 @@ jobs:
           @"
           [StartUp]
           Script=ImportDukascopyM1CustomSymbol
-          Symbol=XAUUSD.DUKA
-          Period=M1
           "@ | Set-Content -Path $config -Encoding ascii
           $terminalProcess = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList "/portable /config:$config" -PassThru
           $deadline = (Get-Date).AddMinutes(4)
