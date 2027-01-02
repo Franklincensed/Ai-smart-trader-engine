@@ -28,12 +28,16 @@ jobs:
           if (!(Test-Path $installer) -or (Get-Item $installer).Length -lt 1000000) {
             throw "MetaTrader 5 installer download is missing or unexpectedly small."
           }
+          $signature = Get-AuthenticodeSignature -FilePath $installer
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "MetaQuotes") {
+            throw "Installer Authenticode signature is not valid or is not signed by MetaQuotes."
+          }
+          Write-Host "Verified installer signer: $($signature.SignerCertificate.Subject)"
 
       - name: Install MetaTrader 5 silently
         shell: powershell
         run: |
           $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
-          # Use MetaQuotes' documented unattended default-path installation.
           $process = Start-Process -FilePath $installer -ArgumentList "/auto" -Wait -PassThru
           Write-Host "Installer exit code: $($process.ExitCode)"
           $candidates = @(
@@ -56,8 +60,12 @@ jobs:
             }
             throw "MetaEditor 64-bit was not found after unattended installation."
           }
+          $installDir = $editor.Directory.FullName
+          if (!(Test-Path (Join-Path $installDir "MQL5"))) {
+            throw "Expected MQL5 data folder was not found under $installDir."
+          }
           "METAEDITOR_PATH=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "MT5_INSTALL_DIR=$($editor.Directory.Parent.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_INSTALL_DIR=$installDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Compile Gold Scalper EA
         shell: powershell
@@ -67,12 +75,15 @@ jobs:
           $target = Join-Path $experts "AISmartTraderGoldScalper.mq5"
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
           Copy-Item $source $target -Force
-          $log = "$target.log"
-          $args = "/compile:`"$target`" /log /utf8"
-          $compiler = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList $args -Wait -PassThru
+          $log = [System.IO.Path]::ChangeExtension($target, ".log")
+          $args = "/compile:`"$target`" /log"
+          $compiler = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList $args -WorkingDirectory $env:MT5_INSTALL_DIR -Wait -PassThru
           Start-Sleep -Seconds 2
           if (!(Test-Path $log)) {
-            throw "MetaEditor did not produce a compiler log. Process exit code: $($compiler.ExitCode)"
+            Write-Host "MetaEditor exit code: $($compiler.ExitCode)"
+            Write-Host "Files beside EA source:"
+            Get-ChildItem -Path $experts -Force | Select-Object Name, Length
+            throw "MetaEditor did not produce the expected .log file."
           }
           Get-Content $log
           $logText = Get-Content $log -Raw
@@ -94,6 +105,6 @@ jobs:
           name: mt5-ea-compile-${{ github.run_number }}
           path: |
             mt5/build/
-            **/AISmartTraderGoldScalper.mq5.log
+            **/AISmartTraderGoldScalper.log
           if-no-files-found: warn
           retention-days: 14
