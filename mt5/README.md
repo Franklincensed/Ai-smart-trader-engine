@@ -52,3 +52,18 @@ The order path now includes additional defensive checks:
 - Selects the symbol's supported filling mode and checks the trade-server return code rather than trusting the `CTrade` boolean alone.
 
 These checks are defensive, not a guarantee of execution. Prices, margin, stop rules and available liquidity can change between calculation and server processing. A broker can still reject or partially execute an order. Validate on the exact Exness demo symbol and account in MetaEditor and Strategy Tester before any trading use.
+
+
+## M5 setup with M1 entry timing
+
+The first entry-timing layer keeps the existing M5 EMA pullback setup and M15 trend context, then waits for a fresh M1 momentum confirmation:
+
+- A qualifying completed M5 setup arms a single directional opportunity.
+- The EA waits for a completed M1 candle that begins after the M5 setup became active; the M1 candle closing at the M5 boundary is deliberately ignored.
+- BUY confirmation requires a bullish M1 candle, a close above the previous M1 high and the M1 EMA, a close in the upper 30% of its range, and a minimum body-to-range ratio.
+- SELL confirmation applies the mirrored conditions.
+- The M1 close must remain within the configured ATR extension cap from its EMA, helping avoid entries after an already-extended move.
+- The opportunity expires after a configurable number of completed M1 candles (maximum five). It does not chase a stale M5 setup.
+- All signal checks use closed candles. The forming M1 candle is never used to confirm an entry.
+
+This is an initial rule-based timing filter, not a validated profitable scalping strategy. Strict breakout confirmation may reduce trade frequency; loosening thresholds should be based on multi-month backtests including spread, slippage and Exness-specific execution conditions. The EA still does not guarantee multiple trades per hour, and its current one-position limit remains in force.
