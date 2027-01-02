@@ -132,9 +132,26 @@ void OnDeinit(const int reason)
 void OnTick()  { ScanForOpportunity(); }
 void OnTimer() { ScanForOpportunity(); }
 
+// Keep the equity high-water mark current even while a position is open
+// and no fresh entry signal is being evaluated.
+void UpdateTrackedEquityPeak()
+{
+   double equity = AccountInfoDouble(ACCOUNT_EQUITY);
+   if(equity <= 0.0 || equityPeakKey == "")
+      return;
+
+   if(trackedEquityPeak <= 0.0 || equity > trackedEquityPeak)
+   {
+      trackedEquityPeak = equity;
+      GlobalVariableSet(equityPeakKey, trackedEquityPeak);
+   }
+}
+
 //+------------------------------------------------------------------+
 void ScanForOpportunity()
 {
+   UpdateTrackedEquityPeak();
+
    if(StringFind(_Symbol, InpGoldSymbolPrefix) != 0)
       return;
 
