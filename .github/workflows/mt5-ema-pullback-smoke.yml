@@ -140,6 +140,8 @@ jobs:
 
       - name: Run first M5 EMA pullback Strategy Tester smoke test
         shell: powershell
+        env:
+          EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
         run: |
           $reportDir = Join-Path $env:MT5_ROOT "reports"
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
@@ -147,6 +149,7 @@ jobs:
           $config = Join-Path $env:RUNNER_TEMP "tester.ini"
           @"
           [Tester]
+          Login=$env:EXNESS_DEMO_LOGIN
           Expert=AISmartTraderGoldScalper
           ExpertParameters=EMA-Pullback.set
           Symbol=XAUUSD.DUKA
