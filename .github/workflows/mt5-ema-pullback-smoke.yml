@@ -84,6 +84,19 @@ jobs:
           if (!(Test-Path (Join-Path $scripts "ImportDukascopyM1CustomSymbol.ex5"))) {
             throw "Importer EX5 missing."
           }
+          # Compile the Exness connection preflight script before invoking it at startup.
+          $preflightSource = Join-Path $scripts "WaitForExnessConnection.mq5"
+          $preflightLog = [System.IO.Path]::ChangeExtension($preflightSource, ".log")
+          Start-Process -FilePath $env:MT5_EDITOR -ArgumentList "/compile:`"$preflightSource`" /log" -WorkingDirectory $env:MT5_ROOT -Wait | Out-Null
+          if (!(Test-Path $preflightLog)) { throw "Exness preflight compile log missing." }
+          $preflightText = Get-Content $preflightLog -Raw
+          if ($preflightText -notmatch "0 errors" -or $preflightText -notmatch "0 warnings") {
+            Get-Content $preflightLog
+            throw "Exness preflight script compilation failed."
+          }
+          if (!(Test-Path (Join-Path $scripts "WaitForExnessConnection.ex5"))) {
+            throw "Exness preflight EX5 missing."
+          }
           if (!(Test-Path (Join-Path $experts "AISmartTraderGoldScalper.ex5"))) {
             throw "Compiled EA EX5 missing."
           }
