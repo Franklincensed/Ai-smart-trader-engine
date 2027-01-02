@@ -323,8 +323,7 @@ ENUM_SCALP_SIGNAL GetMomentumContinuationSignal()
       CopyBuffer(pullbackEmaHandle,0,0,3,slow)<3 ||
       CopyBuffer(trendEmaHandle,0,0,3,trend)<3 ||
       CopyBuffer(momentumRsiHandle,0,0,3,rsi)<3 ||
-      CopyBuffer(atrHandle,0,0,3,atr)<3 ||
-      CopyRates(_Symbol,InpTrendTimeframe,0,3,rates)<3)
+      CopyBuffer(atrHandle,0,0,3,atr)<3)
       return SCALP_NONE;
 
    MqlRates context[];
