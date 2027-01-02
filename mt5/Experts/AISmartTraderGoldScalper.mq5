@@ -964,7 +964,7 @@ void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal, string strategyName)
    if(signal==SCALP_BUY)
       sent=trade.Buy(volume,_Symbol,0.0,sl,tp,"AI Smart Trader "+strategyName);
    else
-      sent=trade.Sell(volume,_Symbol,0.0,sl,tp,"AI Smart Trader EMA pullback");
+      sent=trade.Sell(volume,_Symbol,0.0,sl,tp,"AI Smart Trader "+strategyName);
 
    uint retcode=trade.ResultRetcode();
    if(!sent || !IsTradeRetcodeSuccessful())
