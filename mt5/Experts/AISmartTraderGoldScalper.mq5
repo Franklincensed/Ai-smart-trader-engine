@@ -10,7 +10,8 @@
 MqlTradeResult lastTradeResult;
 
 // ---- Safety and execution controls --------------------------------
-input bool   InpEnableExecution       = false;  // Must be enabled manually in MT5
+input bool   InpEnableExecution       = false;  // Enables real terminal execution only when separately authorised
+input bool   InpEnableTesterExecution  = false;  // Tester-only simulated orders; never enables broker trading
 input bool   InpAllowLiveTrading      = false;  // Separate live-account permission
 input bool   InpRequireDemoAccount    = true;
 input string InpGoldSymbolPrefix      = "XAUUSD"; // Allows broker suffixes, rejects other symbols
@@ -84,14 +85,15 @@ int OnInit()
       return INIT_FAILED;
    }
 
-   if(InpRequireDemoAccount &&
+   if(InpRequireDemoAccount && !MQLInfoInteger(MQL_TESTER) &&
       AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO)
    {
       Print("AI SMART TRADER: demo account required. Execution is disabled.");
       return INIT_FAILED;
    }
 
-   if(AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_REAL &&
+   if(!MQLInfoInteger(MQL_TESTER) &&
+      AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_REAL &&
       !InpAllowLiveTrading)
    {
       Print("AI SMART TRADER: live trading permission is OFF.");
@@ -495,6 +497,10 @@ ENUM_SCALP_SIGNAL GetM1EntryConfirmation(ENUM_SCALP_SIGNAL setup)
 //+------------------------------------------------------------------+
 bool ExecutionPermissionGranted()
 {
+   // Strategy Tester uses a separate opt-in. It never authorises terminal/broker orders.
+   if(MQLInfoInteger(MQL_TESTER))
+      return InpEnableTesterExecution;
+
    if(!InpEnableExecution)
       return false;
 
