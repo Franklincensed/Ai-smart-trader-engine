@@ -334,6 +334,44 @@ bool DailyLossLimitReached()
 //+------------------------------------------------------------------+
 //| Adaptive risk: protect capital first, scale up only with evidence |
 //+------------------------------------------------------------------+
+struct SClosedPositionResult
+{
+   ulong positionId;
+   double entryVolume;
+   double exitVolume;
+   double netResult;
+   datetime latestExitTime;
+};
+
+int FindPositionResult(SClosedPositionResult &items[], ulong positionId)
+{
+   for(int i=0; i<ArraySize(items); ++i)
+      if(items[i].positionId == positionId)
+         return i;
+   return -1;
+}
+
+void SortPositionResultsNewestFirst(SClosedPositionResult &items[])
+{
+   int total=ArraySize(items);
+   for(int i=0; i<total-1; ++i)
+   {
+      int newest=i;
+      for(int j=i+1; j<total; ++j)
+         if(items[j].latestExitTime > items[newest].latestExitTime)
+            newest=j;
+      if(newest != i)
+      {
+         SClosedPositionResult temp=items[i];
+         items[i]=items[newest];
+         items[newest]=temp;
+      }
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Adaptive risk: aggregate partial exits into completed positions  |
+//+------------------------------------------------------------------+
 double GetAdaptiveRiskPercent()
 {
    double baseRisk = InpRiskPercent;
@@ -344,12 +382,7 @@ double GetAdaptiveRiskPercent()
    if(equity <= 0.0)
       return 0.0;
 
-   if(equity > trackedEquityPeak)
-   {
-      trackedEquityPeak = equity;
-      GlobalVariableSet(equityPeakKey, trackedEquityPeak);
-   }
-
+   UpdateTrackedEquityPeak();
    if(trackedEquityPeak <= 0.0)
       return 0.0;
 
@@ -361,22 +394,18 @@ double GetAdaptiveRiskPercent()
       return 0.0;
    }
 
-   double grossProfit = 0.0;
-   double grossLoss = 0.0;
-   double netProfit = 0.0;
-   int sampleCount = 0;
-   int consecutiveLosses = 0;
-   datetime latestExitTime = 0;
-   bool countingLossStreak = true;
-
    datetime historyFrom = TimeCurrent() - 90 * 86400;
-   if(!HistorySelect(historyFrom, TimeCurrent()))
+   // Load full history so positions opened before the 90-day window can
+   // still be recognised as fully closed inside the window.
+   if(!HistorySelect(0, TimeCurrent()))
       return MathMin(baseRisk, InpMaxRiskPercent) * 0.5;
 
-   // Latest ten closed exit deals for this EA and symbol.
-   for(int i = HistoryDealsTotal() - 1; i >= 0 && sampleCount < 10; --i)
+   SClosedPositionResult positions[];
+   int totalDeals=HistoryDealsTotal();
+
+   for(int i=0; i<totalDeals; ++i)
    {
-      ulong deal = HistoryDealGetTicket(i);
+      ulong deal=HistoryDealGetTicket(i);
       if(deal == 0)
          continue;
 
@@ -384,17 +413,83 @@ double GetAdaptiveRiskPercent()
          (ulong)HistoryDealGetInteger(deal, DEAL_MAGIC) != InpMagicNumber)
          continue;
 
-      ENUM_DEAL_ENTRY dealEntry =
+      ENUM_DEAL_ENTRY entryType=
          (ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal, DEAL_ENTRY);
-      if(dealEntry != DEAL_ENTRY_OUT && dealEntry != DEAL_ENTRY_OUT_BY)
+      if(entryType != DEAL_ENTRY_IN && entryType != DEAL_ENTRY_OUT &&
+         entryType != DEAL_ENTRY_OUT_BY && entryType != DEAL_ENTRY_INOUT)
          continue;
 
-      if(latestExitTime == 0)
-         latestExitTime = (datetime)HistoryDealGetInteger(deal, DEAL_TIME);
+      ulong positionId=(ulong)HistoryDealGetInteger(deal, DEAL_POSITION_ID);
+      if(positionId == 0)
+         continue;
 
-      double result = HistoryDealGetDouble(deal, DEAL_PROFIT) +
-                      HistoryDealGetDouble(deal, DEAL_SWAP) +
-                      HistoryDealGetDouble(deal, DEAL_COMMISSION);
+      int index=FindPositionResult(positions, positionId);
+      if(index < 0)
+      {
+         index=ArraySize(positions);
+         if(ArrayResize(positions,index+1) != index+1)
+            return MathMin(baseRisk, InpMaxRiskPercent) * 0.5;
+         positions[index].positionId=positionId;
+         positions[index].entryVolume=0.0;
+         positions[index].exitVolume=0.0;
+         positions[index].netResult=0.0;
+         positions[index].latestExitTime=0;
+      }
+
+      double volume=HistoryDealGetDouble(deal, DEAL_VOLUME);
+      if(entryType == DEAL_ENTRY_IN)
+         positions[index].entryVolume += volume;
+      else if(entryType == DEAL_ENTRY_OUT || entryType == DEAL_ENTRY_OUT_BY)
+      {
+         positions[index].exitVolume += volume;
+         datetime exitTime=(datetime)HistoryDealGetInteger(deal, DEAL_TIME);
+         if(exitTime > positions[index].latestExitTime)
+            positions[index].latestExitTime=exitTime;
+      }
+      else if(entryType == DEAL_ENTRY_INOUT)
+      {
+         // Reversal deal closes the prior side and opens a new side.
+         positions[index].exitVolume += volume;
+         positions[index].entryVolume += volume;
+         datetime reversalTime=(datetime)HistoryDealGetInteger(deal, DEAL_TIME);
+         if(reversalTime > positions[index].latestExitTime)
+            positions[index].latestExitTime=reversalTime;
+      }
+
+      // Include entry and exit commissions/fees as well as realised P/L.
+      positions[index].netResult += HistoryDealGetDouble(deal, DEAL_PROFIT) +
+                                    HistoryDealGetDouble(deal, DEAL_SWAP) +
+                                    HistoryDealGetDouble(deal, DEAL_COMMISSION) +
+                                    HistoryDealGetDouble(deal, DEAL_FEE);
+   }
+
+   SClosedPositionResult completed[];
+   for(int i=0; i<ArraySize(positions); ++i)
+   {
+      double tolerance=MathMax(0.00000001, positions[i].entryVolume*0.0000001);
+      if(positions[i].entryVolume > 0.0 &&
+         positions[i].exitVolume + tolerance >= positions[i].entryVolume &&
+         positions[i].latestExitTime >= historyFrom)
+      {
+         int n=ArraySize(completed);
+         if(ArrayResize(completed,n+1) != n+1)
+            return MathMin(baseRisk, InpMaxRiskPercent) * 0.5;
+         completed[n]=positions[i];
+      }
+   }
+
+   SortPositionResultsNewestFirst(completed);
+
+   double grossProfit=0.0;
+   double grossLoss=0.0;
+   double netProfit=0.0;
+   int sampleCount=0;
+   int consecutiveLosses=0;
+   bool countingLossStreak=true;
+
+   for(int i=0; i<ArraySize(completed) && sampleCount<10; ++i)
+   {
+      double result=completed[i].netResult;
       netProfit += result;
       if(result > 0.0)
          grossProfit += result;
@@ -406,46 +501,46 @@ double GetAdaptiveRiskPercent()
          if(result < 0.0)
             consecutiveLosses++;
          else if(result > 0.0)
-            countingLossStreak = false;
+            countingLosses=false;
       }
       sampleCount++;
    }
 
-   double risk = baseRisk;
+   double risk=baseRisk;
    if(consecutiveLosses >= 4)
    {
-      MqlDateTime latestParts, currentParts;
-      TimeToStruct(latestExitTime, latestParts);
-      TimeToStruct(TimeCurrent(), currentParts);
-      bool sameBrokerDay = (latestParts.year == currentParts.year &&
-                            latestParts.mon == currentParts.mon &&
-                            latestParts.day == currentParts.day);
+      datetime latestExitTime=completed[0].latestExitTime;
+      MqlDateTime latestParts,currentParts;
+      TimeToStruct(latestExitTime,latestParts);
+      TimeToStruct(TimeCurrent(),currentParts);
+      bool sameBrokerDay=(latestParts.year == currentParts.year &&
+                          latestParts.mon == currentParts.mon &&
+                          latestParts.day == currentParts.day);
       if(sameBrokerDay)
       {
-         Print("AI SMART TRADER: four consecutive losing exits; entries paused until next broker day.");
+         Print("AI SMART TRADER: four consecutive losing positions; entries paused until next broker day.");
          return 0.0;
       }
-      risk = MathMin(risk, MathMax(0.10, baseRisk * 0.25));
+      risk=MathMin(risk,MathMax(0.10,baseRisk*0.25));
    }
    if(consecutiveLosses >= 2)
-      risk = MathMin(risk, MathMax(0.10, baseRisk * 0.50));
+      risk=MathMin(risk,MathMax(0.10,baseRisk*0.50));
    else if(consecutiveLosses == 1)
-      risk = MathMin(risk, baseRisk * 0.75);
+      risk=MathMin(risk,baseRisk*0.75);
 
    if(drawdownPercent >= InpDrawdownReducePercent)
-      risk = MathMin(risk, baseRisk * 0.50);
+      risk=MathMin(risk,baseRisk*0.50);
 
-   // A winning streak alone never increases risk. Scaling up requires a
-   // ten-exit sample, positive net results, PF threshold, no loss streak,
-   // and equity close to its tracked peak.
+   // A winning streak alone never increases risk. Scale up only after
+   // ten distinct completed positions with positive net P/L and PF.
    if(consecutiveLosses == 0 && drawdownPercent < 0.5 &&
       sampleCount >= 10 && netProfit > 0.0 && grossLoss > 0.0 &&
-      grossProfit / grossLoss >= InpRecentProfitFactorMin)
+      grossProfit/grossLoss >= InpRecentProfitFactorMin)
    {
-      risk = MathMin(InpMaxRiskPercent, baseRisk * InpRiskIncreaseFactor);
+      risk=MathMin(InpMaxRiskPercent,baseRisk*InpRiskIncreaseFactor);
    }
 
-   return MathMax(0.0, MathMin(risk, InpMaxRiskPercent));
+   return MathMax(0.0,MathMin(risk,InpMaxRiskPercent));
 }
 
 //+------------------------------------------------------------------+
