@@ -60,15 +60,9 @@ jobs:
           $terminalProcess = Get-Process -Id $firstRun.Id -ErrorAction SilentlyContinue
           if ($terminalProcess) { Stop-Process -Id $firstRun.Id -Force -ErrorAction SilentlyContinue }
           Start-Sleep -Seconds 3
-          $tradeInclude = Join-Path $installDir "MQL5/Include/Trade/Trade.mqh"
-          if (!(Test-Path $tradeInclude)) {
-            Write-Host "Portable install directory contents:"
-            Get-ChildItem -Path $installDir -Force | Select-Object Name, Mode
-            $mql5 = Join-Path $installDir "MQL5"
-            if (Test-Path $mql5) { Get-ChildItem -Path $mql5 -Force | Select-Object Name, Mode }
-            throw "Portable MT5 did not initialize MQL5/Include/Trade/Trade.mqh."
-          }
-          $experts = Join-Path $installDir "MQL5/Experts"
+          # The EA uses native MqlTradeRequest and has no external .mqh dependencies.
+          $mql5 = Join-Path $installDir "MQL5"
+          $experts = Join-Path $mql5 "Experts"
           New-Item -ItemType Directory -Force -Path $experts | Out-Null
           "METAEDITOR_PATH=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "MT5_DATA_DIR=$installDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
