@@ -17,6 +17,10 @@ input double InpVolumeStep = 0.01;
 void OnStart()
 {
    Print("Dukascopy M1 importer started.");
+   Print("MT5_PATH_DIAGNOSTIC: terminal=",TerminalInfoString(TERMINAL_PATH),
+         " data=",TerminalInfoString(TERMINAL_DATA_PATH),
+         " common=",TerminalInfoString(TERMINAL_COMMONDATA_PATH),
+         " server=",AccountInfoString(ACCOUNT_SERVER));
    if(StringFind(InpCustomSymbol,"XAUUSD")!=0)
    {
       Print("Importer safety check failed: custom symbol must start with XAUUSD.");
