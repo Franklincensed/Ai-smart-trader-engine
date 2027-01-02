@@ -1,0 +1,85 @@
+name: MT5 EA Compile Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mt5-continuous-gold-scalper-20270102
+    paths:
+      - "mt5/Experts/**"
+      - ".github/workflows/mt5-ea-compile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download official MetaTrader 5 installer
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
+          Invoke-WebRequest -Uri "https://download.terminal.free/cdn/web/metaquotes.ltd/mt5/mt5setup.exe" -OutFile $installer
+          if (!(Test-Path $installer) -or (Get-Item $installer).Length -lt 1000000) {
+            throw "MetaTrader 5 installer download is missing or unexpectedly small."
+          }
+
+      - name: Install MetaTrader 5 silently
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
+          $installDir = "C:\MT5"
+          $process = Start-Process -FilePath $installer -ArgumentList @("/auto", "/path:$installDir") -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "MetaTrader 5 installer exited with code $($process.ExitCode)."
+          }
+          $editor = Get-ChildItem -Path $installDir -Filter "metaeditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$editor) {
+            throw "MetaEditor 64-bit was not found under $installDir."
+          }
+          "METAEDITOR_PATH=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_INSTALL_DIR=$installDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Compile Gold Scalper EA
+        shell: powershell
+        run: |
+          $source = Join-Path $env:GITHUB_WORKSPACE "mt5/Experts/AISmartTraderGoldScalper.mq5"
+          $experts = Join-Path $env:MT5_INSTALL_DIR "MQL5/Experts"
+          $target = Join-Path $experts "AISmartTraderGoldScalper.mq5"
+          New-Item -ItemType Directory -Force -Path $experts | Out-Null
+          Copy-Item $source $target -Force
+          $log = "$target.log"
+          $args = "/compile:`"$target`" /log /utf8"
+          $compiler = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList $args -Wait -PassThru
+          Start-Sleep -Seconds 2
+          if (!(Test-Path $log)) {
+            throw "MetaEditor did not produce a compiler log. Process exit code: $($compiler.ExitCode)"
+          }
+          Get-Content $log
+          $logText = Get-Content $log -Raw
+          if ($logText -notmatch "0 errors" -or $logText -notmatch "0 warnings") {
+            throw "EA compilation did not finish with zero errors and zero warnings."
+          }
+          $compiled = Join-Path $experts "AISmartTraderGoldScalper.ex5"
+          if (!(Test-Path $compiled)) {
+            throw "Compiler log indicates success but the EX5 output is missing."
+          }
+          New-Item -ItemType Directory -Force -Path (Join-Path $env:GITHUB_WORKSPACE "mt5/build") | Out-Null
+          Copy-Item $compiled (Join-Path $env:GITHUB_WORKSPACE "mt5/build/AISmartTraderGoldScalper.ex5") -Force
+          Copy-Item $log (Join-Path $env:GITHUB_WORKSPACE "mt5/build/AISmartTraderGoldScalper.compile.log") -Force
+
+      - name: Upload compiler output and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt5-ea-compile-${{ github.run_number }}
+          path: |
+            mt5/build/
+            **/AISmartTraderGoldScalper.mq5.log
+          if-no-files-found: warn
+          retention-days: 14
