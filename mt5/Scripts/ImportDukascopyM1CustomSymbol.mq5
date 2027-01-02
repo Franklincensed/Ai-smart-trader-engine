@@ -7,9 +7,9 @@
 
 input string InpCsvFile = "dukascopy_xauusd_m1.csv";
 input string InpCustomSymbol = "XAUUSD.DUKA";
-input int    InpDigits = 2;
+input int    InpDigits = 3;
 input double InpContractSize = 100.0;
-input double InpTickSize = 0.01;
+input double InpTickSize = 0.001;
 input double InpVolumeMin = 0.01;
 input double InpVolumeMax = 100.0;
 input double InpVolumeStep = 0.01;
@@ -30,7 +30,13 @@ void OnStart()
    }
 
    bool symbolCustom=false;
-   if(!SymbolExist(InpCustomSymbol,symbolCustom))
+   bool symbolExists=SymbolExist(InpCustomSymbol,symbolCustom);
+   if(symbolExists && !symbolCustom)
+   {
+      Print("Safety check failed: target name already belongs to a non-custom broker symbol.");
+      return;
+   }
+   if(!symbolExists)
    {
       if(!CustomSymbolCreate(InpCustomSymbol,""))
       {
