@@ -43,6 +43,13 @@ input double InpATRStopMultiplier      = 1.5;
 input double InpRewardRisk             = 1.5;
 input int    InpScanSeconds            = 2;
 
+enum ENUM_SCALP_SIGNAL
+{
+   SCALP_NONE = 0,
+   SCALP_BUY  = 1,
+   SCALP_SELL = -1
+};
+
 int fastEmaHandle = INVALID_HANDLE;
 int pullbackEmaHandle = INVALID_HANDLE;
 int trendEmaHandle = INVALID_HANDLE;
@@ -57,12 +64,6 @@ int pendingTriggerBarsRemaining = 0;
 double trackedEquityPeak = 0.0;
 string equityPeakKey = "";
 
-enum ENUM_SCALP_SIGNAL
-{
-   SCALP_NONE = 0,
-   SCALP_BUY  = 1,
-   SCALP_SELL = -1
-};
 
 //+------------------------------------------------------------------+
 int OnInit()
