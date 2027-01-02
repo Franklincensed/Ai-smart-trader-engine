@@ -67,3 +67,16 @@ The first entry-timing layer keeps the existing M5 EMA pullback setup and M15 tr
 - All signal checks use closed candles. The forming M1 candle is never used to confirm an entry.
 
 This is an initial rule-based timing filter, not a validated profitable scalping strategy. Strict breakout confirmation may reduce trade frequency; loosening thresholds should be based on multi-month backtests including spread, slippage and Exness-specific execution conditions. The EA still does not guarantee multiple trades per hour, and its current one-position limit remains in force.
+
+
+## Separate M5 strategy modules
+
+The EA now has three independently switchable M5 setup modules. All require the existing M15 directional trend context, and all pass through the same M1 confirmation, execution guards, adaptive risk sizing and broker-safety checks.
+
+1. **EMA pullback:** existing trend/pullback continuation setup.
+2. **RSI momentum:** M5 fast/slow EMA alignment, RSI strength and direction, a directional completed candle, and M15 trend agreement.
+3. **Range breakout:** a completed M5 close beyond the prior completed-bar range over a configurable lookback, with an ATR buffer and M15 trend agreement.
+
+The router deliberately rejects a bar when more than one enabled strategy fires. This conservative overlap filter avoids counting correlated setups as independent evidence while the strategies are being tested. Strategy switches and thresholds are inputs; they are not optimised or validated yet.
+
+These are candidate modules, not proven profitable strategies. They must be tested separately and then in combination using realistic spread, slippage, commission, swap and broker-feed assumptions. A strategy firing more often is not automatically better.
