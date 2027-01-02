@@ -18,7 +18,13 @@ input string InpGoldSymbolPrefix      = "XAUUSD"; // Allows broker suffixes, rej
 input ulong  InpMagicNumber           = 27010201;
 input int    InpMaxPositions          = 1;
 input int    InpMaxSpreadPoints       = 80;
-input double InpRiskPercent           = 0.25;   // Provisional; validate in backtests
+input double InpRiskPercent           = 0.25;   // Base risk per trade; provisional
+input bool   InpAdaptiveRisk          = true;   // Reduce risk after losses/drawdown
+input double InpMaxRiskPercent        = 0.35;   // Hard cap for any adaptive increase
+input double InpRiskIncreaseFactor    = 1.25;   // Increase only after strong recent results
+input double InpRecentProfitFactorMin = 1.50;   // Minimum PF over recent closed exit deals
+input double InpDrawdownReducePercent = 2.0;    // Reduce risk from tracked equity peak
+input double InpDrawdownHaltPercent   = 5.0;    // Block entries at this peak drawdown
 input double InpDailyLossLimitPercent = 2.0;    // Blocks new entries after this daily loss
 
 // ---- Provisional first strategy parameters ------------------------
@@ -37,6 +43,8 @@ int pullbackEmaHandle = INVALID_HANDLE;
 int trendEmaHandle = INVALID_HANDLE;
 int atrHandle = INVALID_HANDLE;
 datetime lastProcessedEntryBar = 0;
+double trackedEquityPeak = 0.0;
+string equityPeakKey = "";
 
 enum ENUM_SCALP_SIGNAL
 {
@@ -69,7 +77,12 @@ int OnInit()
       // Scanner may initialise, but execution remains blocked below.
    }
 
-   if(InpRiskPercent <= 0.0 || InpRiskPercent > 1.0 ||
+   if(InpRiskPercent <= 0.0 || InpRiskPercent > 0.5 ||
+      InpMaxRiskPercent < InpRiskPercent || InpMaxRiskPercent > 0.5 ||
+      InpRiskIncreaseFactor < 1.0 || InpRiskIncreaseFactor > 1.5 ||
+      InpRecentProfitFactorMin < 1.0 ||
+      InpDrawdownReducePercent <= 0.0 ||
+      InpDrawdownHaltPercent <= InpDrawdownReducePercent ||
       InpDailyLossLimitPercent <= 0.0 || InpDailyLossLimitPercent > 10.0 ||
       InpMaxPositions < 1 || InpMaxSpreadPoints < 1 ||
       InpATRStopMultiplier <= 0.0 || InpRewardRisk <= 0.0)
@@ -92,6 +105,12 @@ int OnInit()
 
    trade.SetExpertMagicNumber(InpMagicNumber);
    trade.SetDeviationInPoints(20);
+   equityPeakKey = "AST_PEAK_" + IntegerToString((int)AccountInfoInteger(ACCOUNT_LOGIN)) +
+                   "_" + IntegerToString((int)InpMagicNumber) + "_" + _Symbol;
+   trackedEquityPeak = AccountInfoDouble(ACCOUNT_EQUITY);
+   if(GlobalVariableCheck(equityPeakKey))
+      trackedEquityPeak = MathMax(trackedEquityPeak, GlobalVariableGet(equityPeakKey));
+   GlobalVariableSet(equityPeakKey, trackedEquityPeak);
    EventSetTimer(MathMax(1, InpScanSeconds));
 
    Print("AI SMART TRADER Gold Scalper initialised on ", _Symbol,
@@ -331,7 +350,13 @@ void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal)
    if(oneLotLoss <= 0.0)
       return;
 
-   double riskMoney = AccountInfoDouble(ACCOUNT_EQUITY) * InpRiskPercent / 100.0;
+   double effectiveRiskPercent = GetAdaptiveRiskPercent();
+   if(effectiveRiskPercent <= 0.0)
+   {
+      Print("AI SMART TRADER: adaptive risk manager blocked this entry.");
+      return;
+   }
+   double riskMoney = AccountInfoDouble(ACCOUNT_EQUITY) * effectiveRiskPercent / 100.0;
    double rawVolume = riskMoney / oneLotLoss;
    double minVolume = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
    double maxVolume = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
@@ -360,6 +385,7 @@ void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal)
             " ", trade.ResultRetcodeDescription());
    else
       Print("AI SMART TRADER: order submitted. Volume=", volume,
-            " SL=", sl, " TP=", tp);
+            " effective risk=", DoubleToString(effectiveRiskPercent, 3),
+            "% SL=", sl, " TP=", tp);
 }
 //+------------------------------------------------------------------+
