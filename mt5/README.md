@@ -8,16 +8,18 @@
 - Demo account required by default.
 - Order execution is OFF by default and must be enabled manually.
 - Live trading is separately disabled by default.
-- Scans on ticks and a short timer, but evaluates each completed M5 candle only once.
-- First provisional strategy: M5 EMA trend/pullback with M15 EMA trend context.
-- Includes spread, position-count, risk-sizing and daily-loss guards.
+- Scans on ticks and a short timer, evaluates completed M5 setup candles, and uses completed M1 candles for entry confirmation.
+- Three independently switchable M5 setup modules: EMA pullback, RSI momentum and range breakout, all with M15 trend context.
+- Includes spread, position-count, adaptive risk-sizing, daily-loss and broker execution guards.
 - Uses closed candles for signal decisions to avoid acting on a still-forming candle.
+- Sends market orders through native MqlTradeRequest/OrderSend and checks server return codes; no external CTrade include is required.
+- MetaEditor compilation has passed with 0 errors and 0 warnings on the current development branch.
 
 ## Important limitations
 
 This is a development foundation, not a production-ready or profitable trading system. The EMA rules, ATR stop multiplier, reward/risk and spread limit are provisional. They must be validated against the historical tests and the actual Exness account's symbol specifications, spread, commissions, swaps, execution and slippage.
 
-The current EA does not yet include the breakout and momentum modules, Telegram command integration, persistent pause/resume state, or a complete trade-management/dashboard layer. Those are separate development stages.
+The current EA does not yet include Telegram command integration, persistent pause/resume state, or a complete position-management/dashboard layer. Those are separate development stages.
 
 Do not enable live trading. Compile in MetaEditor, resolve compiler diagnostics, then run Strategy Tester and an Exness demo account before any live consideration.
 
@@ -29,8 +31,8 @@ The EA now calculates position volume from stop distance and an adaptive risk pe
 - Base risk: 0.25% of current equity per trade (provisional).
 - Maximum adaptive risk: 0.35%.
 - One recent losing exit: risk reduced to 75% of base.
-- Two or three consecutive losing exit deals: risk reduced to at most 50% of base (with a 0.10% floor).
-- Four consecutive losing exit deals: new entries paused until the next broker day; risk remains reduced to 25% of base for the first eligible session after the pause.
+- Two or three consecutive losing completed positions: risk reduced to at most 50% of base (with a 0.10% floor).
+- Four consecutive losing completed positions: new entries paused until the next broker day; risk remains reduced to 25% of base for the first eligible session after the pause.
 - A 2% drawdown from the tracked equity peak reduces risk to at most 50% of base.
 - A 5% drawdown from that peak blocks new entries.
 - Risk can increase to at most 0.35% only after at least ten recent closed exit deals, positive net results, recent profit factor at or above 1.50, no current loss streak, and less than 0.5% drawdown from the tracked peak.
@@ -49,9 +51,9 @@ The order path now includes additional defensive checks:
 - Checks the larger of the broker stop-level and freeze-level distances before submitting.
 - Floors calculated volume to the broker volume step and checks minimum/maximum volume.
 - Estimates required margin with `OrderCalcMargin` and retains a 10% free-margin reserve.
-- Selects the symbol's supported filling mode and checks the trade-server return code rather than trusting the `CTrade` boolean alone.
+- Builds a native MqlTradeRequest, selects a supported market-order filling mode, and checks the trade-server return code after OrderSend.
 
-These checks are defensive, not a guarantee of execution. Prices, margin, stop rules and available liquidity can change between calculation and server processing. A broker can still reject or partially execute an order. Validate on the exact Exness demo symbol and account in MetaEditor and Strategy Tester before any trading use.
+These checks are defensive, not a guarantee of execution. Prices, margin, stop rules and available liquidity can change between calculation and server processing. A broker can still reject or partially execute an order. The native request path has passed compilation but still requires Strategy Tester and exact Exness demo validation before any trading use.
 
 
 ## M5 setup with M1 entry timing
@@ -101,4 +103,4 @@ For each pass, record: completed trades, trades per trading day, win rate, gross
 
 Use chronological, non-overlapping periods: an initial development window, a later validation window, and a final untouched holdout window. Do not tune thresholds against the holdout. Repeat the comparison with realistic Exness XAUUSD spread, commission, swap and slippage assumptions; zero-cost results are not decision-grade. Compare net results and drawdown, not win rate alone. A strategy with more trades is not automatically better.
 
-**Important:** the EA source has not yet been compiled by MetaEditor or run in MT5 Strategy Tester. These are the test instructions, not completed backtest results. The current one-position limit and M1 confirmation can materially reduce trade frequency. No profitability claim should be made until actual tester reports have been reviewed.
+**Important:** the EA source has passed MetaEditor compilation with 0 errors and 0 warnings. It has not yet been run in MT5 Strategy Tester. These are the test instructions, not completed backtest results. The current one-position limit and M1 confirmation can materially reduce trade frequency. No profitability claim should be made until actual tester reports have been reviewed.
