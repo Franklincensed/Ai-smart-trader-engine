@@ -4,6 +4,10 @@
 #property strict
 void OnStart()
 {
+   Print("MT5_PATH_DIAGNOSTIC: terminal=",TerminalInfoString(TERMINAL_PATH),
+         " data=",TerminalInfoString(TERMINAL_DATA_PATH),
+         " common=",TerminalInfoString(TERMINAL_COMMONDATA_PATH),
+         " server=",AccountInfoString(ACCOUNT_SERVER));
    const string symbol="XAUUSD.DUKA";
    bool is_custom=false;
    bool exists=SymbolExist(symbol,is_custom);
