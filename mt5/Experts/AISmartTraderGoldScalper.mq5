@@ -349,6 +349,7 @@ double GetAdaptiveRiskPercent()
    double netProfit = 0.0;
    int sampleCount = 0;
    int consecutiveLosses = 0;
+   datetime latestExitTime = 0;
    bool countingLossStreak = true;
 
    datetime historyFrom = TimeCurrent() - 90 * 86400;
@@ -371,6 +372,9 @@ double GetAdaptiveRiskPercent()
       if(dealEntry != DEAL_ENTRY_OUT && dealEntry != DEAL_ENTRY_OUT_BY)
          continue;
 
+      if(latestExitTime == 0)
+         latestExitTime = (datetime)HistoryDealGetInteger(deal, DEAL_TIME);
+
       double result = HistoryDealGetDouble(deal, DEAL_PROFIT) +
                       HistoryDealGetDouble(deal, DEAL_SWAP) +
                       HistoryDealGetDouble(deal, DEAL_COMMISSION);
@@ -390,13 +394,22 @@ double GetAdaptiveRiskPercent()
       sampleCount++;
    }
 
+   double risk = baseRisk;
    if(consecutiveLosses >= 4)
    {
-      Print("AI SMART TRADER: four consecutive losing exit deals; new entries paused.");
-      return 0.0;
+      MqlDateTime latestParts, currentParts;
+      TimeToStruct(latestExitTime, latestParts);
+      TimeToStruct(TimeCurrent(), currentParts);
+      bool sameBrokerDay = (latestParts.year == currentParts.year &&
+                            latestParts.mon == currentParts.mon &&
+                            latestParts.day == currentParts.day);
+      if(sameBrokerDay)
+      {
+         Print("AI SMART TRADER: four consecutive losing exits; entries paused until next broker day.");
+         return 0.0;
+      }
+      risk = MathMin(risk, MathMax(0.10, baseRisk * 0.25));
    }
-
-   double risk = baseRisk;
    if(consecutiveLosses >= 2)
       risk = MathMin(risk, MathMax(0.10, baseRisk * 0.50));
    else if(consecutiveLosses == 1)
