@@ -80,3 +80,25 @@ The EA now has three independently switchable M5 setup modules. All require the 
 The router deliberately rejects a bar when more than one enabled strategy fires. This conservative overlap filter avoids counting correlated setups as independent evidence while the strategies are being tested. Strategy switches and thresholds are inputs; they are not optimised or validated yet.
 
 These are candidate modules, not proven profitable strategies. They must be tested separately and then in combination using realistic spread, slippage, commission, swap and broker-feed assumptions. A strategy firing more often is not automatically better.
+
+
+## Strategy comparison protocol (next validation stage)
+
+The three setup modules can be compared without changing their rules by using the same symbol, date range, modelling mode, spread assumptions, account deposit, risk settings, M1 confirmation settings, SL/TP settings and broker symbol specification for every run.
+
+Run four separate Strategy Tester passes, changing only these switches:
+
+| Pass | EMA pullback | RSI momentum | Range breakout |
+|---|---:|---:|---:|
+| Pullback baseline | On | Off | Off |
+| Momentum | Off | On | Off |
+| Breakout | Off | Off | On |
+| Combined router | On | On | On |
+
+The combined pass includes the router's overlap rejection. It is not the sum of the three isolated results. Keep the M1 confirmation and risk settings identical in all four passes so the comparison measures the M5 setup modules fairly.
+
+For each pass, record: completed trades, trades per trading day, win rate, gross profit, gross loss, profit factor, net profit after costs, expectancy per trade, maximum equity drawdown, average holding time, long/short split, and rejected/expired setups where available. Export the native Strategy Tester report for each run.
+
+Use chronological, non-overlapping periods: an initial development window, a later validation window, and a final untouched holdout window. Do not tune thresholds against the holdout. Repeat the comparison with realistic Exness XAUUSD spread, commission, swap and slippage assumptions; zero-cost results are not decision-grade. Compare net results and drawdown, not win rate alone. A strategy with more trades is not automatically better.
+
+**Important:** the EA source has not yet been compiled by MetaEditor or run in MT5 Strategy Tester. These are the test instructions, not completed backtest results. The current one-position limit and M1 confirmation can materially reduce trade frequency. No profitability claim should be made until actual tester reports have been reviewed.
