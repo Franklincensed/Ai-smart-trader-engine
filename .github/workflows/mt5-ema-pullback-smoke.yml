@@ -142,7 +142,11 @@ jobs:
             if (!(Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { break }
           }
           if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
-            Stop-Process -Id $p.Id -Force
+            # Graceful close flushes custom-symbol history to disk.
+            $null = $p.CloseMainWindow()
+            if (!(Wait-Process -Id $p.Id -Timeout 30 -ErrorAction SilentlyContinue)) {
+              if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { Stop-Process -Id $p.Id -Force }
+            }
           }
           if (!$success) { throw "Expected 86,454-bar import confirmation was not found." }
 
@@ -157,6 +161,7 @@ jobs:
           $p = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList "/portable /config:$config" -PassThru
           $deadline = (Get-Date).AddMinutes(3)
           $passed = $false
+          $verificationFailed = $false
           while ((Get-Date) -lt $deadline -and (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) {
             Start-Sleep -Seconds 5
             $logs = Join-Path $env:MT5_ROOT "MQL5/Logs"
@@ -164,12 +169,18 @@ jobs:
               Get-ChildItem $logs -Filter "*.log" | ForEach-Object {
                 $body = Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue
                 if ($body -match "CUSTOM_SYMBOL_RESTART_CHECK_PASSED: persisted M1 history is readable") { Write-Host "Custom symbol and historical bars persisted after terminal restart."; $passed = $true }
-                if ($body -match "CUSTOM_SYMBOL_RESTART_CHECK_FAILED") { Write-Host $body; throw "Custom-symbol persistence verification failed." }
+                if ($body -match "CUSTOM_SYMBOL_RESTART_CHECK_FAILED") { Write-Host $body; $script:verificationFailed = $true }
               }
             }
-            if ($passed) { break }
+            if ($passed -or $verificationFailed) { break }
           }
-          if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { Stop-Process -Id $p.Id -Force }
+          if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
+            $null = $p.CloseMainWindow()
+            if (!(Wait-Process -Id $p.Id -Timeout 30 -ErrorAction SilentlyContinue)) {
+              if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { Stop-Process -Id $p.Id -Force }
+            }
+          }
+          if ($verificationFailed) { throw "Custom-symbol persistence verification failed." }
           if (!$passed) { throw "Custom-symbol persistence confirmation was not found after terminal restart." }
       - name: Run M5 EMA pullback Strategy Tester with isolated MetaQuotes demo account
         shell: powershell
