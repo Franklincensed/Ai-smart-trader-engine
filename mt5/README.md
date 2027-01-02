@@ -104,3 +104,9 @@ For each pass, record: completed trades, trades per trading day, win rate, gross
 Use chronological, non-overlapping periods: an initial development window, a later validation window, and a final untouched holdout window. Do not tune thresholds against the holdout. Repeat the comparison with realistic Exness XAUUSD spread, commission, swap and slippage assumptions; zero-cost results are not decision-grade. Compare net results and drawdown, not win rate alone. A strategy with more trades is not automatically better.
 
 **Important:** the EA source has passed MetaEditor compilation with 0 errors and 0 warnings. It has not yet been run in MT5 Strategy Tester. These are the test instructions, not completed backtest results. The current one-position limit and M1 confirmation can materially reduce trade frequency. No profitability claim should be made until actual tester reports have been reviewed.
+
+
+## Strategy Tester execution isolation
+
+The EA has a separate `InpEnableTesterExecution` switch. It is OFF by default and authorises simulated orders only while `MQL_TESTER` is active. The Strategy Tester path is isolated from `InpEnableExecution` and `InpAllowLiveTrading`; setting the tester switch cannot enable broker trading on a normal chart. The four tester presets under `Profiles/Tester` enable only simulated execution and select one strategy variant. The demo-account gate is bypassed only inside the Strategy Tester because tester accounts are simulated. Normal terminal use remains demo-only by default, with real-account trading separately disabled.
+
