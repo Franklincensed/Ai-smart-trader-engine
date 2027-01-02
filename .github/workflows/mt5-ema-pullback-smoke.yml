@@ -124,7 +124,7 @@ jobs:
           }
           if (!$success) { throw "Expected 86,454-bar import confirmation was not found." }
 
-      - name: Authenticate the Exness demo account
+      - name: Run first M5 EMA pullback Strategy Tester smoke test
         shell: powershell
         env:
           EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
@@ -132,59 +132,20 @@ jobs:
         run: |
           if ([string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_LOGIN) -or
               [string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_PASSWORD)) {
-            throw "Add EXNESS_DEMO_LOGIN and EXNESS_DEMO_PASSWORD as GitHub Actions repository secrets before running the broker-account tester."
+            throw "Add EXNESS_DEMO_LOGIN and EXNESS_DEMO_PASSWORD as GitHub Actions repository secrets."
           }
-          $server = "Exness-MT5Trial10"
-          $config = Join-Path $env:RUNNER_TEMP "exness-login.ini"
-          @"
-          [Common]
-          Login=$($env:EXNESS_DEMO_LOGIN)
-          Password=$($env:EXNESS_DEMO_PASSWORD)
-          Server=$server
-          KeepPrivate=0
-          ProxyEnable=0
-          "@ | Set-Content -Path $config -Encoding ascii
-          $p = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList "/portable /config:$config" -PassThru
-          $deadline = (Get-Date).AddMinutes(2)
-          $authorized = $false
-          while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            $logDir = Join-Path $env:MT5_ROOT "Logs"
-            if (Test-Path $logDir) {
-              $logs = Get-ChildItem $logDir -Filter "*.log" | Sort-Object LastWriteTime -Descending
-              foreach ($file in $logs) {
-                $body = Get-Content $file.FullName -Raw -ErrorAction SilentlyContinue
-                if ($body -match "authorized on $([regex]::Escape($server))|authorization on $([regex]::Escape($server)).*successful") {
-                  $authorized = $true
-                  break
-                }
-                if ($body -match "authorization failed|invalid account|authorization on .* failed") {
-                  Write-Host "MT5 reported an account authorization failure; credential values are intentionally not printed."
-                  throw "Exness demo account authentication failed. Check the repository secrets and exact server."
-                }
-              }
-            }
-            if ($authorized) { break }
-            if (!(Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { break }
-          }
-          if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
-            Stop-Process -Id $p.Id -Force
-          }
-          if (!$authorized) {
-            throw "Could not confirm Exness demo authorization within two minutes. Review the uploaded terminal log without sharing credentials."
-          }
-          Write-Host "Exness demo account authorization confirmed for server $server."
-
-      - name: Run first M5 EMA pullback Strategy Tester smoke test
-        shell: powershell
-        env:
-          EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
-        run: |
           $reportDir = Join-Path $env:MT5_ROOT "reports"
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
           $report = "reports\ema-pullback-smoke.htm"
           $config = Join-Path $env:RUNNER_TEMP "tester.ini"
           @"
+          [Common]
+          Login=$($env:EXNESS_DEMO_LOGIN)
+          Password=$($env:EXNESS_DEMO_PASSWORD)
+          Server=Exness-MT5Trial10
+          KeepPrivate=0
+          ProxyEnable=0
+
           [Tester]
           Login=$($env:EXNESS_DEMO_LOGIN)
           Expert=AISmartTraderGoldScalper
