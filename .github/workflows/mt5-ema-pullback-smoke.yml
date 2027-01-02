@@ -1,0 +1,185 @@
+name: MT5 EMA Pullback Strategy Tester Smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mt5-continuous-gold-scalper-20270102
+    paths:
+      - ".github/workflows/mt5-ema-pullback-smoke.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tester-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Download validated Dukascopy M1 history
+        uses: actions/download-artifact@v4
+        with:
+          name: dukascopy-xauusd-m1-1
+          path: mt5/data
+          run-id: 53283641912
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download compiled EA and importer
+        uses: actions/download-artifact@v4
+        with:
+          name: mt5-ea-compile-14
+          path: build-artifact
+          run-id: 53290287580
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install and initialize official MetaTrader 5
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
+          Invoke-WebRequest -Uri "https://download.terminal.free/cdn/web/metaquotes.ltd/mt5/mt5setup.exe" -OutFile $installer
+          $signature = Get-AuthenticodeSignature -FilePath $installer
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "MetaQuotes") {
+            throw "MT5 installer signature verification failed."
+          }
+          $process = Start-Process -FilePath $installer -ArgumentList "/auto" -Wait -PassThru
+          $root = Join-Path $env:ProgramFiles "MetaTrader 5"
+          $terminal = Join-Path $root "terminal64.exe"
+          $editor = Join-Path $root "MetaEditor64.exe"
+          if (!(Test-Path $terminal) -or !(Test-Path $editor)) { throw "MT5 terminal or MetaEditor missing." }
+          $firstRun = Start-Process -FilePath $terminal -ArgumentList "/portable" -PassThru
+          Start-Sleep -Seconds 25
+          if (Get-Process -Id $firstRun.Id -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $firstRun.Id -Force
+          }
+          "MT5_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_TERMINAL=$terminal" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_EDITOR=$editor" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install EA, importer, history and fixed comparison preset
+        shell: powershell
+        run: |
+          $experts = Join-Path $env:MT5_ROOT "MQL5/Experts"
+          $scripts = Join-Path $env:MT5_ROOT "MQL5/Scripts"
+          $files = Join-Path $env:MT5_ROOT "MQL5/Files"
+          $presets = Join-Path $env:MT5_ROOT "MQL5/Profiles/Tester"
+          New-Item -ItemType Directory -Force -Path $experts,$scripts,$files,$presets | Out-Null
+          Copy-Item "build-artifact/mt5/build/AISmartTraderGoldScalper.ex5" (Join-Path $experts "AISmartTraderGoldScalper.ex5") -Force
+          Copy-Item "mt5/Scripts/ImportDukascopyM1CustomSymbol.mq5" (Join-Path $scripts "ImportDukascopyM1CustomSymbol.mq5") -Force
+          Copy-Item "mt5/data/dukascopy_xauusd_m1.csv" (Join-Path $files "dukascopy_xauusd_m1.csv") -Force
+          Copy-Item "mt5/Profiles/Tester/EMA-Pullback.set" (Join-Path $presets "EMA-Pullback.set") -Force
+          $importer = Join-Path $scripts "ImportDukascopyM1CustomSymbol.mq5"
+          $compileLog = [System.IO.Path]::ChangeExtension($importer, ".log")
+          Start-Process -FilePath $env:MT5_EDITOR -ArgumentList "/compile:`"$importer`" /log" -WorkingDirectory $env:MT5_ROOT -Wait | Out-Null
+          if (!(Test-Path $compileLog)) { throw "Importer compile log missing." }
+          $compileText = Get-Content $compileLog -Raw
+          if ($compileText -notmatch "0 errors" -or $compileText -notmatch "0 warnings") {
+            Get-Content $compileLog
+            throw "Importer compile failed."
+          }
+          if (!(Test-Path (Join-Path $scripts "ImportDukascopyM1CustomSymbol.ex5"))) {
+            throw "Importer EX5 missing."
+          }
+          if (!(Test-Path (Join-Path $experts "AISmartTraderGoldScalper.ex5"))) {
+            throw "Compiled EA EX5 missing."
+          }
+
+      - name: Import custom XAUUSD M1 history
+        shell: powershell
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP "import.ini"
+          @"
+          [StartUp]
+          Script=ImportDukascopyM1CustomSymbol
+          "@ | Set-Content -Path $config -Encoding ascii
+          $p = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList "/portable /config:$config" -PassThru
+          $deadline = (Get-Date).AddMinutes(5)
+          $success = $false
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            $log = Join-Path $env:MT5_ROOT "MQL5/Logs"
+            if (Test-Path $log) {
+              $files = Get-ChildItem $log -Filter "*.log" | Sort-Object LastWriteTime -Descending
+              foreach ($f in $files) {
+                $body = Get-Content $f.FullName -Raw -ErrorAction SilentlyContinue
+                if ($body -match "IMPORT SUCCESS: symbol=XAUUSD\.DUKA M1 bars=86454") {
+                  Write-Host ($body | Select-String -Pattern "IMPORT SUCCESS" | ForEach-Object { $_.Line })
+                  $success = $true
+                  break
+                }
+                if ($body -match "Import aborted|CustomRatesUpdate incomplete|Could not open CSV|Insufficient M1 history") {
+                  Write-Host $body
+                  throw "M1 custom-symbol import failed."
+                }
+              }
+            }
+            if ($success) { break }
+            if (!(Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { break }
+          }
+          if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $p.Id -Force
+          }
+          if (!$success) { throw "Expected 86,454-bar import confirmation was not found." }
+
+      - name: Run first M5 EMA pullback Strategy Tester smoke test
+        shell: powershell
+        run: |
+          $reportDir = Join-Path $env:MT5_ROOT "reports"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $report = "reports\ema-pullback-smoke.htm"
+          $config = Join-Path $env:RUNNER_TEMP "tester.ini"
+          @"
+          [Tester]
+          Expert=AISmartTraderGoldScalper
+          ExpertParameters=EMA-Pullback.set
+          Symbol=XAUUSD.DUKA
+          Period=M5
+          Model=0
+          Optimization=0
+          ExecutionMode=0
+          FromDate=2026.10.05
+          ToDate=2026.12.30
+          Deposit=10000
+          Currency=USD
+          Leverage=1:100
+          UseCloud=0
+          Visual=0
+          Report=$report
+          ReplaceReport=1
+          ShutdownTerminal=1
+          "@ | Set-Content -Path $config -Encoding ascii
+          $p = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList "/portable /config:$config" -PassThru
+          $deadline = (Get-Date).AddMinutes(25)
+          while ((Get-Date) -lt $deadline -and (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) {
+            Start-Sleep -Seconds 10
+          }
+          if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $p.Id -Force
+            throw "Strategy Tester exceeded 25-minute smoke-test limit."
+          }
+          $reportPath = Join-Path $env:MT5_ROOT $report
+          if (!(Test-Path $reportPath)) {
+            Get-ChildItem (Join-Path $env:MT5_ROOT "Tester") -Recurse -File -ErrorAction SilentlyContinue |
+              Select-Object FullName,Length | Format-Table -AutoSize
+            throw "Strategy Tester report was not created."
+          }
+          if ((Get-Item $reportPath).Length -lt 500) { throw "Strategy Tester report is unexpectedly small." }
+          $html = Get-Content $reportPath -Raw
+          $html | Select-String -Pattern "Total Net Profit|Total Trades|Profit Factor|Expected Payoff|Equity Drawdown" -AllMatches
+          Write-Host "EMA pullback Strategy Tester smoke run completed; report size=$((Get-Item $reportPath).Length) bytes."
+
+      - name: Upload Strategy Tester report and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt5-ema-pullback-smoke-${{ github.run_number }}
+          path: |
+            C:/Program Files/MetaTrader 5/reports/
+            C:/Program Files/MetaTrader 5/MQL5/Logs/
+            C:/Program Files/MetaTrader 5/Logs/
+            C:/Program Files/MetaTrader 5/Tester/
+          if-no-files-found: warn
+          retention-days: 14
