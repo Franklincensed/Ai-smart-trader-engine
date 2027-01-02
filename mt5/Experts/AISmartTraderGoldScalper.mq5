@@ -3,7 +3,7 @@
 //| Initial EA foundation: demo-first, XAUUSD-only, closed-bar logic  |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "0.110"
+#property version   "1.000"
 #property description "AI SMART TRADER Gold-only continuous scalper foundation"
 
 // Native MqlTradeRequest execution avoids an external Standard Library dependency.
