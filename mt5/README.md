@@ -30,7 +30,7 @@ The EA now calculates position volume from stop distance and an adaptive risk pe
 - Maximum adaptive risk: 0.35%.
 - One recent losing exit: risk reduced to 75% of base.
 - Two or three consecutive losing exit deals: risk reduced to at most 50% of base (with a 0.10% floor).
-- Four consecutive losing exit deals: new entries paused.
+- Four consecutive losing exit deals: new entries paused until the next broker day; risk remains reduced to 25% of base for the first eligible session after the pause.
 - A 2% drawdown from the tracked equity peak reduces risk to at most 50% of base.
 - A 5% drawdown from that peak blocks new entries.
 - Risk can increase to at most 0.35% only after at least ten recent closed exit deals, positive net results, recent profit factor at or above 1.50, no current loss streak, and less than 0.5% drawdown from the tracked peak.
