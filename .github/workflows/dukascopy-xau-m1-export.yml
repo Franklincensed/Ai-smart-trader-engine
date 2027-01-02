@@ -1,0 +1,58 @@
+name: Dukascopy XAUUSD M1 History Export
+
+on:
+  workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: "Completed history window (30 to 180 days)"
+        required: true
+        default: "90"
+        type: string
+      spread_points:
+        description: "Fixed synthetic spread scenario in MT5 points (not measured Exness spread)"
+        required: true
+        default: "35"
+        type: string
+  push:
+    branches:
+      - mt5-continuous-gold-scalper-20270102
+    paths:
+      - "scripts/download-dukascopy-xau-m1.js"
+      - ".github/workflows/dukascopy-xau-m1-export.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Dukascopy downloader
+        shell: pwsh
+        run: npm install --no-save dukascopy-node
+
+      - name: Download and validate completed XAUUSD M1 history
+        shell: pwsh
+        env:
+          DUKASCOPY_LOOKBACK_DAYS: ${{ inputs.lookback_days || '90' }}
+          DUKASCOPY_TEST_SPREAD_POINTS: ${{ inputs.spread_points || '35' }}
+        run: node scripts/download-dukascopy-xau-m1.js
+
+      - name: Upload M1 history and provenance manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-xauusd-m1-${{ github.run_number }}
+          path: |
+            mt5/data/dukascopy_xauusd_m1.csv
+            mt5/data/manifest.json
+          if-no-files-found: error
+          retention-days: 14
