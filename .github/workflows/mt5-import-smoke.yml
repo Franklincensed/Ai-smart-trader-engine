@@ -2,6 +2,12 @@ name: MT5 Dukascopy Import Smoke Test
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - mt5-continuous-gold-scalper-20270102
+    paths:
+      - ".github/workflows/mt5-import-smoke.yml"
+      - "mt5/Scripts/ImportDukascopyM1CustomSymbol.mq5"
 
 permissions:
   contents: read
