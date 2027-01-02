@@ -6,7 +6,6 @@ on:
     branches:
       - mt5-continuous-gold-scalper-20270102
     paths:
-      - "mt5/Experts/**"
       - ".github/workflows/mt5-ea-compile.yml"
 
 permissions:
