@@ -47,7 +47,7 @@ jobs:
             $installDir,
             (Join-Path $env:ProgramFiles "MetaTrader 5"),
             (Join-Path $env:ProgramFiles "MetaTrader 5 Terminal"),
-            (Join-Path $env:ProgramFiles(x86) "MetaTrader 5"),
+            (Join-Path ${env:ProgramFiles(x86)} "MetaTrader 5"),
             (Join-Path $env:LOCALAPPDATA "Programs/MetaTrader 5")
           )
           $editor = $null
