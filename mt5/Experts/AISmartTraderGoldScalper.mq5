@@ -501,7 +501,7 @@ double GetAdaptiveRiskPercent()
          if(result < 0.0)
             consecutiveLosses++;
          else if(result > 0.0)
-            countingLosses=false;
+            countingLossStreak=false;
       }
       sampleCount++;
    }
