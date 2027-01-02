@@ -40,11 +40,14 @@ jobs:
         shell: powershell
         run: |
           $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
-          $process = Start-Process -FilePath $installer -ArgumentList "/auto" -Wait -PassThru
-          Write-Host "Installer exit code: $($process.ExitCode) (verify installed binaries independently)"
+          $installDir = "C:\\MT5"
+          $process = Start-Process -FilePath $installer -ArgumentList @("/auto", "/path:$installDir") -Wait -PassThru
+          Write-Host "Installer exit code: $($process.ExitCode). Checking all expected locations because the bootstrapper may return a non-zero code after launching or updating the terminal."
           $roots = @(
+            $installDir,
             (Join-Path $env:ProgramFiles "MetaTrader 5"),
             (Join-Path $env:ProgramFiles "MetaTrader 5 Terminal"),
+            (Join-Path $env:ProgramFiles(x86) "MetaTrader 5"),
             (Join-Path $env:LOCALAPPDATA "Programs/MetaTrader 5")
           )
           $editor = $null
