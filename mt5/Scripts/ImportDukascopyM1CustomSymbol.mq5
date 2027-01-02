@@ -29,7 +29,8 @@ void OnStart()
       return;
    }
 
-   if(!SymbolExist(InpCustomSymbol))
+   bool symbolCustom=false;
+   if(!SymbolExist(InpCustomSymbol,symbolCustom))
    {
       if(!CustomSymbolCreate(InpCustomSymbol,""))
       {
@@ -123,7 +124,7 @@ void OnStart()
       return;
    }
 
-   int updated=CustomRatesUpdate(InpCustomSymbol,PERIOD_M1,rates);
+   int updated=CustomRatesUpdate(InpCustomSymbol,rates,WHOLE_ARRAY);
    if(updated!=rows)
    {
       Print("CustomRatesUpdate incomplete. expected=",rows,
