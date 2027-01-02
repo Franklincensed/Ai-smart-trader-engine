@@ -15,7 +15,7 @@ permissions:
 jobs:
   compile:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -34,55 +34,67 @@ jobs:
           }
           Write-Host "Verified installer signer: $($signature.SignerCertificate.Subject)"
 
-      - name: Install MetaTrader 5 silently
+      - name: Install and initialize MetaTrader 5
         shell: powershell
         run: |
           $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
           $process = Start-Process -FilePath $installer -ArgumentList "/auto" -Wait -PassThru
-          Write-Host "Installer exit code: $($process.ExitCode)"
-          $candidates = @(
+          Write-Host "Installer exit code: $($process.ExitCode) (the installed binaries are checked independently)"
+          $roots = @(
             (Join-Path $env:ProgramFiles "MetaTrader 5"),
             (Join-Path $env:ProgramFiles "MetaTrader 5 Terminal"),
             (Join-Path $env:LOCALAPPDATA "Programs/MetaTrader 5")
           )
           $editor = $null
-          foreach ($candidate in $candidates) {
-            if (Test-Path $candidate) {
-              $editor = Get-ChildItem -Path $candidate -Filter "metaeditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($editor) { break }
+          $terminal = $null
+          foreach ($root in $roots) {
+            if (Test-Path $root) {
+              if (!$editor) { $editor = Get-ChildItem -Path $root -Filter "metaeditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 }
+              if (!$terminal) { $terminal = Get-ChildItem -Path $root -Filter "terminal64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 }
             }
           }
-          if (!$editor) {
-            Write-Host "Candidate install directories:"
-            foreach ($candidate in $candidates) {
-              Write-Host "$candidate exists: $(Test-Path $candidate)"
-              if (Test-Path $candidate) { Get-ChildItem -Path $candidate -Force | Select-Object -First 20 | Format-Table FullName }
+          if (!$editor -or !$terminal) {
+            foreach ($root in $roots) {
+              Write-Host "Install root $root exists: $(Test-Path $root)"
+              if (Test-Path $root) { Get-ChildItem -Path $root -Force | Select-Object -First 30 | Format-Table FullName }
             }
-            throw "MetaEditor 64-bit was not found after unattended installation."
+            throw "MetaEditor or terminal64.exe was not found after installation."
           }
-          $installDir = $editor.Directory.FullName
-          if (!(Test-Path (Join-Path $installDir "MQL5"))) {
-            throw "Expected MQL5 data folder was not found under $installDir."
+          # First launch creates the per-terminal MQL5 data directory and built-in Include files.
+          $firstRun = Start-Process -FilePath $terminal.FullName -PassThru
+          Start-Sleep -Seconds 20
+          $terminalProcess = Get-Process -Id $firstRun.Id -ErrorAction SilentlyContinue
+          if ($terminalProcess) { Stop-Process -Id $firstRun.Id -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 3
+          $include = Join-Path $env:APPDATA "MetaQuotes/Terminal"
+          $tradeInclude = Get-ChildItem -Path $include -Filter "Trade.mqh" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "\\\\MQL5\\Include\\Trade\\Trade.mqh$" } | Select-Object -First 1
+          if (!$tradeInclude) {
+            Write-Host "MetaQuotes data directory contents:"
+            if (Test-Path $include) { Get-ChildItem -Path $include -Force | Select-Object FullName }
+            throw "MT5 did not initialize the standard MQL5 Trade include directory."
           }
+          $dataDir = Split-Path (Split-Path (Split-Path $tradeInclude.FullName -Parent) -Parent) -Parent
+          $experts = Join-Path $dataDir "MQL5/Experts"
+          New-Item -ItemType Directory -Force -Path $experts | Out-Null
           "METAEDITOR_PATH=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "MT5_INSTALL_DIR=$installDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_DATA_DIR=$dataDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_EXPERTS_DIR=$experts" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "MetaEditor: $($editor.FullName)"
+          Write-Host "MT5 data directory: $dataDir"
 
       - name: Compile Gold Scalper EA
         shell: powershell
         run: |
           $source = Join-Path $env:GITHUB_WORKSPACE "mt5/Experts/AISmartTraderGoldScalper.mq5"
-          $experts = Join-Path $env:MT5_INSTALL_DIR "MQL5/Experts"
-          $target = Join-Path $experts "AISmartTraderGoldScalper.mq5"
-          New-Item -ItemType Directory -Force -Path $experts | Out-Null
+          $target = Join-Path $env:MT5_EXPERTS_DIR "AISmartTraderGoldScalper.mq5"
           Copy-Item $source $target -Force
           $log = [System.IO.Path]::ChangeExtension($target, ".log")
           $args = "/compile:`"$target`" /log"
-          $compiler = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList $args -WorkingDirectory $env:MT5_INSTALL_DIR -Wait -PassThru
+          $compiler = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList $args -WorkingDirectory $env:MT5_DATA_DIR -Wait -PassThru
           Start-Sleep -Seconds 2
           if (!(Test-Path $log)) {
             Write-Host "MetaEditor exit code: $($compiler.ExitCode)"
-            Write-Host "Files beside EA source:"
-            Get-ChildItem -Path $experts -Force | Select-Object Name, Length
+            Get-ChildItem -Path $env:MT5_EXPERTS_DIR -Force | Select-Object Name, Length
             throw "MetaEditor did not produce the expected .log file."
           }
           Get-Content $log
@@ -90,7 +102,7 @@ jobs:
           if ($logText -notmatch "0 errors" -or $logText -notmatch "0 warnings") {
             throw "EA compilation did not finish with zero errors and zero warnings."
           }
-          $compiled = Join-Path $experts "AISmartTraderGoldScalper.ex5"
+          $compiled = [System.IO.Path]::ChangeExtension($target, ".ex5")
           if (!(Test-Path $compiled)) {
             throw "Compiler log indicates success but the EX5 output is missing."
           }
