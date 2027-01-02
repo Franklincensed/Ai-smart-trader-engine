@@ -1,0 +1,124 @@
+name: MT5 Dukascopy Import Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  import-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Download validated M1 history artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dukascopy-xauusd-m1-1
+          path: mt5/data
+          run-id: 53283641912
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install and initialize official MetaTrader 5
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
+          Invoke-WebRequest -Uri "https://download.terminal.free/cdn/web/metaquotes.ltd/mt5/mt5setup.exe" -OutFile $installer
+          $signature = Get-AuthenticodeSignature -FilePath $installer
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "MetaQuotes") {
+            throw "MT5 installer signature verification failed."
+          }
+          $process = Start-Process -FilePath $installer -ArgumentList "/auto" -Wait -PassThru
+          $root = Join-Path $env:ProgramFiles "MetaTrader 5"
+          $terminal = Join-Path $root "terminal64.exe"
+          $editor = Join-Path $root "MetaEditor64.exe"
+          if (!(Test-Path $terminal) -or !(Test-Path $editor)) { throw "MT5 terminal or MetaEditor missing." }
+          $firstRun = Start-Process -FilePath $terminal -ArgumentList "/portable" -PassThru
+          Start-Sleep -Seconds 25
+          if (Get-Process -Id $firstRun.Id -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $firstRun.Id -Force
+          }
+          "MT5_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_TERMINAL=$terminal" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_EDITOR=$editor" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Compile importer and prepare isolated custom symbol
+        shell: powershell
+        run: |
+          $scriptDir = Join-Path $env:MT5_ROOT "MQL5/Scripts"
+          $filesDir = Join-Path $env:MT5_ROOT "MQL5/Files"
+          New-Item -ItemType Directory -Force -Path $scriptDir,$filesDir | Out-Null
+          Copy-Item "mt5/Scripts/ImportDukascopyM1CustomSymbol.mq5" (Join-Path $scriptDir "ImportDukascopyM1CustomSymbol.mq5") -Force
+          Copy-Item "mt5/data/dukascopy_xauusd_m1.csv" (Join-Path $filesDir "dukascopy_xauusd_m1.csv") -Force
+          $target = Join-Path $scriptDir "ImportDukascopyM1CustomSymbol.mq5"
+          $log = [System.IO.Path]::ChangeExtension($target, ".log")
+          $args = "/compile:`"$target`" /log"
+          Start-Process -FilePath $env:MT5_EDITOR -ArgumentList $args -WorkingDirectory $env:MT5_ROOT -Wait | Out-Null
+          if (!(Test-Path $log)) { throw "Importer compile log missing." }
+          Get-Content $log
+          $compileText = Get-Content $log -Raw
+          if ($compileText -notmatch "0 errors" -or $compileText -notmatch "0 warnings") {
+            throw "Importer compile was not clean."
+          }
+          $scriptEx5 = [System.IO.Path]::ChangeExtension($target, ".ex5")
+          if (!(Test-Path $scriptEx5)) { throw "Importer EX5 missing." }
+
+      - name: Run importer in portable terminal and verify history import
+        shell: powershell
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP "import-smoke.ini"
+          @"
+          [StartUp]
+          Script=ImportDukascopyM1CustomSymbol
+          Symbol=XAUUSD.DUKA
+          Period=M1
+          "@ | Set-Content -Path $config -Encoding ascii
+          $terminalProcess = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList "/portable /config:$config" -PassThru
+          $deadline = (Get-Date).AddMinutes(4)
+          $success = $false
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            $logs = @()
+            $expertsDir = Join-Path $env:MT5_ROOT "MQL5/Logs"
+            $terminalLogs = Join-Path $env:MT5_ROOT "Logs"
+            foreach ($dir in @($expertsDir,$terminalLogs)) {
+              if (Test-Path $dir) {
+                $logs += Get-ChildItem $dir -Filter "*.log" -ErrorAction SilentlyContinue |
+                  Sort-Object LastWriteTime -Descending | Select-Object -First 2
+              }
+            }
+            foreach ($file in $logs) {
+              $content = Get-Content $file.FullName -Raw -ErrorAction SilentlyContinue
+              if ($content -match "IMPORT SUCCESS") { $success = $true; Write-Host $content; break }
+              if ($content -match "Import aborted|CustomRatesUpdate incomplete|Could not open CSV|Insufficient M1 history") {
+                Write-Host $content
+                throw "Importer reported a runtime failure."
+              }
+            }
+            if ($success) { break }
+            if (!(Get-Process -Id $terminalProcess.Id -ErrorAction SilentlyContinue)) { break }
+          }
+          if (Get-Process -Id $terminalProcess.Id -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $terminalProcess.Id -Force
+          }
+          if (!$success) {
+            Get-ChildItem (Join-Path $env:MT5_ROOT "MQL5/Logs") -ErrorAction SilentlyContinue
+            Get-ChildItem (Join-Path $env:MT5_ROOT "Logs") -ErrorAction SilentlyContinue
+            throw "No IMPORT SUCCESS record found within four minutes."
+          }
+          Write-Host "Custom symbol history import smoke test passed."
+
+      - name: Upload import diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt5-import-smoke-${{ github.run_number }}
+          path: |
+            C:/Program Files/MetaTrader 5/MQL5/Logs/
+            C:/Program Files/MetaTrader 5/Logs/
+          if-no-files-found: warn
+          retention-days: 14
