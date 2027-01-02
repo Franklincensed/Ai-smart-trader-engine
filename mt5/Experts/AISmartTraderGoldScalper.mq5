@@ -3,7 +3,7 @@
 //| Initial EA foundation: demo-first, XAUUSD-only, closed-bar logic  |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "0.10"
+#property version   "0.11"
 #property description "AI SMART TRADER Gold-only continuous scalper foundation"
 
 #include <Trade/Trade.mqh>
@@ -34,7 +34,7 @@ input ENUM_TIMEFRAMES InpTriggerTimeframe = PERIOD_M1;
 input int    InpTriggerEMA             = 9;
 input double InpM1MinBodyRatio         = 0.35;
 input double InpM1MaxExtensionATR      = 0.65;
-input int    InpM1SetupExpiryBars      = 5;
+input int    InpM1SetupExpiryBars      = 4;
 input int    InpFastEMA                = 9;
 input int    InpPullbackEMA            = 21;
 input int    InpTrendEMA               = 50;
@@ -99,7 +99,7 @@ int OnInit()
       InpMaxPositions < 1 || InpMaxSpreadPoints < 1 ||
       InpATRStopMultiplier <= 0.0 || InpRewardRisk <= 0.0 ||
       InpTriggerEMA < 2 || InpM1MinBodyRatio <= 0.0 || InpM1MinBodyRatio > 1.0 ||
-      InpM1MaxExtensionATR <= 0.0 || InpM1SetupExpiryBars < 1 || InpM1SetupExpiryBars > 5)
+      InpM1MaxExtensionATR <= 0.0 || InpM1SetupExpiryBars < 1 || InpM1SetupExpiryBars > 4)
    {
       Print("AI SMART TRADER: invalid risk or execution inputs.");
       return INIT_PARAMETERS_INCORRECT;
