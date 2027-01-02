@@ -544,78 +544,179 @@ double GetAdaptiveRiskPercent()
 }
 
 //+------------------------------------------------------------------+
+int GetVolumeDigits(double step)
+{
+   for(int digits=0; digits<=8; ++digits)
+      if(MathAbs(step-NormalizeDouble(step,digits)) < 0.000000001)
+         return digits;
+   return 8;
+}
+
+double AlignPriceToTick(double price, bool roundUp)
+{
+   double tickSize=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
+   if(tickSize<=0.0)
+      tickSize=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
+   if(tickSize<=0.0)
+      return 0.0;
+
+   double units=price/tickSize;
+   double aligned=(roundUp ? MathCeil(units-1e-10) : MathFloor(units+1e-10))*tickSize;
+   return NormalizeDouble(aligned,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS));
+}
+
+bool IsTradeRetcodeSuccessful()
+{
+   uint code=trade.ResultRetcode();
+   return (code==TRADE_RETCODE_DONE ||
+           code==TRADE_RETCODE_DONE_PARTIAL ||
+           code==TRADE_RETCODE_PLACED);
+}
+
+//+------------------------------------------------------------------+
 void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal)
 {
    MqlTick tick;
    double atr[];
-   ArraySetAsSeries(atr, true);
+   ArraySetAsSeries(atr,true);
 
-   if(!SymbolInfoTick(_Symbol, tick) || CopyBuffer(atrHandle, 0, 0, 2, atr) < 2)
+   if(!SymbolInfoTick(_Symbol,tick) ||
+      CopyBuffer(atrHandle,0,0,2,atr)<2 ||
+      tick.ask<=0.0 || tick.bid<=0.0 || tick.ask<tick.bid)
       return;
 
-   double entry = (signal == SCALP_BUY ? tick.ask : tick.bid);
-   double stopDistance = atr[1] * InpATRStopMultiplier;
-   if(stopDistance <= 0.0)
+   if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) ||
+      !MQLInfoInteger(MQL_TRADE_ALLOWED) ||
+      !AccountInfoInteger(ACCOUNT_TRADE_ALLOWED))
+   {
+      Print("AI SMART TRADER: terminal, EA or account trading permission is disabled.");
+      return;
+   }
+
+   ENUM_SYMBOL_TRADE_MODE symbolMode=
+      (ENUM_SYMBOL_TRADE_MODE)SymbolInfoInteger(_Symbol,SYMBOL_TRADE_MODE);
+   if(symbolMode==SYMBOL_TRADE_MODE_DISABLED ||
+      (signal==SCALP_BUY && symbolMode==SYMBOL_TRADE_MODE_SHORTONLY) ||
+      (signal==SCALP_SELL && symbolMode==SYMBOL_TRADE_MODE_LONGONLY) ||
+      symbolMode==SYMBOL_TRADE_MODE_CLOSEONLY)
+   {
+      Print("AI SMART TRADER: broker symbol trade mode does not allow this entry.");
+      return;
+   }
+
+   double entry=(signal==SCALP_BUY ? tick.ask : tick.bid);
+   double stopDistance=atr[1]*InpATRStopMultiplier;
+   if(stopDistance<=0.0 || atr[1]<=0.0)
       return;
 
-   double sl = (signal == SCALP_BUY ? entry - stopDistance : entry + stopDistance);
-   double tpDistance = stopDistance * InpRewardRisk;
-   double tp = (signal == SCALP_BUY ? entry + tpDistance : entry - tpDistance);
+   double rawSL=(signal==SCALP_BUY ? entry-stopDistance : entry+stopDistance);
+   double rawTPDistance=stopDistance*InpRewardRisk;
+   double rawTP=(signal==SCALP_BUY ? entry+rawTPDistance : entry-rawTPDistance);
 
-   int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
-   sl = NormalizeDouble(sl, digits);
-   tp = NormalizeDouble(tp, digits);
-
-   double minStop = (double)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) *
-                    SymbolInfoDouble(_Symbol, SYMBOL_POINT);
-   if(MathAbs(entry - sl) < minStop || MathAbs(tp - entry) < minStop)
+   // Align protective prices to the broker's tradable tick grid.
+   double sl=(signal==SCALP_BUY ? AlignPriceToTick(rawSL,false) : AlignPriceToTick(rawSL,true));
+   double tp=(signal==SCALP_BUY ? AlignPriceToTick(rawTP,true) : AlignPriceToTick(rawTP,false));
+   if(sl<=0.0 || tp<=0.0)
       return;
 
-   double oneLotLoss = 0.0;
-   ENUM_ORDER_TYPE orderType = (signal == SCALP_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
-   if(!OrderCalcProfit(orderType, _Symbol, 1.0, entry, sl, oneLotLoss))
+   double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
+   long stopsLevel=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
+   long freezeLevel=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL);
+   double minDistance=(double)MathMax(stopsLevel,freezeLevel)*point;
+   if(point<=0.0 ||
+      (signal==SCALP_BUY && (sl>=entry || tp<=entry ||
+                            entry-sl<minDistance || tp-entry<minDistance)) ||
+      (signal==SCALP_SELL && (sl<=entry || tp>=entry ||
+                             sl-entry<minDistance || entry-tp<minDistance)))
+   {
+      Print("AI SMART TRADER: SL/TP violates broker stop or freeze distance.");
+      return;
+   }
+
+   ENUM_ORDER_TYPE orderType=(signal==SCALP_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+   double oneLotLoss=0.0;
+   if(!OrderCalcProfit(orderType,_Symbol,1.0,entry,sl,oneLotLoss))
+   {
+      Print("AI SMART TRADER: unable to calculate one-lot stop loss. Error=",GetLastError());
+      return;
+   }
+   oneLotLoss=MathAbs(oneLotLoss);
+   if(oneLotLoss<=0.0)
       return;
 
-   oneLotLoss = MathAbs(oneLotLoss);
-   if(oneLotLoss <= 0.0)
-      return;
-
-   double effectiveRiskPercent = GetAdaptiveRiskPercent();
-   if(effectiveRiskPercent <= 0.0)
+   double effectiveRiskPercent=GetAdaptiveRiskPercent();
+   if(effectiveRiskPercent<=0.0)
    {
       Print("AI SMART TRADER: adaptive risk manager blocked this entry.");
       return;
    }
-   double riskMoney = AccountInfoDouble(ACCOUNT_EQUITY) * effectiveRiskPercent / 100.0;
-   double rawVolume = riskMoney / oneLotLoss;
-   double minVolume = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
-   double maxVolume = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
-   double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
 
-   if(step <= 0.0 || rawVolume < minVolume)
+   double equity=AccountInfoDouble(ACCOUNT_EQUITY);
+   double riskMoney=equity*effectiveRiskPercent/100.0;
+   double rawVolume=riskMoney/oneLotLoss;
+   double minVolume=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN);
+   double maxVolume=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX);
+   double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(equity<=0.0 || minVolume<=0.0 || maxVolume<minVolume || step<=0.0 ||
+      rawVolume<minVolume)
    {
-      Print("AI SMART TRADER: calculated volume is below broker minimum; trade skipped.");
+      Print("AI SMART TRADER: risk-sized volume is below broker minimum or symbol volume data is invalid.");
       return;
    }
 
-   double volume = MathMin(maxVolume, MathFloor(rawVolume / step) * step);
-   int volumeDigits = 2;
-   if(step < 0.01) volumeDigits = 3;
-   if(step < 0.001) volumeDigits = 4;
-   volume = NormalizeDouble(volume, volumeDigits);
+   // Always round volume down; never exceed the risk-derived size.
+   double volume=MathFloor((rawVolume+1e-12)/step)*step;
+   volume=MathMin(volume,maxVolume);
+   volume=NormalizeDouble(volume,GetVolumeDigits(step));
+   if(volume<minVolume || volume>maxVolume)
+   {
+      Print("AI SMART TRADER: normalized volume is outside broker limits.");
+      return;
+   }
 
-   bool sent = false;
-   if(signal == SCALP_BUY)
-      sent = trade.Buy(volume, _Symbol, 0.0, sl, tp, "AI Smart Trader EMA pullback");
-   else
-      sent = trade.Sell(volume, _Symbol, 0.0, sl, tp, "AI Smart Trader EMA pullback");
+   double requiredMargin=0.0;
+   if(!OrderCalcMargin(orderType,_Symbol,volume,entry,requiredMargin) ||
+      requiredMargin<=0.0)
+   {
+      Print("AI SMART TRADER: margin calculation failed. Error=",GetLastError());
+      return;
+   }
 
-   if(!sent)
-      Print("AI SMART TRADER: order failed. Retcode=", trade.ResultRetcode(),
-            " ", trade.ResultRetcodeDescription());
+   double freeMargin=AccountInfoDouble(ACCOUNT_MARGIN_FREE);
+   // Keep a 10% free-margin reserve after the estimated order margin.
+   if(freeMargin<=0.0 || requiredMargin>freeMargin*0.90)
+   {
+      Print("AI SMART TRADER: insufficient free margin with safety reserve. Required=",
+            DoubleToString(requiredMargin,2)," Free=",DoubleToString(freeMargin,2));
+      return;
+   }
+
+   trade.SetExpertMagicNumber(InpMagicNumber);
+   trade.SetDeviationInPoints(20);
+   if(!trade.SetTypeFillingBySymbol(_Symbol))
+   {
+      Print("AI SMART TRADER: could not select broker-supported filling mode.");
+      return;
+   }
+
+   bool sent=false;
+   if(signal==SCALP_BUY)
+      sent=trade.Buy(volume,_Symbol,0.0,sl,tp,"AI Smart Trader EMA pullback");
    else
-      Print("AI SMART TRADER: order submitted. Volume=", volume,
-            " effective risk=", DoubleToString(effectiveRiskPercent, 3),
-            "% SL=", sl, " TP=", tp);
+      sent=trade.Sell(volume,_Symbol,0.0,sl,tp,"AI Smart Trader EMA pullback");
+
+   uint retcode=trade.ResultRetcode();
+   if(!sent || !IsTradeRetcodeSuccessful())
+   {
+      Print("AI SMART TRADER: order not confirmed. Bool=",sent,
+            " Retcode=",retcode," ",trade.ResultRetcodeDescription(),
+            " LastError=",GetLastError());
+      return;
+   }
+
+   Print("AI SMART TRADER: broker accepted order request. Volume=",volume,
+         " Risk=",DoubleToString(effectiveRiskPercent,3),
+         "% Margin=",DoubleToString(requiredMargin,2),
+         " SL=",sl," TP=",tp," Retcode=",retcode);
 }
 //+------------------------------------------------------------------+
