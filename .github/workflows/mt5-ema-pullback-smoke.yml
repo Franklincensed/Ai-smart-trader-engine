@@ -138,82 +138,15 @@ jobs:
           }
           if (!$success) { throw "Expected 86,454-bar import confirmation was not found." }
 
-      - name: Verify Exness demo connection before starting Strategy Tester
-        shell: powershell
-        env:
-          EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
-          EXNESS_DEMO_PASSWORD: ${{ secrets.EXNESS_DEMO_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_LOGIN) -or
-              [string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_PASSWORD)) {
-            throw "Exness demo credentials are missing from repository secrets."
-          }
-          $config = Join-Path $env:RUNNER_TEMP "preflight.ini"
-          @"
-          [Common]
-          Login=$($env:EXNESS_DEMO_LOGIN)
-          Password=$($env:EXNESS_DEMO_PASSWORD)
-          Server=Exness-MT5Trial10
-          KeepPrivate=0
-          ProxyEnable=0
-
-          [StartUp]
-          Script=WaitForExnessConnection
-          "@ | Set-Content -Path $config -Encoding ascii
-          $p = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList "/portable /config:$config" -PassThru
-          $deadline = (Get-Date).AddMinutes(4)
-          $success = $false
-          while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            $logDir = Join-Path $env:MT5_ROOT "MQL5/Logs"
-            if (Test-Path $logDir) {
-              $logs = Get-ChildItem $logDir -Filter "*.log" | Sort-Object LastWriteTime -Descending
-              foreach ($log in $logs) {
-                $body = Get-Content $log.FullName -Raw -ErrorAction SilentlyContinue
-                if ($body -match "EXNESS_PREFLIGHT_SUCCESS") { $success = $true; break }
-                if ($body -match "EXNESS_PREFLIGHT_FAILURE") {
-                  $body | Select-String -Pattern "EXNESS_PREFLIGHT_STATUS|EXNESS_PREFLIGHT_FAILURE" -AllMatches
-                  break
-                }
-              }
-            }
-            if ($success) { break }
-            if (!(Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { break }
-          }
-          if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
-            Stop-Process -Id $p.Id -Force
-          }
-          if (!$success) {
-            Get-ChildItem (Join-Path $env:MT5_ROOT "MQL5/Logs") -Filter "*.log" |
-              ForEach-Object { Get-Content $_.FullName -Tail 30 }
-            throw "Exness demo connection preflight failed; Strategy Tester was not started."
-          }
-          Write-Host "Exness demo connection confirmed. Proceeding to Strategy Tester."
-
       - name: Run first M5 EMA pullback Strategy Tester smoke test
         shell: powershell
-        env:
-          EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
-          EXNESS_DEMO_PASSWORD: ${{ secrets.EXNESS_DEMO_PASSWORD }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_LOGIN) -or
-              [string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_PASSWORD)) {
-            throw "Add EXNESS_DEMO_LOGIN and EXNESS_DEMO_PASSWORD as GitHub Actions repository secrets."
-          }
           $reportDir = Join-Path $env:MT5_ROOT "reports"
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
           $report = "reports\ema-pullback-smoke.htm"
           $config = Join-Path $env:RUNNER_TEMP "tester.ini"
           @"
-          [Common]
-          Login=$($env:EXNESS_DEMO_LOGIN)
-          Password=$($env:EXNESS_DEMO_PASSWORD)
-          Server=Exness-MT5Trial10
-          KeepPrivate=0
-          ProxyEnable=0
-
           [Tester]
-          Login=$($env:EXNESS_DEMO_LOGIN)
           Expert=AISmartTraderGoldScalper
           ExpertParameters=EMA-Pullback.set
           Symbol=XAUUSD.DUKA
