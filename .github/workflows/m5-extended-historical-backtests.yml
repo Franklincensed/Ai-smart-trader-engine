@@ -10,16 +10,40 @@ permissions:
 
 jobs:
   m5-backtest:
-    concurrency:
-      group: m5-extended-backtest-${{ github.ref }}-${{ matrix.instrument }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
+      # Split the same 90-day evaluation period into three disjoint 30-day
+      # windows. Each runner still downloads 92 days so every window retains
+      # the full warm-up history and causal expanding-window context.
       matrix:
-        instrument: [xauusd, eurusd, gbpusd]
+        include:
+          - instrument: xauusd
+            window: oct
+            eval_from: "2026-10-03"
+            eval_to: "2026-11-02"
+          - instrument: eurusd
+            window: oct
+            eval_from: "2026-10-03"
+            eval_to: "2026-11-02"
+          - instrument: xauusd
+            window: nov
+            eval_from: "2026-11-02"
+            eval_to: "2026-12-02"
+          - instrument: eurusd
+            window: nov
+            eval_from: "2026-11-02"
+            eval_to: "2026-12-02"
+          - instrument: xauusd
+            window: dec
+            eval_from: "2026-12-02"
+            eval_to: "2027-01-01"
+          - instrument: eurusd
+            window: dec
+            eval_from: "2026-12-02"
+            eval_to: "2027-01-01"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,23 +69,25 @@ jobs:
       - name: Install pinned historical data client
         run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
 
-      - name: Run 90-day M5 causal walk-forward and trade simulation
+      - name: Run segmented 90-day M5 causal walk-forward and trade simulation
         env:
           TF_INSTRUMENT: ${{ matrix.instrument }}
           TF_TIMEFRAME: m5
-          TF_LOOKBACK_DAYS: "90"
-          TF_BACKTEST_REPORT_PATH: ${{ matrix.instrument }}-m5-dukascopy-report.json
+          TF_LOOKBACK_DAYS: "92"
+          TF_EVAL_FROM: ${{ matrix.eval_from }}
+          TF_EVAL_TO: ${{ matrix.eval_to }}
+          TF_BACKTEST_REPORT_PATH: ${{ matrix.instrument }}-m5-${{ matrix.window }}-dukascopy-report.json
           DEBUG: "dukascopy-node:*"
         run: |
           set -o pipefail
-          node scripts/run-multi-market-timeframe-backtest.js 2>&1 | tee ${{ matrix.instrument }}-m5-console.log
+          node scripts/run-multi-market-timeframe-backtest.js 2>&1 | tee ${{ matrix.instrument }}-m5-${{ matrix.window }}-console.log
 
       - name: Upload market and timeframe report
-        if: always() && hashFiles(format('{0}-m5-dukascopy-report.json', matrix.instrument)) != ''
+        if: always() && hashFiles(format('{0}-m5-{1}-dukascopy-report.json', matrix.instrument, matrix.window)) != ''
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.instrument }}-m5-dukascopy-report
+          name: ${{ matrix.instrument }}-m5-${{ matrix.window }}-dukascopy-report
           path: |
-            ${{ matrix.instrument }}-m5-dukascopy-report.json
-            ${{ matrix.instrument }}-m5-console.log
+            ${{ matrix.instrument }}-m5-${{ matrix.window }}-dukascopy-report.json
+            ${{ matrix.instrument }}-m5-${{ matrix.window }}-console.log
           if-no-files-found: warn
