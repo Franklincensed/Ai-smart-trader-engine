@@ -314,6 +314,111 @@ bool DailyLossLimitReached()
 }
 
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| Adaptive risk: protect capital first, scale up only with evidence |
+//+------------------------------------------------------------------+
+double GetAdaptiveRiskPercent()
+{
+   double baseRisk = InpRiskPercent;
+   if(!InpAdaptiveRisk)
+      return baseRisk;
+
+   double equity = AccountInfoDouble(ACCOUNT_EQUITY);
+   if(equity <= 0.0)
+      return 0.0;
+
+   if(equity > trackedEquityPeak)
+   {
+      trackedEquityPeak = equity;
+      GlobalVariableSet(equityPeakKey, trackedEquityPeak);
+   }
+
+   if(trackedEquityPeak <= 0.0)
+      return 0.0;
+
+   double drawdownPercent = 100.0 * (trackedEquityPeak - equity) / trackedEquityPeak;
+   if(drawdownPercent >= InpDrawdownHaltPercent)
+   {
+      Print("AI SMART TRADER: adaptive risk halted by peak-equity drawdown ",
+            DoubleToString(drawdownPercent, 2), "%.");
+      return 0.0;
+   }
+
+   double grossProfit = 0.0;
+   double grossLoss = 0.0;
+   double netProfit = 0.0;
+   int sampleCount = 0;
+   int consecutiveLosses = 0;
+   bool countingLossStreak = true;
+
+   datetime historyFrom = TimeCurrent() - 90 * 86400;
+   if(!HistorySelect(historyFrom, TimeCurrent()))
+      return MathMin(baseRisk, InpMaxRiskPercent) * 0.5;
+
+   // Latest ten closed exit deals for this EA and symbol.
+   for(int i = HistoryDealsTotal() - 1; i >= 0 && sampleCount < 10; --i)
+   {
+      ulong deal = HistoryDealGetTicket(i);
+      if(deal == 0)
+         continue;
+
+      if(HistoryDealGetString(deal, DEAL_SYMBOL) != _Symbol ||
+         (ulong)HistoryDealGetInteger(deal, DEAL_MAGIC) != InpMagicNumber)
+         continue;
+
+      ENUM_DEAL_ENTRY dealEntry =
+         (ENUM_DEAL_ENTRY)HistoryDealGetInteger(deal, DEAL_ENTRY);
+      if(dealEntry != DEAL_ENTRY_OUT && dealEntry != DEAL_ENTRY_OUT_BY)
+         continue;
+
+      double result = HistoryDealGetDouble(deal, DEAL_PROFIT) +
+                      HistoryDealGetDouble(deal, DEAL_SWAP) +
+                      HistoryDealGetDouble(deal, DEAL_COMMISSION);
+      netProfit += result;
+      if(result > 0.0)
+         grossProfit += result;
+      else if(result < 0.0)
+         grossLoss += MathAbs(result);
+
+      if(countingLossStreak)
+      {
+         if(result < 0.0)
+            consecutiveLosses++;
+         else if(result > 0.0)
+            countingLossStreak = false;
+      }
+      sampleCount++;
+   }
+
+   if(consecutiveLosses >= 4)
+   {
+      Print("AI SMART TRADER: four consecutive losing exit deals; new entries paused.");
+      return 0.0;
+   }
+
+   double risk = baseRisk;
+   if(consecutiveLosses >= 2)
+      risk = MathMin(risk, MathMax(0.10, baseRisk * 0.50));
+   else if(consecutiveLosses == 1)
+      risk = MathMin(risk, baseRisk * 0.75);
+
+   if(drawdownPercent >= InpDrawdownReducePercent)
+      risk = MathMin(risk, baseRisk * 0.50);
+
+   // A winning streak alone never increases risk. Scaling up requires a
+   // ten-exit sample, positive net results, PF threshold, no loss streak,
+   // and equity close to its tracked peak.
+   if(consecutiveLosses == 0 && drawdownPercent < 0.5 &&
+      sampleCount >= 10 && netProfit > 0.0 && grossLoss > 0.0 &&
+      grossProfit / grossLoss >= InpRecentProfitFactorMin)
+   {
+      risk = MathMin(InpMaxRiskPercent, baseRisk * InpRiskIncreaseFactor);
+   }
+
+   return MathMax(0.0, MathMin(risk, InpMaxRiskPercent));
+}
+
+//+------------------------------------------------------------------+
 void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal)
 {
    MqlTick tick;
