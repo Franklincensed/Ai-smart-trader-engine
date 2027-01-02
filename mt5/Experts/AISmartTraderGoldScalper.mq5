@@ -42,6 +42,14 @@ input int    InpATRPeriod              = 14;
 input double InpATRStopMultiplier      = 1.5;
 input double InpRewardRisk             = 1.5;
 input int    InpScanSeconds            = 2;
+input bool   InpEnablePullbackStrategy  = true;
+input bool   InpEnableMomentumStrategy  = true;
+input bool   InpEnableBreakoutStrategy  = true;
+input int    InpMomentumRSIPeriod       = 14;
+input double InpMomentumRSIBuyLevel     = 55.0;
+input double InpMomentumRSISellLevel    = 45.0;
+input int    InpBreakoutLookbackBars    = 8;
+input double InpBreakoutATRBuffer       = 0.10;
 
 enum ENUM_SCALP_SIGNAL
 {
@@ -56,10 +64,12 @@ int trendEmaHandle = INVALID_HANDLE;
 int atrHandle = INVALID_HANDLE;
 int triggerEmaHandle = INVALID_HANDLE;
 int triggerAtrHandle = INVALID_HANDLE;
+int momentumRsiHandle = INVALID_HANDLE;
 datetime lastProcessedEntryBar = 0;
 datetime lastProcessedTriggerBar = 0;
 datetime pendingSetupBarTime = 0;
 ENUM_SCALP_SIGNAL pendingSignal = SCALP_NONE;
+string pendingStrategyName = "";
 int pendingTriggerBarsRemaining = 0;
 double trackedEquityPeak = 0.0;
 string equityPeakKey = "";
@@ -99,7 +109,12 @@ int OnInit()
       InpMaxPositions < 1 || InpMaxSpreadPoints < 1 ||
       InpATRStopMultiplier <= 0.0 || InpRewardRisk <= 0.0 ||
       InpTriggerEMA < 2 || InpM1MinBodyRatio <= 0.0 || InpM1MinBodyRatio > 1.0 ||
-      InpM1MaxExtensionATR <= 0.0 || InpM1SetupExpiryBars < 1 || InpM1SetupExpiryBars > 4)
+      InpM1MaxExtensionATR <= 0.0 || InpM1SetupExpiryBars < 1 || InpM1SetupExpiryBars > 4 ||
+      InpMomentumRSIPeriod < 2 || InpMomentumRSIBuyLevel <= 50.0 ||
+      InpMomentumRSIBuyLevel >= 100.0 || InpMomentumRSISellLevel <= 0.0 ||
+      InpMomentumRSISellLevel >= 50.0 || InpBreakoutLookbackBars < 3 ||
+      InpBreakoutLookbackBars > 30 || InpBreakoutATRBuffer < 0.0 ||
+      (!InpEnablePullbackStrategy && !InpEnableMomentumStrategy && !InpEnableBreakoutStrategy))
    {
       Print("AI SMART TRADER: invalid risk or execution inputs.");
       return INIT_PARAMETERS_INCORRECT;
@@ -111,10 +126,12 @@ int OnInit()
    atrHandle = iATR(_Symbol, InpEntryTimeframe, InpATRPeriod);
    triggerEmaHandle = iMA(_Symbol, InpTriggerTimeframe, InpTriggerEMA, 0, MODE_EMA, PRICE_CLOSE);
    triggerAtrHandle = iATR(_Symbol, InpTriggerTimeframe, InpATRPeriod);
+   momentumRsiHandle = iRSI(_Symbol, InpEntryTimeframe, InpMomentumRSIPeriod, PRICE_CLOSE);
 
    if(fastEmaHandle == INVALID_HANDLE || pullbackEmaHandle == INVALID_HANDLE ||
       trendEmaHandle == INVALID_HANDLE || atrHandle == INVALID_HANDLE ||
-      triggerEmaHandle == INVALID_HANDLE || triggerAtrHandle == INVALID_HANDLE)
+      triggerEmaHandle == INVALID_HANDLE || triggerAtrHandle == INVALID_HANDLE ||
+      momentumRsiHandle == INVALID_HANDLE)
    {
       Print("AI SMART TRADER: failed to create indicator handles.");
       return INIT_FAILED;
@@ -146,6 +163,7 @@ void OnDeinit(const int reason)
    if(atrHandle != INVALID_HANDLE) IndicatorRelease(atrHandle);
    if(triggerEmaHandle != INVALID_HANDLE) IndicatorRelease(triggerEmaHandle);
    if(triggerAtrHandle != INVALID_HANDLE) IndicatorRelease(triggerAtrHandle);
+   if(momentumRsiHandle != INVALID_HANDLE) IndicatorRelease(momentumRsiHandle);
 }
 
 void OnTick()  { ScanForOpportunity(); }
@@ -180,12 +198,15 @@ void ScanForOpportunity()
    {
       lastProcessedEntryBar=entryBar;
       pendingSignal=SCALP_NONE;
+      pendingStrategyName="";
       pendingTriggerBarsRemaining=0;
 
-      ENUM_SCALP_SIGNAL setup=GetTrendPullbackSignal();
+      string strategyName="";
+      ENUM_SCALP_SIGNAL setup=GetM5StrategySignal(strategyName);
       if(setup!=SCALP_NONE)
       {
          pendingSignal=setup;
+         pendingStrategyName=strategyName;
          pendingSetupBarTime=entryBar;
          pendingTriggerBarsRemaining=InpM1SetupExpiryBars;
          Print("AI SMART TRADER: ",(setup==SCALP_BUY ? "BUY" : "SELL"),
@@ -217,15 +238,18 @@ void ScanForOpportunity()
       {
          Print("AI SMART TRADER: M5 setup expired without M1 confirmation.");
          pendingSignal=SCALP_NONE;
+         pendingStrategyName="";
       }
       return;
    }
 
    pendingSignal=SCALP_NONE;
+   string confirmedStrategy=pendingStrategyName;
+   pendingStrategyName="";
    pendingTriggerBarsRemaining=0;
    string direction=(confirmed==SCALP_BUY ? "BUY" : "SELL");
    Print("AI SMART TRADER candidate: ",direction," ",_Symbol,
-         " — M5 setup + M1 momentum confirmed.");
+         " — ",confirmedStrategy," setup + M1 momentum confirmed.");
 
    if(!ExecutionPermissionGranted())
       return;
@@ -234,7 +258,140 @@ void ScanForOpportunity()
    if(CountOurPositions()>=InpMaxPositions)
       return;
 
-   OpenRiskManagedPosition(confirmed);
+   OpenRiskManagedPosition(confirmed,confirmedStrategy);
+}
+
+//+------------------------------------------------------------------+
+//| Strategy router: accept only one unambiguous M5 strategy signal   |
+//+------------------------------------------------------------------+
+ENUM_SCALP_SIGNAL GetM5StrategySignal(string &strategyName)
+{
+   ENUM_SCALP_SIGNAL selected=SCALP_NONE;
+   int matches=0;
+   string selectedName="";
+
+   if(InpEnablePullbackStrategy)
+   {
+      ENUM_SCALP_SIGNAL s=GetTrendPullbackSignal();
+      if(s!=SCALP_NONE) { selected=s; selectedName="EMA pullback"; matches++; }
+   }
+   if(InpEnableMomentumStrategy)
+   {
+      ENUM_SCALP_SIGNAL s=GetMomentumContinuationSignal();
+      if(s!=SCALP_NONE) { selected=s; selectedName="RSI momentum"; matches++; }
+   }
+   if(InpEnableBreakoutStrategy)
+   {
+      ENUM_SCALP_SIGNAL s=GetRangeBreakoutSignal();
+      if(s!=SCALP_NONE) { selected=s; selectedName="range breakout"; matches++; }
+   }
+
+   // If strategies disagree or overlap, stand aside rather than double-count
+   // correlated evidence or arbitrarily selecting one signal.
+   if(matches!=1)
+   {
+      if(matches>1)
+         Print("AI SMART TRADER: multiple M5 strategies fired; conflict/overlap filter rejected setup.");
+      strategyName="";
+      return SCALP_NONE;
+   }
+
+   strategyName=selectedName;
+   return selected;
+}
+
+//+------------------------------------------------------------------+
+//| Momentum: M5 EMA direction + RSI strength + directional candle   |
+//+------------------------------------------------------------------+
+ENUM_SCALP_SIGNAL GetMomentumContinuationSignal()
+{
+   MqlRates rates[];
+   double fast[];
+   double slow[];
+   double trend[];
+   double rsi[];
+   double atr[];
+   ArraySetAsSeries(rates,true);
+   ArraySetAsSeries(fast,true);
+   ArraySetAsSeries(slow,true);
+   ArraySetAsSeries(trend,true);
+   ArraySetAsSeries(rsi,true);
+   ArraySetAsSeries(atr,true);
+
+   if(CopyRates(_Symbol,InpEntryTimeframe,0,3,rates)<3 ||
+      CopyBuffer(fastEmaHandle,0,0,3,fast)<3 ||
+      CopyBuffer(pullbackEmaHandle,0,0,3,slow)<3 ||
+      CopyBuffer(trendEmaHandle,0,0,3,trend)<3 ||
+      CopyBuffer(momentumRsiHandle,0,0,3,rsi)<3 ||
+      CopyBuffer(atrHandle,0,0,3,atr)<3 ||
+      CopyRates(_Symbol,InpTrendTimeframe,0,3,rates)<3)
+      return SCALP_NONE;
+
+   MqlRates context[];
+   ArraySetAsSeries(context,true);
+   if(CopyRates(_Symbol,InpTrendTimeframe,0,3,context)<3)
+      return SCALP_NONE;
+
+   double range=rates[1].high-rates[1].low;
+   if(range<=0.0 || atr[1]<=0.0)
+      return SCALP_NONE;
+   double bodyRatio=MathAbs(rates[1].close-rates[1].open)/range;
+
+   bool upContext=context[1].close>trend[1];
+   bool downContext=context[1].close<trend[1];
+   bool bullish=rates[1].close>rates[1].open &&
+                rates[1].close>fast[1] && fast[1]>slow[1] &&
+                rsi[1]>=InpMomentumRSIBuyLevel &&
+                rsi[1]>rsi[2] && bodyRatio>=InpM1MinBodyRatio;
+   bool bearish=rates[1].close<rates[1].open &&
+                rates[1].close<fast[1] && fast[1]<slow[1] &&
+                rsi[1]<=InpMomentumRSISellLevel &&
+                rsi[1]<rsi[2] && bodyRatio>=InpM1MinBodyRatio;
+
+   if(upContext && bullish) return SCALP_BUY;
+   if(downContext && bearish) return SCALP_SELL;
+   return SCALP_NONE;
+}
+
+//+------------------------------------------------------------------+
+//| Breakout: close beyond prior completed range with M15 trend bias  |
+//+------------------------------------------------------------------+
+ENUM_SCALP_SIGNAL GetRangeBreakoutSignal()
+{
+   MqlRates rates[];
+   MqlRates context[];
+   double trend[];
+   double atr[];
+   ArraySetAsSeries(rates,true);
+   ArraySetAsSeries(context,true);
+   ArraySetAsSeries(trend,true);
+   ArraySetAsSeries(atr,true);
+
+   int needed=InpBreakoutLookbackBars+2;
+   if(CopyRates(_Symbol,InpEntryTimeframe,0,needed,rates)<needed ||
+      CopyRates(_Symbol,InpTrendTimeframe,0,3,context)<3 ||
+      CopyBuffer(trendEmaHandle,0,0,3,trend)<3 ||
+      CopyBuffer(atrHandle,0,0,3,atr)<3 || atr[1]<=0.0)
+      return SCALP_NONE;
+
+   double rangeHigh=rates[2].high;
+   double rangeLow=rates[2].low;
+   for(int i=3;i<needed;++i)
+   {
+      rangeHigh=MathMax(rangeHigh,rates[i].high);
+      rangeLow=MathMin(rangeLow,rates[i].low);
+   }
+
+   double buffer=atr[1]*InpBreakoutATRBuffer;
+   bool upContext=context[1].close>trend[1];
+   bool downContext=context[1].close<trend[1];
+   if(upContext && rates[1].close>rangeHigh+buffer &&
+      rates[1].close>rates[1].open)
+      return SCALP_BUY;
+   if(downContext && rates[1].close<rangeLow-buffer &&
+      rates[1].close<rates[1].open)
+      return SCALP_SELL;
+   return SCALP_NONE;
 }
 
 //+------------------------------------------------------------------+
@@ -679,7 +836,7 @@ bool IsTradeRetcodeSuccessful()
 }
 
 //+------------------------------------------------------------------+
-void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal)
+void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal, string strategyName)
 {
    MqlTick tick;
    double atr[];
@@ -806,7 +963,7 @@ void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal)
 
    bool sent=false;
    if(signal==SCALP_BUY)
-      sent=trade.Buy(volume,_Symbol,0.0,sl,tp,"AI Smart Trader EMA pullback");
+      sent=trade.Buy(volume,_Symbol,0.0,sl,tp,"AI Smart Trader "+strategyName);
    else
       sent=trade.Sell(volume,_Symbol,0.0,sl,tp,"AI Smart Trader EMA pullback");
 
