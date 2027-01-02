@@ -1,0 +1,137 @@
+name: MT5 Exness XAUUSD History Export
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mt5-continuous-gold-scalper-20270102
+    paths:
+      - ".github/workflows/mt5-exness-history-export.yml"
+      - "mt5/Scripts/ExportExnessGoldHistory.mq5"
+
+permissions:
+  contents: read
+
+jobs:
+  export-history:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Install and initialize official MetaTrader 5
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
+          Invoke-WebRequest -Uri "https://download.terminal.free/cdn/web/metaquotes.ltd/mt5/mt5setup.exe" -OutFile $installer
+          $signature = Get-AuthenticodeSignature -FilePath $installer
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "MetaQuotes") {
+            throw "MT5 installer signature verification failed."
+          }
+          Start-Process -FilePath $installer -ArgumentList "/auto" -Wait | Out-Null
+          $root = Join-Path $env:ProgramFiles "MetaTrader 5"
+          $terminal = Join-Path $root "terminal64.exe"
+          $editor = Join-Path $root "MetaEditor64.exe"
+          if (!(Test-Path $terminal) -or !(Test-Path $editor)) { throw "MT5 terminal or MetaEditor missing." }
+          $firstRun = Start-Process -FilePath $terminal -ArgumentList "/portable" -PassThru
+          Start-Sleep -Seconds 25
+          if (Get-Process -Id $firstRun.Id -ErrorAction SilentlyContinue) {
+            $null = $firstRun.CloseMainWindow()
+            if (!(Wait-Process -Id $firstRun.Id -Timeout 15 -ErrorAction SilentlyContinue)) {
+              Stop-Process -Id $firstRun.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+          "MT5_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_TERMINAL=$terminal" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_EDITOR=$editor" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Compile native Exness history exporter
+        shell: powershell
+        run: |
+          $scripts = Join-Path $env:MT5_ROOT "MQL5/Scripts"
+          New-Item -ItemType Directory -Force -Path $scripts | Out-Null
+          $source = Join-Path $scripts "ExportExnessGoldHistory.mq5"
+          Copy-Item "mt5/Scripts/ExportExnessGoldHistory.mq5" $source -Force
+          $log = [System.IO.Path]::ChangeExtension($source, ".log")
+          Start-Process -FilePath $env:MT5_EDITOR -ArgumentList ('/compile:"' + $source + '" /log') -WorkingDirectory $env:MT5_ROOT -Wait | Out-Null
+          if (!(Test-Path $log)) { throw "History exporter compile log missing." }
+          $body = Get-Content $log -Raw
+          Get-Content $log
+          if ($body -notmatch "0 errors" -or $body -notmatch "0 warnings") {
+            throw "Native Exness history exporter did not compile cleanly."
+          }
+          if (!(Test-Path (Join-Path $scripts "ExportExnessGoldHistory.ex5"))) {
+            throw "Compiled history exporter EX5 missing."
+          }
+
+      - name: Connect to Exness demo and export native XAUUSD history
+        shell: powershell
+        env:
+          EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
+          EXNESS_DEMO_PASSWORD: ${{ secrets.EXNESS_DEMO_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_LOGIN) -or
+              [string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_PASSWORD)) {
+            throw "Exness demo credentials are missing from repository Actions secrets."
+          }
+          $config = Join-Path $env:RUNNER_TEMP "exness-history-export.ini"
+          @"
+          [Common]
+          Login=$env:EXNESS_DEMO_LOGIN
+          Password=$env:EXNESS_DEMO_PASSWORD
+          Server=Exness-MT5Trial10
+          KeepPrivate=1
+
+          [StartUp]
+          Script=ExportExnessGoldHistory
+          ShutdownTerminal=1
+          "@ | Set-Content -Path $config -Encoding ascii
+          $p = Start-Process -FilePath $env:MT5_TERMINAL -ArgumentList ('/portable /config:"' + $config + '"') -PassThru
+          $deadline = (Get-Date).AddMinutes(8)
+          $complete = $false
+          while ((Get-Date) -lt $deadline -and (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) {
+            Start-Sleep -Seconds 5
+            $logs = Join-Path $env:MT5_ROOT "MQL5/Logs"
+            if (Test-Path $logs) {
+              foreach ($f in (Get-ChildItem $logs -Filter "*.log" | Sort-Object LastWriteTime -Descending)) {
+                $body = Get-Content $f.FullName -Raw -ErrorAction SilentlyContinue
+                if ($body -match "EXNESS_HISTORY_EXPORT_COMPLETE:") { $complete = $true; break }
+                if ($body -match "EXNESS_HISTORY_EXPORT_ABORTED:") {
+                  Write-Host $body
+                  throw "Exness history export aborted; account/server check did not pass."
+                }
+              }
+            }
+            if ($complete) { break }
+          }
+          if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $p.Id -Force
+          }
+          if (!$complete) {
+            Write-Host "Latest MT5 logs:"
+            Get-ChildItem (Join-Path $env:MT5_ROOT "MQL5/Logs") -Filter "*.log" -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 2 |
+              ForEach-Object { Get-Content $_.FullName -Tail 100 }
+            throw "Exness native-history export did not complete within the time limit."
+          }
+          $files = Join-Path $env:MT5_ROOT "MQL5/Files"
+          $expected = @("exness_xauusd_M1.csv","exness_xauusd_M5.csv","exness_xauusd_M15.csv","exness_xauusd_H1.csv","exness_xauusd_H4.csv")
+          foreach ($name in $expected) {
+            $path = Join-Path $files $name
+            if (!(Test-Path $path) -or (Get-Item $path).Length -lt 100) { throw "Expected exported history file missing or too small: $name" }
+            Write-Host "$name bytes=$((Get-Item $path).Length)"
+          }
+          "HISTORY_EXPORT_DIR=$files" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Upload native Exness history and MT5 diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exness-xauusd-native-history-${{ github.run_number }}
+          path: |
+            C:/Program Files/MetaTrader 5/MQL5/Files/exness_xauusd_*.csv
+            C:/Program Files/MetaTrader 5/MQL5/Logs/
+            C:/Program Files/MetaTrader 5/Logs/
+          if-no-files-found: warn
+          retention-days: 14
