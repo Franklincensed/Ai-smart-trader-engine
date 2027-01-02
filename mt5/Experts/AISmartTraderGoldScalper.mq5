@@ -1,0 +1,365 @@
+//+------------------------------------------------------------------+
+//| AI SMART TRADER - Gold Continuous Scalper                         |
+//| Initial EA foundation: demo-first, XAUUSD-only, closed-bar logic  |
+//+------------------------------------------------------------------+
+#property strict
+#property version   "0.10"
+#property description "AI SMART TRADER Gold-only continuous scalper foundation"
+
+#include <Trade/Trade.mqh>
+
+CTrade trade;
+
+// ---- Safety and execution controls --------------------------------
+input bool   InpEnableExecution       = false;  // Must be enabled manually in MT5
+input bool   InpAllowLiveTrading      = false;  // Separate live-account permission
+input bool   InpRequireDemoAccount    = true;
+input string InpGoldSymbolPrefix      = "XAUUSD"; // Allows broker suffixes, rejects other symbols
+input ulong  InpMagicNumber           = 27010201;
+input int    InpMaxPositions          = 1;
+input int    InpMaxSpreadPoints       = 80;
+input double InpRiskPercent           = 0.25;   // Provisional; validate in backtests
+input double InpDailyLossLimitPercent = 2.0;    // Blocks new entries after this daily loss
+
+// ---- Provisional first strategy parameters ------------------------
+input ENUM_TIMEFRAMES InpEntryTimeframe = PERIOD_M5;
+input ENUM_TIMEFRAMES InpTrendTimeframe = PERIOD_M15;
+input int    InpFastEMA                = 9;
+input int    InpPullbackEMA            = 21;
+input int    InpTrendEMA               = 50;
+input int    InpATRPeriod              = 14;
+input double InpATRStopMultiplier      = 1.5;
+input double InpRewardRisk             = 1.5;
+input int    InpScanSeconds            = 2;
+
+int fastEmaHandle = INVALID_HANDLE;
+int pullbackEmaHandle = INVALID_HANDLE;
+int trendEmaHandle = INVALID_HANDLE;
+int atrHandle = INVALID_HANDLE;
+datetime lastProcessedEntryBar = 0;
+
+enum ENUM_SCALP_SIGNAL
+{
+   SCALP_NONE = 0,
+   SCALP_BUY  = 1,
+   SCALP_SELL = -1
+};
+
+//+------------------------------------------------------------------+
+int OnInit()
+{
+   if(StringFind(_Symbol, InpGoldSymbolPrefix) != 0)
+   {
+      Print("AI SMART TRADER: rejected chart symbol ", _Symbol,
+            ". This EA is restricted to ", InpGoldSymbolPrefix, " symbols.");
+      return INIT_FAILED;
+   }
+
+   if(InpRequireDemoAccount &&
+      AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO)
+   {
+      Print("AI SMART TRADER: demo account required. Execution is disabled.");
+      return INIT_FAILED;
+   }
+
+   if(AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_REAL &&
+      !InpAllowLiveTrading)
+   {
+      Print("AI SMART TRADER: live trading permission is OFF.");
+      // Scanner may initialise, but execution remains blocked below.
+   }
+
+   if(InpRiskPercent <= 0.0 || InpRiskPercent > 1.0 ||
+      InpDailyLossLimitPercent <= 0.0 || InpDailyLossLimitPercent > 10.0 ||
+      InpMaxPositions < 1 || InpMaxSpreadPoints < 1 ||
+      InpATRStopMultiplier <= 0.0 || InpRewardRisk <= 0.0)
+   {
+      Print("AI SMART TRADER: invalid risk or execution inputs.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+
+   fastEmaHandle = iMA(_Symbol, InpEntryTimeframe, InpFastEMA, 0, MODE_EMA, PRICE_CLOSE);
+   pullbackEmaHandle = iMA(_Symbol, InpEntryTimeframe, InpPullbackEMA, 0, MODE_EMA, PRICE_CLOSE);
+   trendEmaHandle = iMA(_Symbol, InpTrendTimeframe, InpTrendEMA, 0, MODE_EMA, PRICE_CLOSE);
+   atrHandle = iATR(_Symbol, InpEntryTimeframe, InpATRPeriod);
+
+   if(fastEmaHandle == INVALID_HANDLE || pullbackEmaHandle == INVALID_HANDLE ||
+      trendEmaHandle == INVALID_HANDLE || atrHandle == INVALID_HANDLE)
+   {
+      Print("AI SMART TRADER: failed to create indicator handles.");
+      return INIT_FAILED;
+   }
+
+   trade.SetExpertMagicNumber(InpMagicNumber);
+   trade.SetDeviationInPoints(20);
+   EventSetTimer(MathMax(1, InpScanSeconds));
+
+   Print("AI SMART TRADER Gold Scalper initialised on ", _Symbol,
+         ". Execution=", (InpEnableExecution ? "ON" : "OFF"),
+         ". Strategy parameters are provisional.");
+   return INIT_SUCCEEDED;
+}
+
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+{
+   EventKillTimer();
+   if(fastEmaHandle != INVALID_HANDLE) IndicatorRelease(fastEmaHandle);
+   if(pullbackEmaHandle != INVALID_HANDLE) IndicatorRelease(pullbackEmaHandle);
+   if(trendEmaHandle != INVALID_HANDLE) IndicatorRelease(trendEmaHandle);
+   if(atrHandle != INVALID_HANDLE) IndicatorRelease(atrHandle);
+}
+
+void OnTick()  { ScanForOpportunity(); }
+void OnTimer() { ScanForOpportunity(); }
+
+//+------------------------------------------------------------------+
+void ScanForOpportunity()
+{
+   if(StringFind(_Symbol, InpGoldSymbolPrefix) != 0)
+      return;
+
+   datetime entryBar = iTime(_Symbol, InpEntryTimeframe, 0);
+   if(entryBar <= 0 || entryBar == lastProcessedEntryBar)
+      return;
+
+   // Evaluate each completed entry-timeframe candle only once.
+   lastProcessedEntryBar = entryBar;
+
+   ENUM_SCALP_SIGNAL signal = GetTrendPullbackSignal();
+   if(signal == SCALP_NONE)
+      return;
+
+   string direction = (signal == SCALP_BUY ? "BUY" : "SELL");
+   Print("AI SMART TRADER candidate: ", direction, " ", _Symbol,
+         " on ", EnumToString(InpEntryTimeframe));
+
+   if(!ExecutionPermissionGranted())
+      return;
+
+   if(!MarketGuardsPass())
+      return;
+
+   if(CountOurPositions() >= InpMaxPositions)
+      return;
+
+   OpenRiskManagedPosition(signal);
+}
+
+//+------------------------------------------------------------------+
+//| First provisional strategy: M5 EMA trend + pullback continuation  |
+//+------------------------------------------------------------------+
+ENUM_SCALP_SIGNAL GetTrendPullbackSignal()
+{
+   MqlRates entryRates[];
+   MqlRates trendRates[];
+   double fast[];
+   double pullback[];
+   double trend[];
+   double atr[];
+
+   ArraySetAsSeries(entryRates, true);
+   ArraySetAsSeries(trendRates, true);
+   ArraySetAsSeries(fast, true);
+   ArraySetAsSeries(pullback, true);
+   ArraySetAsSeries(trend, true);
+   ArraySetAsSeries(atr, true);
+
+   if(CopyRates(_Symbol, InpEntryTimeframe, 0, 3, entryRates) < 3 ||
+      CopyRates(_Symbol, InpTrendTimeframe, 0, 3, trendRates) < 3 ||
+      CopyBuffer(fastEmaHandle, 0, 0, 3, fast) < 3 ||
+      CopyBuffer(pullbackEmaHandle, 0, 0, 3, pullback) < 3 ||
+      CopyBuffer(trendEmaHandle, 0, 0, 3, trend) < 3 ||
+      CopyBuffer(atrHandle, 0, 0, 3, atr) < 3)
+      return SCALP_NONE;
+
+   // Use only closed candles (index 1 and 2), never the forming candle.
+   bool bullishTrend = trendRates[1].close > trend[1];
+   bool bearishTrend = trendRates[1].close < trend[1];
+
+   bool bullishPullback =
+      fast[1] > pullback[1] &&
+      entryRates[2].low <= fast[2] &&
+      entryRates[1].close > fast[1] &&
+      entryRates[1].close > entryRates[1].open;
+
+   bool bearishPullback =
+      fast[1] < pullback[1] &&
+      entryRates[2].high >= fast[2] &&
+      entryRates[1].close < fast[1] &&
+      entryRates[1].close < entryRates[1].open;
+
+   if(bullishTrend && bullishPullback && atr[1] > 0.0)
+      return SCALP_BUY;
+
+   if(bearishTrend && bearishPullback && atr[1] > 0.0)
+      return SCALP_SELL;
+
+   return SCALP_NONE;
+}
+
+//+------------------------------------------------------------------+
+bool ExecutionPermissionGranted()
+{
+   if(!InpEnableExecution)
+      return false;
+
+   long mode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
+   if(mode == ACCOUNT_TRADE_MODE_REAL && !InpAllowLiveTrading)
+      return false;
+
+   if(InpRequireDemoAccount && mode != ACCOUNT_TRADE_MODE_DEMO)
+      return false;
+
+   return true;
+}
+
+bool MarketGuardsPass()
+{
+   MqlTick tick;
+   if(!SymbolInfoTick(_Symbol, tick))
+      return false;
+
+   double point = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+   if(point <= 0.0 || (tick.ask - tick.bid) / point > InpMaxSpreadPoints)
+      return false;
+
+   if(DailyLossLimitReached())
+   {
+      Print("AI SMART TRADER: daily loss limit reached; new entries blocked.");
+      return false;
+   }
+
+   return true;
+}
+
+//+------------------------------------------------------------------+
+int CountOurPositions()
+{
+   int count = 0;
+   for(int i = PositionsTotal() - 1; i >= 0; --i)
+   {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket == 0)
+         continue;
+
+      if(PositionGetString(POSITION_SYMBOL) == _Symbol &&
+         (ulong)PositionGetInteger(POSITION_MAGIC) == InpMagicNumber)
+         ++count;
+   }
+   return count;
+}
+
+//+------------------------------------------------------------------+
+bool DailyLossLimitReached()
+{
+   MqlDateTime nowParts;
+   TimeToStruct(TimeCurrent(), nowParts);
+   nowParts.hour = 0;
+   nowParts.min = 0;
+   nowParts.sec = 0;
+   datetime dayStart = StructToTime(nowParts);
+
+   if(!HistorySelect(dayStart, TimeCurrent()))
+      return true; // Fail closed if today's account history cannot be read.
+
+   double realised = 0.0;
+   for(int i = 0; i < HistoryDealsTotal(); ++i)
+   {
+      ulong deal = HistoryDealGetTicket(i);
+      if(deal == 0)
+         continue;
+
+      realised += HistoryDealGetDouble(deal, DEAL_PROFIT);
+      realised += HistoryDealGetDouble(deal, DEAL_SWAP);
+      realised += HistoryDealGetDouble(deal, DEAL_COMMISSION);
+   }
+
+   double floating = 0.0;
+   for(int i = PositionsTotal() - 1; i >= 0; --i)
+   {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket == 0)
+         continue;
+      if(PositionGetString(POSITION_SYMBOL) == _Symbol &&
+         (ulong)PositionGetInteger(POSITION_MAGIC) == InpMagicNumber)
+         floating += PositionGetDouble(POSITION_PROFIT);
+   }
+
+   double referenceEquity = AccountInfoDouble(ACCOUNT_BALANCE);
+   if(referenceEquity <= 0.0)
+      return true;
+
+   double lossLimit = referenceEquity * InpDailyLossLimitPercent / 100.0;
+   return (realised + floating) <= -lossLimit;
+}
+
+//+------------------------------------------------------------------+
+void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal)
+{
+   MqlTick tick;
+   double atr[];
+   ArraySetAsSeries(atr, true);
+
+   if(!SymbolInfoTick(_Symbol, tick) || CopyBuffer(atrHandle, 0, 0, 2, atr) < 2)
+      return;
+
+   double entry = (signal == SCALP_BUY ? tick.ask : tick.bid);
+   double stopDistance = atr[1] * InpATRStopMultiplier;
+   if(stopDistance <= 0.0)
+      return;
+
+   double sl = (signal == SCALP_BUY ? entry - stopDistance : entry + stopDistance);
+   double tpDistance = stopDistance * InpRewardRisk;
+   double tp = (signal == SCALP_BUY ? entry + tpDistance : entry - tpDistance);
+
+   int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
+   sl = NormalizeDouble(sl, digits);
+   tp = NormalizeDouble(tp, digits);
+
+   double minStop = (double)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) *
+                    SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+   if(MathAbs(entry - sl) < minStop || MathAbs(tp - entry) < minStop)
+      return;
+
+   double oneLotLoss = 0.0;
+   ENUM_ORDER_TYPE orderType = (signal == SCALP_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+   if(!OrderCalcProfit(orderType, _Symbol, 1.0, entry, sl, oneLotLoss))
+      return;
+
+   oneLotLoss = MathAbs(oneLotLoss);
+   if(oneLotLoss <= 0.0)
+      return;
+
+   double riskMoney = AccountInfoDouble(ACCOUNT_EQUITY) * InpRiskPercent / 100.0;
+   double rawVolume = riskMoney / oneLotLoss;
+   double minVolume = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
+   double maxVolume = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
+   double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
+
+   if(step <= 0.0 || rawVolume < minVolume)
+   {
+      Print("AI SMART TRADER: calculated volume is below broker minimum; trade skipped.");
+      return;
+   }
+
+   double volume = MathMin(maxVolume, MathFloor(rawVolume / step) * step);
+   int volumeDigits = 2;
+   if(step < 0.01) volumeDigits = 3;
+   if(step < 0.001) volumeDigits = 4;
+   volume = NormalizeDouble(volume, volumeDigits);
+
+   bool sent = false;
+   if(signal == SCALP_BUY)
+      sent = trade.Buy(volume, _Symbol, 0.0, sl, tp, "AI Smart Trader EMA pullback");
+   else
+      sent = trade.Sell(volume, _Symbol, 0.0, sl, tp, "AI Smart Trader EMA pullback");
+
+   if(!sent)
+      Print("AI SMART TRADER: order failed. Retcode=", trade.ResultRetcode(),
+            " ", trade.ResultRetcodeDescription());
+   else
+      Print("AI SMART TRADER: order submitted. Volume=", volume,
+            " SL=", sl, " TP=", tp);
+}
+//+------------------------------------------------------------------+
