@@ -107,6 +107,7 @@ async function main() {
   const csv = candles.map(c => [c.epoch,c.open,c.high,c.low,c.close,c.volume,c.spread].join(",")).join("\n") + "\n";
   fs.writeFileSync(csvPath, csv, "utf8");
 
+  const nonzeroVolumeBars = candles.filter(c => c.volume > 0).length;
   const manifest = {
     instrument: "XAUUSD",
     source: "Dukascopy BID M1",
@@ -114,9 +115,11 @@ async function main() {
     endUtc: new Date(candles[candles.length - 1].epoch * 1000).toISOString(),
     completedM1Bars: candles.length,
     missingMinuteSlotsBetweenReturnedBars: missing,
+    nonzeroVolumeBars,
+    zeroVolumeBars: candles.length - nonzeroVolumeBars,
     configuredSyntheticSpreadPoints: SPREAD_POINTS,
     spreadWarning: "Spread is a fixed test scenario, not measured Exness historical spread.",
-    volumeWarning: "Dukascopy volume field is provider feed volume, not consolidated XAUUSD traded volume.",
+    volumeWarning: nonzeroVolumeBars === 0 ? "Dukascopy export supplied zero volume for every M1 bar; volume-based filters are unavailable in this dataset." : "Dukascopy volume is provider feed volume, not consolidated XAUUSD traded volume.",
     tickWarning: "M1 OHLC is imported; Strategy Tester will synthesize intraminute ticks. These are not real Dukascopy or Exness ticks.",
     csvBytes: Buffer.byteLength(csv)
   };
