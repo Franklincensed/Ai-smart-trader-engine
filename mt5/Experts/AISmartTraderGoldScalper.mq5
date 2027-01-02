@@ -51,6 +51,7 @@ int triggerEmaHandle = INVALID_HANDLE;
 int triggerAtrHandle = INVALID_HANDLE;
 datetime lastProcessedEntryBar = 0;
 datetime lastProcessedTriggerBar = 0;
+datetime pendingSetupBarTime = 0;
 ENUM_SCALP_SIGNAL pendingSignal = SCALP_NONE;
 int pendingTriggerBarsRemaining = 0;
 double trackedEquityPeak = 0.0;
@@ -184,6 +185,7 @@ void ScanForOpportunity()
       if(setup!=SCALP_NONE)
       {
          pendingSignal=setup;
+         pendingSetupBarTime=entryBar;
          pendingTriggerBarsRemaining=InpM1SetupExpiryBars;
          Print("AI SMART TRADER: ",(setup==SCALP_BUY ? "BUY" : "SELL"),
                " M5 setup armed; waiting for M1 confirmation.");
@@ -199,6 +201,12 @@ void ScanForOpportunity()
    if(triggerBar<=0 || triggerBar==lastProcessedTriggerBar)
       return;
    lastProcessedTriggerBar=triggerBar;
+
+   // Ignore the M1 candle that closed at the same boundary as the M5 setup.
+   // Only evaluate fully completed M1 candles that began after setup activation.
+   datetime closedTriggerBar=iTime(_Symbol,InpTriggerTimeframe,1);
+   if(closedTriggerBar<pendingSetupBarTime)
+      return;
 
    ENUM_SCALP_SIGNAL confirmed=GetM1EntryConfirmation(pendingSignal);
    if(confirmed==SCALP_NONE)
