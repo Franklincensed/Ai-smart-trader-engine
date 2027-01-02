@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/mt5-ea-compile.yml"
       - "mt5/Experts/**/*.mq5"
+      - "mt5/Scripts/**/*.mq5"
       - "mt5/Profiles/Tester/**/*.set"
 
 permissions:
@@ -98,6 +99,26 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $env:GITHUB_WORKSPACE "mt5/build") | Out-Null
           Copy-Item $compiled (Join-Path $env:GITHUB_WORKSPACE "mt5/build/AISmartTraderGoldScalper.ex5") -Force
           Copy-Item $log (Join-Path $env:GITHUB_WORKSPACE "mt5/build/AISmartTraderGoldScalper.compile.log") -Force
+
+          # Compile the custom-symbol history importer with the same trusted MetaEditor.
+          $scriptSource = Join-Path $env:GITHUB_WORKSPACE "mt5/Scripts/ImportDukascopyM1CustomSymbol.mq5"
+          $scriptTarget = Join-Path $env:MT5_DATA_DIR "MQL5/Scripts/ImportDukascopyM1CustomSymbol.mq5"
+          New-Item -ItemType Directory -Force -Path (Split-Path $scriptTarget) | Out-Null
+          Copy-Item $scriptSource $scriptTarget -Force
+          $scriptLog = [System.IO.Path]::ChangeExtension($scriptTarget, ".log")
+          $scriptArgs = "/compile:`"$scriptTarget`" /log"
+          $scriptCompiler = Start-Process -FilePath $env:METAEDITOR_PATH -ArgumentList $scriptArgs -WorkingDirectory $env:MT5_DATA_DIR -Wait -PassThru
+          Start-Sleep -Seconds 2
+          if (!(Test-Path $scriptLog)) { throw "Importer compiler did not produce a log." }
+          Get-Content $scriptLog
+          $scriptLogText = Get-Content $scriptLog -Raw
+          if ($scriptLogText -notmatch "0 errors" -or $scriptLogText -notmatch "0 warnings") {
+            throw "Dukascopy importer compilation did not finish with zero errors and zero warnings."
+          }
+          $scriptCompiled = [System.IO.Path]::ChangeExtension($scriptTarget, ".ex5")
+          if (!(Test-Path $scriptCompiled)) { throw "Importer EX5 output is missing." }
+          Copy-Item $scriptCompiled (Join-Path $env:GITHUB_WORKSPACE "mt5/build/ImportDukascopyM1CustomSymbol.ex5") -Force
+          Copy-Item $scriptLog (Join-Path $env:GITHUB_WORKSPACE "mt5/build/ImportDukascopyM1CustomSymbol.compile.log") -Force
 
       - name: Upload compiler output and log
         if: always()
