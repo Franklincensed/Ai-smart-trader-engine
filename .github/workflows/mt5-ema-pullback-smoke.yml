@@ -142,12 +142,23 @@ jobs:
         shell: powershell
         env:
           EXNESS_DEMO_LOGIN: ${{ secrets.EXNESS_DEMO_LOGIN }}
+          EXNESS_DEMO_PASSWORD: ${{ secrets.EXNESS_DEMO_PASSWORD }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_LOGIN) -or
+              [string]::IsNullOrWhiteSpace($env:EXNESS_DEMO_PASSWORD)) {
+            throw "Required Exness demo credentials are missing from GitHub Actions secrets."
+          }
           $reportDir = Join-Path $env:MT5_ROOT "reports"
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
           $report = "reports\ema-pullback-smoke.htm"
           $config = Join-Path $env:RUNNER_TEMP "tester.ini"
           @"
+          [Common]
+          Login=$env:EXNESS_DEMO_LOGIN
+          Server=Exness-MT5Trial10
+          Password=$env:EXNESS_DEMO_PASSWORD
+          KeepPrivate=1
+
           [Tester]
           Login=$env:EXNESS_DEMO_LOGIN
           Expert=AISmartTraderGoldScalper
