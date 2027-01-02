@@ -16,6 +16,7 @@ input double InpVolumeStep = 0.01;
 
 void OnStart()
 {
+   Print("Dukascopy M1 importer started.");
    if(StringFind(InpCustomSymbol,"XAUUSD")!=0)
    {
       Print("Importer safety check failed: custom symbol must start with XAUUSD.");
@@ -43,6 +44,11 @@ void OnStart()
          Print("CustomSymbolCreate failed: ",GetLastError());
          return;
       }
+   }
+   if(!SymbolSelect(InpCustomSymbol,true))
+   {
+      Print("Could not add custom symbol to Market Watch: ",GetLastError());
+      return;
    }
 
    CustomSymbolSetString(InpCustomSymbol,SYMBOL_DESCRIPTION,
