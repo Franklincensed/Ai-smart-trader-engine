@@ -63,7 +63,7 @@ The first entry-timing layer keeps the existing M5 EMA pullback setup and M15 tr
 - BUY confirmation requires a bullish M1 candle, a close above the previous M1 high and the M1 EMA, a close in the upper 30% of its range, and a minimum body-to-range ratio.
 - SELL confirmation applies the mirrored conditions.
 - The M1 close must remain within the configured ATR extension cap from its EMA, helping avoid entries after an already-extended move.
-- The opportunity expires after a configurable number of completed M1 candles (maximum five). It does not chase a stale M5 setup.
+- The opportunity expires after a configurable number of completed M1 candles (maximum four, matching the available M1 candles inside an M5 setup window). It does not chase a stale M5 setup.
 - All signal checks use closed candles. The forming M1 candle is never used to confirm an entry.
 
 This is an initial rule-based timing filter, not a validated profitable scalping strategy. Strict breakout confirmation may reduce trade frequency; loosening thresholds should be based on multi-month backtests including spread, slippage and Exness-specific execution conditions. The EA still does not guarantee multiple trades per hour, and its current one-position limit remains in force.
