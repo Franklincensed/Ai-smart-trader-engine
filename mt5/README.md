@@ -37,3 +37,18 @@ The EA now calculates position volume from stop distance and an adaptive risk pe
 - A winning streak alone never increases risk.
 
 The peak-equity reference is stored as a terminal Global Variable for this account, EA magic number and symbol. The recent-results sample groups entry and exit deals by MT5 position ID and counts a position only after its recorded exit volume covers its entry volume. Partial exits therefore contribute to one completed-position result, with realised profit, swap, commission and fees aggregated across the position's deals. This aggregation still requires MetaEditor compilation and Strategy Tester validation before production. Adaptive sizing is a guardrail, not proof of a profitable strategy, and it cannot eliminate gap or slippage risk.
+
+
+## Broker execution safeguards (development stage)
+
+The order path now includes additional defensive checks:
+
+- Confirms terminal, EA and account trading permissions before sending an order.
+- Checks the broker's symbol trading mode against BUY/SELL direction.
+- Aligns SL and TP to the symbol's trade tick size, rounding protective prices away from the entry.
+- Checks the larger of the broker stop-level and freeze-level distances before submitting.
+- Floors calculated volume to the broker volume step and checks minimum/maximum volume.
+- Estimates required margin with `OrderCalcMargin` and retains a 10% free-margin reserve.
+- Selects the symbol's supported filling mode and checks the trade-server return code rather than trusting the `CTrade` boolean alone.
+
+These checks are defensive, not a guarantee of execution. Prices, margin, stop rules and available liquidity can change between calculation and server processing. A broker can still reject or partially execute an order. Validate on the exact Exness demo symbol and account in MetaEditor and Strategy Tester before any trading use.
