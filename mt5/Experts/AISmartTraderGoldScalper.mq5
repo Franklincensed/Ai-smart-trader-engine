@@ -3,12 +3,11 @@
 //| Initial EA foundation: demo-first, XAUUSD-only, closed-bar logic  |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "0.11"
+#property version   "0.110"
 #property description "AI SMART TRADER Gold-only continuous scalper foundation"
 
-#include <Trade/Trade.mqh>
-
-CTrade trade;
+// Native MqlTradeRequest execution avoids an external Standard Library dependency.
+MqlTradeResult lastTradeResult;
 
 // ---- Safety and execution controls --------------------------------
 input bool   InpEnableExecution       = false;  // Must be enabled manually in MT5
@@ -137,8 +136,6 @@ int OnInit()
       return INIT_FAILED;
    }
 
-   trade.SetExpertMagicNumber(InpMagicNumber);
-   trade.SetDeviationInPoints(20);
    equityPeakKey = "AST_PEAK_" + IntegerToString((int)AccountInfoInteger(ACCOUNT_LOGIN)) +
                    "_" + IntegerToString((int)InpMagicNumber) + "_" + _Symbol;
    trackedEquityPeak = AccountInfoDouble(ACCOUNT_EQUITY);
@@ -826,12 +823,31 @@ double AlignPriceToTick(double price, bool roundUp)
    return NormalizeDouble(aligned,(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS));
 }
 
-bool IsTradeRetcodeSuccessful()
+bool IsTradeRetcodeSuccessful(uint code)
 {
-   uint code=trade.ResultRetcode();
    return (code==TRADE_RETCODE_DONE ||
            code==TRADE_RETCODE_DONE_PARTIAL ||
            code==TRADE_RETCODE_PLACED);
+}
+
+string TradeRetcodeDescription(uint code)
+{
+   if(code==TRADE_RETCODE_DONE) return "Request completed";
+   if(code==TRADE_RETCODE_DONE_PARTIAL) return "Request partially completed";
+   if(code==TRADE_RETCODE_PLACED) return "Order placed";
+   if(code==TRADE_RETCODE_REQUOTE) return "Requote";
+   if(code==TRADE_RETCODE_REJECT) return "Request rejected";
+   if(code==TRADE_RETCODE_INVALID) return "Invalid request";
+   if(code==TRADE_RETCODE_INVALID_VOLUME) return "Invalid volume";
+   if(code==TRADE_RETCODE_INVALID_PRICE) return "Invalid price";
+   if(code==TRADE_RETCODE_INVALID_STOPS) return "Invalid stops";
+   if(code==TRADE_RETCODE_TRADE_DISABLED) return "Trading disabled";
+   if(code==TRADE_RETCODE_MARKET_CLOSED) return "Market closed";
+   if(code==TRADE_RETCODE_NO_MONEY) return "Insufficient funds";
+   if(code==TRADE_RETCODE_PRICE_CHANGED) return "Price changed";
+   if(code==TRADE_RETCODE_PRICE_OFF) return "No quotes";
+   if(code==TRADE_RETCODE_TOO_MANY_REQUESTS) return "Too many requests";
+   return "Trade server retcode " + IntegerToString((int)code);
 }
 
 //+------------------------------------------------------------------+
@@ -952,25 +968,47 @@ void OpenRiskManagedPosition(ENUM_SCALP_SIGNAL signal, string strategyName)
       return;
    }
 
-   trade.SetExpertMagicNumber(InpMagicNumber);
-   trade.SetDeviationInPoints(20);
-   if(!trade.SetTypeFillingBySymbol(_Symbol))
+   long fillingFlags=0;
+   long executionMode=0;
+   if(!SymbolInfoInteger(_Symbol,SYMBOL_FILLING_MODE,fillingFlags) ||
+      !SymbolInfoInteger(_Symbol,SYMBOL_TRADE_EXEMODE,executionMode))
    {
-      Print("AI SMART TRADER: could not select broker-supported filling mode.");
+      Print("AI SMART TRADER: could not read broker execution/filling modes.");
       return;
    }
 
-   bool sent=false;
-   if(signal==SCALP_BUY)
-      sent=trade.Buy(volume,_Symbol,0.0,sl,tp,"AI Smart Trader "+strategyName);
-   else
-      sent=trade.Sell(volume,_Symbol,0.0,sl,tp,"AI Smart Trader "+strategyName);
+   ENUM_ORDER_TYPE_FILLING filling=ORDER_FILLING_RETURN;
+   if((fillingFlags & SYMBOL_FILLING_FOK)!=0)
+      filling=ORDER_FILLING_FOK;
+   else if((fillingFlags & SYMBOL_FILLING_IOC)!=0)
+      filling=ORDER_FILLING_IOC;
+   else if(executionMode==SYMBOL_TRADE_EXECUTION_MARKET)
+   {
+      Print("AI SMART TRADER: broker has no supported market-order filling mode.");
+      return;
+   }
 
-   uint retcode=trade.ResultRetcode();
-   if(!sent || !IsTradeRetcodeSuccessful())
+   MqlTradeRequest request={};
+   ZeroMemory(lastTradeResult);
+   request.action=TRADE_ACTION_DEAL;
+   request.symbol=_Symbol;
+   request.magic=InpMagicNumber;
+   request.volume=volume;
+   request.type=(signal==SCALP_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL);
+   request.price=(signal==SCALP_BUY ? tick.ask : tick.bid);
+   request.sl=sl;
+   request.tp=tp;
+   request.deviation=20;
+   request.type_filling=filling;
+   request.type_time=ORDER_TIME_GTC;
+   request.comment=StringSubstr("AI Smart Trader "+strategyName,0,31);
+
+   bool sent=OrderSend(request,lastTradeResult);
+   uint retcode=lastTradeResult.retcode;
+   if(!sent || !IsTradeRetcodeSuccessful(retcode))
    {
       Print("AI SMART TRADER: order not confirmed. Bool=",sent,
-            " Retcode=",retcode," ",trade.ResultRetcodeDescription(),
+            " Retcode=",retcode," ",TradeRetcodeDescription(retcode),
             " LastError=",GetLastError());
       return;
    }
