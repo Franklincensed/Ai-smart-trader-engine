@@ -33,17 +33,31 @@ jobs:
         shell: powershell
         run: |
           $installer = Join-Path $env:RUNNER_TEMP "mt5setup.exe"
-          $installDir = "C:\MT5"
-          $process = Start-Process -FilePath $installer -ArgumentList @("/auto", "/path:$installDir") -Wait -PassThru
-          if ($process.ExitCode -ne 0) {
-            throw "MetaTrader 5 installer exited with code $($process.ExitCode)."
+          # Use MetaQuotes' documented unattended default-path installation.
+          $process = Start-Process -FilePath $installer -ArgumentList "/auto" -Wait -PassThru
+          Write-Host "Installer exit code: $($process.ExitCode)"
+          $candidates = @(
+            (Join-Path $env:ProgramFiles "MetaTrader 5"),
+            (Join-Path $env:ProgramFiles "MetaTrader 5 Terminal"),
+            (Join-Path $env:LOCALAPPDATA "Programs/MetaTrader 5")
+          )
+          $editor = $null
+          foreach ($candidate in $candidates) {
+            if (Test-Path $candidate) {
+              $editor = Get-ChildItem -Path $candidate -Filter "metaeditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($editor) { break }
+            }
           }
-          $editor = Get-ChildItem -Path $installDir -Filter "metaeditor64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$editor) {
-            throw "MetaEditor 64-bit was not found under $installDir."
+            Write-Host "Candidate install directories:"
+            foreach ($candidate in $candidates) {
+              Write-Host "$candidate exists: $(Test-Path $candidate)"
+              if (Test-Path $candidate) { Get-ChildItem -Path $candidate -Force | Select-Object -First 20 | Format-Table FullName }
+            }
+            throw "MetaEditor 64-bit was not found after unattended installation."
           }
           "METAEDITOR_PATH=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "MT5_INSTALL_DIR=$installDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MT5_INSTALL_DIR=$($editor.Directory.Parent.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Compile Gold Scalper EA
         shell: powershell
